@@ -39,6 +39,15 @@ from solve import Player, load_routes  # noqa: E402
 STELLA, ALEX, MARCUS, FLICKER = range(4)
 
 
+def digits(r):
+    """The score's frame: (rows with white in them, the x of its white,
+    the background's colours)."""
+    rows = P.render(P.frame(r))
+    ys = [y for y, row in enumerate(rows) if 0x0E in row]
+    xs = sorted({x for row in rows for x, col in enumerate(row) if col == 0x0E})
+    return ys, xs, {col for row in rows for col in row if col != 0x0E}
+
+
 class Game(Player):
     """The whole console, playing the solver's moves (tools/solve.py)."""
 
@@ -47,6 +56,23 @@ class Game(Player):
 
     def step(self, look=False, **kw):
         super().step(look=look, **kw)
+
+    def poke(self, name, v, i=0):
+        self.r.m.sc[(self.sym[name] & 0x7F) + i] = v
+
+    def in_score(self):
+        m = self.r.m
+        return m.bank == 0 and self.sym["ScoreStart"] <= m.pc < self.sym["Tens"]
+
+    def sky(self, **kw):
+        """A frame's background colours (no check of who is drawn)."""
+        srcs = []
+        rows = P.render(P.frame(self.r, **kw), srcs)
+        return {col for row, src in zip(rows, srcs) for col, s_ in zip(row, src) if s_ == "BK"}
+
+    def turn(self):
+        """The world turned over, as the story does after its last room."""
+        self.r.m.sc[self.sym["FlipW"] & 0x7F] = 0x1F
 
     def settle_view(self, limit=400):
         last, still = None, 0
@@ -57,6 +83,10 @@ class Game(Player):
             last = v
             if still > 20 and not self.r.r("PanT") and not self.sc("OpenW"):
                 return
+
+
+class Title(Game):
+    TITLE = True                                 # nothing presses fire: it stays on the title
 
 
 def main():
@@ -72,6 +102,119 @@ def main():
     grey = sym["PFA_COLOR"]
     old = {STELLA: 23, ALEX: 27, MARCUS: 25}         # the totem's bands
     new = {STELLA: 9, ALEX: 13, MARCUS: 11}          # the new homes'
+
+    ember = sym["EMBER"]
+    print("the title")
+    t = Title(rom, sym)
+    t.run(4)
+    x0 = [t.x(i) for i in range(4)]
+    t.run(300, stick="R")
+    c.that("it is the opening's first picture, held: five seconds on, still there, the stick dead",
+           t.sc("TitleW") == 1 and t.sc("OpenW") == 1 and t.r.r("ViewY") == 160 and [t.x(i) for i in range(4)] == x0,
+           f"Title {t.sc('TitleW')}, Open {t.sc('OpenW')}, view {t.r.r('ViewY')}")
+    c.that("the story's sky is the room's grey", ember not in t.sky() and t.sc("ModeW") == 0, f"Mode {t.sc('ModeW'):02X}")
+    t.r.step_frame(select=True)
+    t.r.step_frame(select=True)
+    sky = t.sky(select=True)
+    c.that("SELECT: the endless game, and the sky is ember (held, it changes once)",
+           t.sc("ModeW") == 0x80 and sky == {ember}, f"Mode {t.sc('ModeW'):02X}, sky {sorted(sky)}")
+    t.r.step_frame()
+    t.r.step_frame(select=True)
+    t.r.step_frame()
+    c.that("SELECT again: the story", t.sc("ModeW") == 0 and ember not in t.sky(), f"Mode {t.sc('ModeW'):02X}")
+    t.r.step_frame(select=True)
+    t.r.step_frame()
+    lines = list(t.r.lines[3:])
+    t.r.step_frame(reset=True)                       # (RESET's own frame is cut short, as a
+    t.r.step_frame()                                 # power-on's is: not counted)
+    del t.r.lines[:]
+    t.r.step_frame()
+    c.that("console RESET keeps the choice: the endless game's title again",
+           t.sc("ModeW") == 0x80 and t.sc("TitleW") == 1 and t.sky() == {ember}, f"Mode {t.sc('ModeW'):02X}")
+    c.that("in frames of 262 lines", set(lines) == {262}, f"{sorted(set(lines))}")
+
+    print("the endless game")
+    stage_rooms = t.r.table("StageRooms", sym["NUM_STAGES"])
+    stage_clock = t.r.table("StageClock", sym["NUM_STAGES"])
+    t.r.step_frame(fire=True)
+    t.r.step_frame()
+    c.that("fire: a stage straight away, no opening, 45 seconds on its clock, the totem's lamps out",
+           t.sc("TitleW") == 0 and t.sc("OpenW") == 0 and t.room() in stage_rooms and t.sc("ClockW") == sym["START_CLOCK"]
+           and all(t.lamp(b) == grey for b in old.values()) and ember not in t.sky(),
+           f"Title {t.sc('TitleW')}, Open {t.sc('OpenW')}, room {t.room() + 1}, clock {t.sc('ClockW')}")
+    dealt, clocks, ways, counts = [t.room()], [t.sc("ClockW")], [t.sc("FlipW")], [t.sc("ModeW") & 0x3F]
+    rng = random.Random(a.seed)
+    for n in range(1, 31):
+        for _ in range(600):                         # to the stick live, and a while more: the
+            t.r.step_frame()                         # dice is the frame it is finished on
+            if not t.r.r("PanT"):
+                break
+        for _ in range(rng.randrange(1, 90)):
+            t.r.step_frame()
+        t.poke("DoneW", 2)                           # everyone home, and the glow nearly over
+        for _ in range(4):
+            t.r.step_frame()
+        dealt.append(t.room())
+        clocks.append(t.sc("ClockW"))
+        ways.append(t.sc("FlipW"))
+        counts.append(t.sc("ModeW") & 0x3F)
+    want = [max(sym["START_CLOCK"] - sym["CLOCK_LESS"] * n, stage_clock[stage_rooms.index(rm)])
+            for n, rm in enumerate(dealt) if rm in stage_rooms]
+    c.that("each stage finished deals another: always a stage's first room, never the same twice running",
+           all(rm in stage_rooms for rm in dealt) and all(x != y for x, y in zip(dealt, dealt[1:])),
+           f"{[rm + 1 for rm in dealt]}")
+    c.that("from all of them, either way up", set(dealt) == set(stage_rooms) and set(ways) == {0, 0x1F}
+           and min(ways.count(0), ways.count(0x1F)) >= 6,
+           f"{len(set(dealt))} of {len(stage_rooms)} stages; {ways.count(0)} upright, {ways.count(0x1F)} turned over")
+    c.that("each clock: 45 seconds, two fewer a stage, never fewer than the stage's own least",
+           clocks == want, f"{clocks} for rooms {[rm + 1 for rm in dealt]}, want {want}")
+    c.that("and the stages finished are counted", counts == list(range(31)), f"{counts}")
+    for _ in range(600):
+        t.r.step_frame()
+        if not t.r.r("PanT"):
+            break
+    while t.r.r("FrameCtr") & 63 != 3:               # (just past the clock's frame)
+        t.r.step_frame()
+    t.poke("ClockW", 18)
+    run0 = t.sc("RunLoW") + 256 * t.sc("RunHiW")
+    for _ in range(128):
+        t.r.step_frame()
+    c.that("the clocks count a second every 64 frames while the stick is live: the stage's down, the run's up",
+           t.sc("ClockW") == 16 and t.sc("RunLoW") + 256 * t.sc("RunHiW") == run0 + 2,
+           f"clock {t.sc('ClockW')}, run {t.sc('RunLoW') + 256 * t.sc('RunHiW') - run0}")
+    c.that("with sixteen seconds left the sky is still the room's", t.sc("EmberW") == 0, f"Ember {t.sc('EmberW'):02X}")
+    for _ in range(64):
+        t.r.step_frame()
+    skies = [frozenset(t.sky()) for _ in range(40)]
+    c.that("under sixteen it pulses ember, 16 frames on and 16 off",
+           t.sc("ClockW") == 15 and frozenset({ember}) in skies and any(ember not in k for k in skies),
+           f"clock {t.sc('ClockW')}, {len(set(skies))} skies")
+    t.poke("ClockW", 0)
+    for _ in range(70):
+        if t.in_score():
+            break
+        t.r.step_frame()
+    c.that("when the clock runs out, the score", t.in_score(), f"pc ${t.r.m.pc:04X}")
+    t.poke("RunLoW", 312 & 255)                      # a run's numbers: 31 stages, 312 seconds
+    t.poke("RunHiW", 312 >> 8)
+    t.r.step_frame()
+    ys, xs, back = digits(t.r)
+    c.that("the stages finished and the run's time, in white on ember: two digits, a gap, three",
+           len(ys) == 14 and back == {ember} and xs and xs[0] < 60 and xs[-1] > 90
+           and not any(67 <= x < 75 for x in xs), f"rows {ys[:1]}..{ys[-1:]}, x {xs[:1]}..{xs[-1:]}, back {sorted(back)}")
+    t.r.step_frame(fire=True)
+    t.r.step_frame()
+    c.that("fire in the score's first beat does nothing", t.in_score())
+    for _ in range(70):
+        t.r.step_frame()
+    t.r.step_frame(fire=True)
+    for _ in range(3):
+        t.r.step_frame()
+    c.that("then fire: the title, still the endless game",
+           not t.in_score() and t.sc("TitleW") == 1 and t.sc("ModeW") == 0x80 and t.sc("FlipW") == 0,
+           f"Title {t.sc('TitleW')}, Mode {t.sc('ModeW'):02X}")
+    c.that("every frame of it 262 lines: the score's, and the frame it gives way to the title in",
+           set(t.r.lines) == {262}, f"{sorted(set(t.r.lines))}")
 
     print("the opening")
     g = Game(rom, sym)
@@ -146,9 +289,18 @@ def main():
     print("room 1 can be finished")
     routes = load_routes()
     g = Game(rom, sym)
+    live, took = [0], {}
+    plain = g.r.step_frame
+
+    def counted(**kw):                               # frames the run's clock should count
+        if not (g.sc("OpenW") or g.sc("DoneW") or g.r.r("PanT") or g.in_score()):
+            live[0] += 1
+        return plain(**kw)
+    g.r.step_frame = counted
     g.start()
     start = g.r.frame
     home = g.play_route(routes.get("0", []))
+    took[0] = g.r.frame - start
     mask = g.r.r("HomeMask")
     c.that("the solver's route for room 1 ends with all three standing home", home and mask == 0b0111,
            f"HomeMask {mask:04b}; feet {[g.feet(i) for i in range(3)]}: run `make routes`")
@@ -212,21 +364,67 @@ def main():
             c.that("and nobody touched the static on the way", g.r.r("BackN") == back0,
                    f"sent back {g.r.r('BackN') - back0} times")
         c.that("in frames of 262 lines, the frames of a gate too", not g.timing, f"{g.timing[:3]}")
+        took[room] = g.r.frame - start
         print(f"  ({len(routes.get(str(room), []))} moves, {(g.r.frame - start) / 60:.0f} seconds of play)")
         g.next_room()
-    c.that("after the last room's glow, room 1 again: the three on the totem, Flicker gone",
+    c.that("after the last room's glow the world turns over: room 1 again, the three on the totem, Flicker gone",
            [(g.x(i), g.feet(i)) for i in range(3)] == [(76, 184), (72, 216), (76, 200)]
-           and g.cast() == [0, 1, 2] and g.x(FLICKER) == 200,
-           f"room {g.room() + 1}, {[(g.x(i), g.feet(i)) for i in range(4)]}")
+           and g.cast() == [0, 1, 2] and g.x(FLICKER) == 200 and g.sc("FlipW") == 0x1F,
+           f"room {g.room() + 1}, {[(g.x(i), g.feet(i)) for i in range(4)]}, Flip {g.sc('FlipW'):02X}")
+
+    print("the rooms again, the world turned over")
+    stage_rooms = g.r.table("StageRooms", sym["NUM_STAGES"])
+    finished = 0
+    for first in stage_rooms:
+        if g.room() != first:
+            break
+        for mv in routes.get(str(first), []):
+            if g.done():
+                break
+            g.play(mv)
+        g.settle()
+        if not g.done():
+            break
+        finished += 1
+        if first != stage_rooms[-1]:
+            g.next_room()
+    c.that("every route finishes its room the second time too", finished == len(stage_rooms) and not g.timing,
+           f"{finished} of {len(stage_rooms)}, at room {g.room() + 1}; {g.timing[:3]}")
+    for _ in range(sym["DONE_T"] + 40):
+        if g.in_score():
+            break
+        g.r.step_frame()
+    run = g.sc("RunLoW") + 256 * g.sc("RunHiW")
+    c.that("after the last room the second time, the score", g.in_score(), f"pc ${g.r.m.pc:04X}")
+    g.r.step_frame()
+    ys, xs, back = digits(g.r)
+    c.that("the run's time alone, in white on black: three digits in the middle",
+           len(ys) == 14 and back == {0} and xs and 67 <= xs[0] and xs[-1] < 91,
+           f"rows {ys[:1]}..{ys[-1:]}, x {xs[:1]}..{xs[-1:]}, back {sorted(back)}")
+    c.that("its clock counted the seconds the stick was live (64 frames each), both ways up",
+           abs(run - live[0] / 64) <= 2, f"{run} s for {live[0]} live frames")
+    for _ in range(70):
+        g.r.step_frame()
+    g.r.step_frame(fire=True)
+    for _ in range(3):
+        g.r.step_frame()
+    c.that("fire, after a beat: the title, the story, the right way up",
+           g.sc("TitleW") == 1 and g.sc("ModeW") == 0 and g.sc("FlipW") == 0 and g.room() == 0,
+           f"Title {g.sc('TitleW')}, Mode {g.sc('ModeW'):02X}, Flip {g.sc('FlipW'):02X}")
+    c.that("every stage's least clock leaves the solver's route a quarter to spare",
+           all(took[rm] / 64 <= 0.75 * t.r.table("StageClock", sym["NUM_STAGES"])[i] for i, rm in enumerate(stage_rooms)),
+           f"{[(rm + 1, round(took[rm] / 64, 1)) for rm in stage_rooms]} against "
+           f"{t.r.table('StageClock', sym['NUM_STAGES'])}")
 
     print("the world turned over")
-    # Two consoles, the same stick, one with the colour switch at B&W. The
+    # Two consoles, the same stick, one with the world turned over. The
     # rules must not know: the same memory, frame for frame. And the
     # picture must be the other's, top for bottom: the playfield du for
     # du, and every character a du higher (see PrepSprites).
     up, over = Game(rom, sym), Game(rom, sym)
     up.start()
     over.start()
+    over.turn()
     rng = random.Random(a.seed)
     stick, hold, differ, wrong, lengths, late, n = "", 0, None, [], set(), 0, 0
     for f in range(1200):
@@ -236,12 +434,12 @@ def main():
         fire = rng.random() < 0.08
         if f % 9:
             up.r.step_frame(stick=stick, fire=fire)
-            over.r.step_frame(stick=stick, fire=fire, bw=True)
+            over.r.step_frame(stick=stick, fire=fire)
         else:
             n += 1
             su, so = [], []
             ru = P.render(P.frame(up.r, stick=stick, fire=fire), su)
-            ro = P.render(P.frame(over.r, stick=stick, fire=fire, bw=True), so)
+            ro = P.render(P.frame(over.r, stick=stick, fire=fire), so)
             for d in range(2, 93):
                 yu, yo = 2 * d + 1, 2 * (95 - d) + 1                 # the playfield's line,
                 for x in range(160):                                 # where no character covers it
@@ -312,8 +510,7 @@ def main():
             g.next_room()
         g.slow()
         if over:
-            plain = g.r.step_frame
-            g.r.step_frame = lambda plain=plain, **kw: plain(bw=True, **kw)
+            g.turn()
         g.run(2)
         g.timing.clear()
         home = g.play_route(routes.get("3", []))

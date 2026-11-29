@@ -17,8 +17,24 @@ with Flicker holding the way open while the player walks the others out.
 - **Bodies bump** (decisions.md #53): characters block each other sideways for the first time, taught by an early room and the eyes reacting — the awareness arc's step from sight to touch
 - **Dramatic turn:** the series' first true loss — see decisions.md #11
 
-**Status:** design and prototypes. Nothing playable yet but test ROMs.
-Start with [`DESIGN-KICKOFF.md`](DESIGN-KICKOFF.md).
+**Status (2026-11-29):** in development. `build/journey.bin` plays from
+title to score with the six rooms built so far (five stages), and has the
+series' shape (decision #76):
+
+- **The title** is the opening's first picture, held. Fire begins.
+  SELECT changes between the story (grey sky) and the endless game
+  (ember sky). RESET keeps the choice.
+- **The story:** the rooms in order, then the world turns over and they
+  come again, then the run's time in seconds.
+- **The endless game:** stages at random, either way up, on a clock.
+  45 seconds, two fewer each stage, never fewer than the stage's own
+  least. Under sixteen seconds the sky pulses ember. When the clock
+  runs out: stages finished, and the time.
+
+Keys in Stella: F2 is RESET and F1 is SELECT (with Fn on a Mac laptop).
+`make` builds it and runs its 69 checks. The rooms still to come are in
+[`ROOMS.md`](ROOMS.md); the design is in
+[`DESIGN-KICKOFF.md`](DESIGN-KICKOFF.md).
 
 ## Prototype 1: the tall room (done)
 

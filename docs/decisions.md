@@ -4035,3 +4035,80 @@ shows 262 lines and each character on its box, either way up.
   in a glow before it turns. Game 2 goes straight from the narration to
   floor 1 upside down.
 - The landing page's animation for Game 2 does not show the turn.
+
+---
+
+## 76. Game 3: the Series' Shape
+
+**Status:** DONE (2026-11-29) for the six rooms built. The author:
+"Games 1 and 2 are consistent, so let's finish Game 3 and see if we can
+do the same." The same is: the story's rooms doubled by the world
+turning over, and an endless game of rooms at random on a clock that
+shortens, ending on a score.
+
+### What is in
+
+- **The title** is the opening's first picture (Game 2's last, #15),
+  held until fire. SELECT changes between the story and the endless
+  game, shown as Games 1 and 2 show it: the sky goes ember. RESET keeps
+  the choice. There is no wordmark yet. It needs a text kernel, which
+  the narration needs too, and they will come together.
+- **The story** turns the world over after its last room (#74's flip,
+  which was on the colour switch until now) and plays the rooms again.
+  After the last one the second time: the run's time.
+- **The endless game** deals stages. A stage is a room, or two joined
+  by a gate. Each comes one way up or the other, never the same stage
+  twice running. When the clock runs out: stages finished, and the
+  time.
+- **The score** is Game 1's six digits, by way of Game 2's.
+- **The run's clock** counts seconds of 64 frames, as Game 2's does,
+  and only while the stick is live: not on the title, in the opening,
+  in a room's hold on its homes, or in the glow.
+
+### The clock is the series' rule, with a floor for each stage
+
+Games 1 and 2: 45 seconds, two fewer each room, never under twelve.
+Twelve works there because every room fits one screen. Game 3's rooms
+are two and a half screens tall, and one stage is two rooms. So the
+least is each stage's own, kept in `tools/genroom.py` beside the room:
+20, 12, 12, 26 and 32 seconds for the five stages. The build fails
+unless the solver's route for a stage, played in the cartridge, fits
+in three quarters of its least.
+
+In a stage's last sixteen seconds the sky pulses ember, sixteen frames
+on and sixteen off. That is Game 1's red pulse in the endless game's
+own colour. Game 2 darkens its sky, but its sky is twelve bytes of
+memory; Game 3's is a table in the cartridge for each room.
+
+### What it found
+
+- **VSYNC is three lines and no more.** The clocks went there, the
+  only place with time left in a frame of four characters, and their
+  tick ran 263-line frames once a second. The two clocks now take a
+  frame each, neither a frame the static moves on, and the timer that
+  ends VSYNC was moved from 184 cycles to 200: the work was never the
+  limit, the three lines are.
+- **The score's exit was a frame of 68 lines.** Setting the title up
+  again takes fifty lines. It now happens inside the score's last
+  frame, below the digits, on a timer set to that frame's end.
+- **The harness never held RESET.** Its model of the stack did not
+  clear VSYNC the way the console's does when the reset wipes the TIA,
+  so a reset hung it. Fixed in `tools/vcs.py`.
+- **`make checksolver` had not built since #72.** Its test cartridge
+  was generated without the two drawing banks.
+
+### Checks
+
+69, from 44. New: the title and its switches; the endless game's deal
+over 30 stages (every stage, both ways up, never twice running, each
+clock right, the count right); both clocks counting; the ember pulse;
+the clock running out; both score screens' digits; the way back to the
+title; the story played through both ways up on the solver's routes,
+and its time against the frames the stick was live.
+
+### Not done
+
+- Rooms 4 to 10, the narration, the ending, sound, two players.
+- The story's clock on the left difficulty switch.
+- A best run kept while the console is on, which I suggested for this
+  game. The memory is there (29 bytes free in the Superchip).

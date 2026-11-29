@@ -94,6 +94,10 @@ class Player(Rooms):
         self.fast = False
         self.frames = 0
         self._tables = {}
+        if "TitleW" in sym and not getattr(self, "TITLE", False):
+            self.step()                         # (the first frame sets room 1 up)
+            self.step(fire=True)                # the title: fire begins the story,
+            self.step()                         # and is let go
 
     # ---- stepping
     def tick(self, stick="", fire=False):

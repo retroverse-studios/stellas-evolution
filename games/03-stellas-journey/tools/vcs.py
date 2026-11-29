@@ -458,6 +458,8 @@ class VCS(Machine):
             self.m[self.sp] = v & 0xFF
         else:
             self.tia_hits += 1                 # $0100-$017F: the TIA
+            if self.sp & 0x3F == 0:            # VSYNC: the reset's clear turns it
+                self.vsync_on = bool(v & 2)    # off, so the next frame's is an edge
         self.sp = (self.sp - 1) & 0xFF
         self.min_sp = min(self.min_sp, self.sp)
 

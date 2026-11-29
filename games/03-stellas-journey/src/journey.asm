@@ -32,10 +32,21 @@
 ;   * ROOMS IN ORDER (tools/genroom.py). A room is finished when
 ;     everyone in the cast stands home at once (#26), as in Games 1
 ;     and 2: the lamps hold, the sky glows gold and fades, and the next
-;     room loads with the cast at its start. After the last room the
-;     first comes round again, until there is an ending.
+;     room loads with the cast at its start.
+;   * THE SERIES' SHAPE (decision #76), as Games 1 and 2:
+;       - THE TITLE is the opening's first picture, held. Fire begins.
+;         SELECT changes between the story (a grey sky) and the endless
+;         game (an ember sky).
+;       - THE STORY: after the last room the world turns over and the
+;         rooms come again. After the last one the second time, the
+;         run's time, in seconds.
+;       - THE ENDLESS GAME: stages at random, either way up, on a
+;         clock: 45 seconds, two fewer each stage, never fewer than
+;         the stage's own least. In the last sixteen the sky pulses
+;         ember. When the clock runs out, the stages finished and the
+;         run's time.
 ;
-; Not yet: a title, narration, sound, two players.
+; Not yet: a wordmark, narration, sound, two players.
 ;
 ; Controls: left and right walk, fire jumps, down and fire changes
 ; character, console RESET starts again.
@@ -97,7 +108,24 @@ StackG0W    = SC_W + 61 ; whether the bottom of Flicker's stack stood,
 StackG0R    = SC_R + 61 ; before physics
 FlipW       = SC_W + 62 ; $1F with the world turned over, 0 the right
 FlipR       = SC_R + 62 ; way up: a band's number, turned over
-                        ; (63-99 are free. Until decision #74 a copy of
+ModeW       = SC_W + 63 ; bit 7: the endless game. Bits 5-0: stages
+ModeR       = SC_R + 63 ; finished in it (to 63)
+RunLoW      = SC_W + 64 ; the run's clock, in seconds of 64 frames (as
+RunLoR      = SC_R + 64 ; Game 2's): it counts while the stick is live
+RunHiW      = SC_W + 65
+RunHiR      = SC_R + 65
+ClockW      = SC_W + 66 ; seconds left in this stage; $FF: no clock
+ClockR      = SC_R + 66
+TitleW      = SC_W + 67 ; 1 on the title: the opening's first picture,
+TitleR      = SC_R + 67 ; held until fire
+SelW        = SC_W + 68 ; bit 7: SELECT released since its last press
+SelR        = SC_R + 68
+StageW      = SC_W + 69 ; the endless game's last stage: never the same
+StageR      = SC_R + 69 ; one twice running
+EmberW      = SC_W + 70 ; the sky is the endless game's ember: $FF all
+EmberR      = SC_R + 70 ; the time (its title), $10 pulsing (a stage's
+                        ; last seconds), 0 not
+                        ; (71-99 are free. Until decision #74 a copy of
                         ; the room's BandStart and solids was here, 42
                         ; bytes: physics reads BandStart through BandP
                         ; now, a cycle slower, and the solids in place)
@@ -128,6 +156,8 @@ CorRR       = SC_R + 123
 JOB_FIRST   = 1         ; the first frame: room 0, with Game 2's homes lit
 JOB_NEXT    = 2         ; the glow is over: the next room
 JOB_GATE    = 3         ; a gate was gone through: the room it leads to
+JOB_PICK    = 4         ; the endless game begins: its first stage
+JOB_OUT     = 5         ; the clock ran out: the score
 DrawBankW   = SC_W + 125 ; the bank the room's picture is in: 2 or 3
 DrawBankR   = SC_R + 125
 
@@ -169,7 +199,17 @@ PAN_STEP    = 2         ; du a frame (the fastest fall); 2 for the pan
 PAN_HOLD    = 90        ; frames on the homes before the pan
 DONE_T      = 95        ; frames of glow when everyone is home: gold,
                         ; fading in three steps (Game 1's glow, #40)
-OPEN_HOLD   = 150       ; frames on Game 2's last picture
+OPEN_HOLD   = 60        ; frames on Game 2's last picture after the
+                        ; title's fire, before the room grows
+START_CLOCK = 45        ; the endless game's first clock, in seconds
+CLOCK_LESS  = 2         ; ...and how much less each stage after
+CLOCK_LOW   = 16        ; the sky pulses ember under this many
+EMBER       = $22       ; the endless game's colour (Game 1's, #22)
+SCORE_TOP   = 88        ; the score: blank lines, 15 of digits, blank:
+SCORE_BOTTOM = 90       ; 193 drawn, as the game's own frame
+LEAVE_TIM   = 141       ; the score's last frame: what is left of it
+                        ; after the digits, 90 lines and overscan, in
+                        ; which the title is set up (WarmInit)
 PAN_TOP     = 16        ; where the opening's climb stops: the new
                         ; homes, and what is out of reach above them
 
@@ -184,8 +224,12 @@ PARK_X      = 200       ; where a character in the other room waits: off
                         ; the right edge, past every box, home and head
 BLINK       = $10       ; an open gate blinks at 1.9 Hz
 
-VS_TIM      = 23        ; VSYNC: 23 x 8 cycles from cycle 13 of its first
-                        ; line ends in its third, with time for the wait
+VS_TIM      = 25        ; VSYNC: 25 x 8 cycles from cycle 13 of its first
+                        ; line ends at cycle 213 of 228 in its third,
+                        ; with time for the wait's last poll and the
+                        ; WSYNC (221). It was 23 until the clocks came
+                        ; (decision #76): the work was never the limit,
+                        ; the three lines are
 VB_TIM      = 42        ; about 35 lines of vertical blank, 193 drawn,
 OS_TIM      = 35        ; about 29.5 of overscan. Prototype 2 had 48 and
                         ; 29: VSYNC now does the static and the room's
@@ -335,6 +379,28 @@ ColdStart:
         lda BANK0HOT
         jmp Bank0Init
 
+; Game 1's digit font (rows bottom-up), for the score. In one page: a
+; page-crossing (TPtr),y costs a cycle and would push the stores off
+; their pixels. Here, at the bank's start, it is in one whatever the
+; rooms' tables come to.
+DigitFont:
+        .byte $3C,$66,$66,$66,$66,$66,$3C   ; 0
+        .byte $7E,$18,$18,$18,$18,$38,$18   ; 1
+        .byte $7E,$60,$30,$0C,$06,$66,$3C   ; 2
+        .byte $3C,$66,$06,$1C,$06,$66,$3C   ; 3
+        .byte $0C,$0C,$7E,$6C,$3C,$1C,$0C   ; 4
+        .byte $3C,$66,$06,$06,$7C,$60,$7E   ; 5
+        .byte $3C,$66,$66,$7C,$60,$66,$3C   ; 6
+        .byte $30,$30,$30,$18,$0C,$06,$7E   ; 7
+        .byte $3C,$66,$66,$3C,$66,$66,$3C   ; 8
+        .byte $3C,$66,$06,$3E,$66,$66,$3C   ; 9
+        .byte $00,$00,$00,$00,$00,$00,$00   ; 10: blank
+DigitLast = DigitFont+76
+        IF >DigitLast != >DigitFont
+          ECHO "the digits cross a page"
+          ERR
+        ENDIF
+
 ; A = x pixel (0-159), X = object (0 P0, 1 P1). Its loop is timed to
 ; the cycle, so it must not cross a page: a branch that does takes a
 ; cycle more each time round. (Prototype 2 found this the hard way:
@@ -362,8 +428,15 @@ SetHorizPos:
 
 Bank0Init:
         SUBROUTINE
-        ldx #0
-        txa
+        ldy #0                  ; power-on: the story
+ResetInit:                      ; console RESET: Y is the Mode to keep, so
+        lda #1                  ; SELECT's choice survives (a period game
+        sta TIM64T              ; remembers it). No frame to finish: the
+                                ; wait at the end falls straight through
+WarmInit:                       ; the score's fire: Y likewise, and the
+        ldx #0                  ; timer already set to the frame's end,
+        txa                     ; so the title's first frame follows a
+                                ; whole one
 .clear:
         dex
         txs
@@ -374,6 +447,20 @@ Bank0Init:
         sta SC_W,x              ; (A = 0 from the clear above)
         dex
         bpl .clearSC
+        tya
+        and #$80
+        sta ModeW
+        beq .story
+        lda #$FF                ; the endless game's title is ember
+        sta EmberW
+.story:
+        lda #$FF
+        sta ClockW              ; no clock, until the endless game sets one
+        sta StageW
+        lda #$80
+        sta SelW
+        lda #1
+        sta TitleW
         lda #>GfxPage2
         sta P0Gfx+1
         sta P1Gfx+1
@@ -439,7 +526,9 @@ Bank0Init:
         sta CamStep
         lda #$80
         sta FirePrev
-        sta WSYNC
+.frame:
+        bit TIMINT              ; (the clear reaches the TIA and the
+        bpl .frame              ; console's memory, not the timer)
 
 ; ---------------------------------------------------------------
 ; The frame: 3 lines of VSYNC, vertical blank (the view, the sprites),
@@ -460,10 +549,11 @@ MainLoop:
         sta CTRLPF              ; mirrored playfield and a 4-pixel ball
                                 ; (every frame, so a picture of any one
                                 ; frame knows it)
-        lda SWCHB               ; console RESET: the room again
+        lda SWCHB               ; console RESET: the title again
         lsr
         bcs .noReset
-        jmp ColdStart
+        ldy ModeR
+        jmp ResetInit
 .noReset:
         jsr VsyncJobs
 .vs:
@@ -552,10 +642,12 @@ UpdateCamera:
         cmp #2
         beq .climb
         bcs .grow               ; 3: skipped
-        dec PanT                ; 1: holding on Game 2's picture
+        ldx TitleR              ; 1: holding on Game 2's picture: for as
+        bne .held               ; long as it is the title, then a second
+        dec PanT
         bne .held
         lda #2                  ; ...then the room grows, and the view
-        .byte $2C               ; climbs to see it
+        .byte $2C               ; climbs to see it (bit abs: skips the lda)
 .grow:
         lda #0
         sta OpenW
@@ -673,6 +765,21 @@ RoomJob:
         beq .gate
         cmp #JOB_NEXT
         beq .next
+        cmp #JOB_PICK
+        beq .pick
+        bcc .first
+        jmp ScoreStart          ; JOB_OUT: the clock ran out
+.pick:
+        sty OpenW               ; the endless game has no opening: the
+        ldx #2                  ; totem's lamps out, and a stage
+.po:
+        ldy OldBand,x
+        lda #PFA_COLOR
+        sta LampW,y
+        dex
+        bpl .po
+        bmi .draw
+.first:
         ldy #ROOM_BANDS-1       ; the first frame
         lda #PFA_COLOR
 .g:
@@ -699,11 +806,76 @@ RoomJob:
 .next:
         ldx RoomR
         jsr GreyRoom
+        bit ModeR
+        bmi .endless
         ldx RoomR
         inx
         cpx #NUM_ROOMS
         bcc .more
-        ldx #0                  ; after the last room, the first again
+        lda FlipR               ; after the last room the world turns
+        beq .turn               ; over and the first comes again, as Game
+        jmp ScoreStart          ; 1's do; after the last the second time,
+.turn:                          ; the run's time
+        lda #$1F
+        sta FlipW
+        ldx #0
+        beq .more
+.endless:
+        lda ModeR               ; one more stage finished (to 63)
+        and #$3F
+        cmp #$3F
+        bcs .draw
+        lda ModeR
+        adc #1                  ; (carry clear)
+        sta ModeW
+.draw:
+        ; A stage at random, never the one just played, and a way up.
+        ; The dice: the static's LFSR and the frame the player finished
+        ; on.
+        lda RndR
+        eor FrameCtr
+        sta Temp
+        ldy #0
+        and #$40
+        beq .way
+        ldy #$1F
+.way:
+        sty FlipW
+        lda Temp
+        and #$0F
+.mod:
+        cmp #NUM_STAGES
+        bcc .got
+        sbc #NUM_STAGES         ; (carry set)
+        bcs .mod
+.got:
+        cmp StageR
+        bne .new
+        adc #0                  ; (carry set) the next one
+        cmp #NUM_STAGES
+        bcc .new
+        lda #0
+.new:
+        sta StageW
+        tax
+        lda ModeR               ; its clock: 45 seconds less two for each
+        and #$3F                ; stage finished, never less than the
+        asl                     ; stage's own least (which the solver's
+        sta Temp                ; route is held to)
+        lda #START_CLOCK
+        sec
+        sbc Temp
+        bcc .least
+        cmp StageClock,x
+        bcs .clock
+.least:
+        lda StageClock,x
+.clock:
+        sta ClockW
+        lda #0
+        sta EmberW
+        lda StageRooms,x
+        tax
 .more:
         stx RoomW
         txa
@@ -876,19 +1048,61 @@ VsyncJobs:
 .static:
 ; THE WORLD TURNED OVER (decision #74). Only the picture turns: the
 ; rules know nothing of it, so every room's proof holds either way up.
-; For now the console's colour switch does it (B&W is upside down),
-; until the game has an ending to do it.
+; FlipR says which: the story sets it after its last room, the endless
+; game throws for it (RoomJob).
         ldx #>GfxPage2          ; the pictures, and upside down
-        ldy #0
-        lda SWCHB
-        and #%00001000
-        bne .upright
+        lda FlipR
+        beq .upright
         ldx #>GfxFlip2
-        ldy #$1F
 .upright:
-        sty FlipW
         stx P0Gfx+1
         stx P1Gfx+1
+; THE CLOCKS, a second every 64 frames while the stick is live: not on
+; the title, in the opening, in a room's hold on its homes, or in the
+; glow. The run's counts up. The stage's, if there is one, counts down,
+; and a tick that finds it at nothing ends the run (the tick after, if
+; a gate's job took this one's place). VSYNC has three lines and no
+; more, so the two take a frame each, and neither is a frame the static
+; moves on (every fourth).
+        lda FrameCtr
+        and #63
+        cmp #1
+        beq .tick
+        cmp #2
+        bne .noTick
+.tick:
+        tay                     ; 1: the run's, 2: the stage's
+        lda OpenR               ; (the title is the opening's hold)
+        ora DoneR
+        ora PanT
+        bne .noTick
+        dey
+        bne .stage
+        lda RunLoR
+        clc
+        adc #1
+        sta RunLoW
+        bcc .noTick
+        lda RunHiR
+        adc #0                  ; (carry set)
+        sta RunHiW
+        jmp RoomPtrs
+.stage:
+        lda ClockR
+        bmi .noTick             ; no clock
+        bne .count
+        lda #JOB_OUT
+        sta JobW
+        bne .noTick
+.count:
+        sec
+        sbc #1
+        sta ClockW
+        cmp #CLOCK_LOW          ; its last seconds: the sky pulses ember,
+        bcs .noTick             ; 16 frames on and 16 off, as Game 1's red
+        lda #$10
+        sta EmberW
+.noTick:
         jmp RoomPtrs
 
 
@@ -924,6 +1138,20 @@ RoomPtrs:
         inx
         stx PF2Ptr+1
         stx SkyPtr+1
+        ; The sky is the room's, unless the endless game has it (EmberR):
+        ; ember on its title, pulsing ember in a stage's last seconds.
+        ; The glow, in MainLoop, comes after and wins.
+        lda EmberR
+        beq .skyDone
+        bmi .ember
+        and FrameCtr
+        beq .skyDone
+.ember:
+        lda #<EmberSky
+        sta SkyPtr
+        lda #>EmberSky
+        sta SkyPtr+1
+.skyDone:
         rts
 
 ; ---------------------------------------------------------------
@@ -1464,6 +1692,266 @@ GfxLoTbl:   .byte 0, 10, 20, 30, 40
             .byte 70, 77, 84, 91, 98
             .byte 105, 110, 115, 120, 125
 
+; ---------------------------------------------------------------
+; THE SCORE (decision #76): Games 1 and 2's, six glyphs of 48-pixel
+; sprite text. The story shows its time, "  312 ": seconds for the
+; rooms both ways up. The endless game shows the stages it finished and
+; its time, "14 312", on ember. After a beat, fire is the title again.
+; It is a frame loop of its own: nothing of the game is drawn, so the
+; kernel's inputs hold its six glyph pointers (TPtr) and its glyphs.
+; ---------------------------------------------------------------
+TPtr        = Q1Pos             ; twelve bytes: Q1Pos to Q2Nu
+Glyph       = DrawY             ; six: DrawY and half of DrawH
+
+ScoreStart:
+        SUBROUTINE
+        ldx #$FF                ; nothing to go back to
+        txs
+        lda #60                 ; a beat before fire counts
+        sta PanT
+        lda #0
+        sta FirePrev
+        sta Hop2                ; not leaving yet
+.wo:
+        bit TIMINT              ; the overscan this was called in
+        bpl .wo
+ScoreFrame:
+        sta WSYNC
+        lda #2
+        sta VBLANK
+        sta VSYNC
+        sta WSYNC
+        sta WSYNC
+        sta WSYNC
+        lda #0
+        sta VSYNC
+        lda #VB_TIM
+        sta TIM64T
+        lda SWCHB               ; console RESET: the title
+        lsr
+        bcs .on
+        ldy ModeR
+        jmp ResetInit
+.on:
+        ; --- the six glyphs
+        lda RunLoR              ; seconds, to 999
+        sta CY
+        lda RunHiR
+        sta CYH
+        ldy #0                  ; hundreds
+.hund:
+        cpy #10
+        bcs .cap
+        lda CY
+        sec
+        sbc #100
+        tax
+        lda CYH
+        sbc #0
+        bcc .hDone
+        sta CYH
+        stx CY
+        iny
+        bne .hund
+.cap:
+        ldy #9
+        lda #99
+        sta CY
+.hDone:
+        lda #10                 ; blank
+        sta Glyph+0
+        sta Glyph+1
+        sta Glyph+2
+        sta Glyph+5
+        tya
+        ldx #2                  ; the story: "  HTO "
+        bit ModeR
+        bpl .place
+        ldx #3                  ; endless:   "SS HTO"
+.place:
+        sta Glyph,x
+        lda CY
+        jsr Tens
+        sty Glyph+1,x
+        sta Glyph+2,x
+        bit ModeR
+        bpl .glyphs
+        lda ModeR               ; stages finished, no leading zero
+        and #$3F
+        jsr Tens
+        sta Glyph+1
+        tya
+        bne .tens
+        lda #10
+.tens:
+        sta Glyph+0
+.glyphs:
+        ldx #10
+.glyph:
+        txa
+        lsr
+        tay
+        lda Glyph,y
+        sta Temp
+        asl
+        asl
+        asl
+        sec
+        sbc Temp                ; glyph * 7
+        clc
+        adc #<DigitFont
+        sta TPtr,x
+        lda #>DigitFont
+        sta TPtr+1,x
+        dex
+        dex
+        bpl .glyph
+        ; --- the 48 pixels: three close copies of each player, delayed
+        lda #$03
+        sta NUSIZ0
+        sta NUSIZ1
+        lda #1
+        sta VDELP0
+        sta VDELP1
+        lda #48
+        ldx #0
+        jsr SetHorizPos
+        lda #56
+        ldx #1
+        jsr SetHorizPos
+        sta WSYNC
+        sta HMOVE
+        lda #0                  ; the story's black, or ember
+        bit ModeR
+        bpl .bg
+        lda #EMBER
+.bg:
+        sta COLUBK
+        ; --- fire, after a beat
+        lda PanT
+        beq .armed
+        dec PanT
+        bne .inputDone
+.armed:
+        lda INPT4
+        bmi .release
+        bit FirePrev
+        bpl .inputDone
+        lda #1                  ; fire: this is the score's last frame
+        sta Hop2
+        bne .inputDone
+.release:
+        lda #$80
+        sta FirePrev
+.inputDone:
+        sta HMCLR
+.wv:
+        bit TIMINT
+        bpl .wv
+        lda #0
+        sta WSYNC
+        sta VBLANK
+        ldx #SCORE_TOP
+.top:
+        sta WSYNC
+        dex
+        bne .top
+        jsr DigitBlock          ; 15 lines
+        lda Hop2
+        beq .stay
+        lda #2                  ; leaving: the rest of this frame goes
+        sta VBLANK              ; dark, and the title is set up in it. A
+        lda #LEAVE_TIM          ; set-up between frames would be fifty
+        sta TIM64T              ; lines with no sync
+        ldy ModeR               ; the title, the same game chosen
+        jmp WarmInit
+.stay:
+        ldx #SCORE_BOTTOM
+.bottom:
+        sta WSYNC
+        dex
+        bne .bottom
+        lda #2
+        sta VBLANK
+        lda #OS_TIM
+        sta TIM64T
+.os:
+        bit TIMINT
+        bpl .os
+        jmp ScoreFrame
+
+; Tens: A = 0..99. Returns Y = tens, A = ones.
+Tens:
+        SUBROUTINE
+        ldy #0
+.t:
+        cmp #10
+        bcc .done
+        sbc #10
+        iny
+        bne .t
+.done:
+        rts
+
+; DigitBlock: fourteen scanlines of six-glyph 48px sprite text and a
+; line to clear it, rows from the TPtr glyph pointers. Game 1's, by way
+; of Game 2: its stores land where the copies are drawn only with the
+; players at 48 and 56.
+DigitBlock:
+        SUBROUTINE
+        lda #$0E
+        sta COLUP0
+        sta COLUP1
+        lda #6
+        sta BoxIdx              ; glyph row (stored bottom-up)
+.drow:
+        ldy BoxIdx
+        lda (TPtr),y
+        sta GRP0                ; VDEL: pending until GRP1 write
+        sta WSYNC               ; ---- row, first scanline
+        lda (TPtr+2),y
+        sta GRP1
+        lda (TPtr+4),y
+        sta GRP0
+        lda (TPtr+6),y
+        sta Temp
+        lda (TPtr+8),y
+        tax
+        lda (TPtr+10),y
+        tay
+        lda Temp
+        sta GRP1
+        stx GRP0
+        sty GRP1
+        sta GRP0
+        ldy BoxIdx
+        lda (TPtr),y
+        sta GRP0
+        sta WSYNC               ; ---- row, second scanline
+        lda (TPtr+2),y
+        sta GRP1
+        lda (TPtr+4),y
+        sta GRP0
+        lda (TPtr+6),y
+        sta Temp
+        lda (TPtr+8),y
+        tax
+        lda (TPtr+10),y
+        tay
+        lda Temp
+        sta GRP1
+        stx GRP0
+        sty GRP1
+        sta GRP0
+        dec BoxIdx
+        bpl .drow
+        lda #0
+        sta WSYNC
+        sta GRP0
+        sta GRP1
+        sta GRP0
+        rts
+
 Bank0End:
         ECHO "bank 0:", ($FFD0 - Bank0End), "bytes free"
 
@@ -1549,8 +2037,14 @@ ReadInput:
         lda PanT
         ora OpenR
         beq .live
-        lda INPT4               ; fire cuts the opening, or a hold, short
-        bmi .wait
+        lda TitleR              ; (the title is the opening's hold, so
+        beq .hold               ; live play never asks)
+        jmp TitleInput
+.hold:
+        lda INPT4               ; a fresh press of fire (not the title's,
+        bmi .rearm              ; still held) cuts the opening, or a
+        bit FirePrev            ; hold, short
+        bpl .wait
         lda #0
         sta PanT
         sta FirePrev            ; and is not also a jump
@@ -1559,6 +2053,10 @@ ReadInput:
         lda #3                  ; the camera ends the opening next frame
         sta OpenW
 .wait:
+        rts
+.rearm:
+        lda #$80
+        sta FirePrev
         rts
 .live:
         lda SWCHA
@@ -2871,6 +3369,55 @@ JumpLoTbl:  .byte $20, $10, $80, $80    ; Alex -1.94 (10), Marcus -2.5
 
         include "worldp.inc"
 
+; ---------------------------------------------------------------
+; TitleInput: the title. SELECT changes between the story and the
+; endless game; fire begins. The story carries on from the hold the
+; title was: a second more of it, then the room grows. The endless
+; game asks bank 0 for its first stage.
+; ---------------------------------------------------------------
+TitleInput:
+        SUBROUTINE
+        lda SWCHB
+        and #2                  ; SELECT, active low
+        bne .selUp
+        bit SelR
+        bpl .fire               ; still held
+        lda #0
+        sta SelW
+        lda ModeR
+        eor #$80
+        sta ModeW
+        asl                     ; ember for the endless game: bit 7 into
+        lda #0                  ; every bit
+        sbc #0
+        eor #$FF
+        sta EmberW
+        jmp .fire
+.selUp:
+        lda #$80
+        sta SelW
+.fire:
+        lda INPT4
+        bmi .up
+        bit FirePrev
+        bpl .out
+        lda #0
+        sta FirePrev
+        sta TitleW
+        sta RunLoW
+        sta RunHiW
+        sta EmberW
+        bit ModeR
+        bpl .out
+        lda #JOB_PICK
+        sta JobW
+.out:
+        rts
+.up:
+        lda #$80
+        sta FirePrev
+        rts
+
 Bank1End:
         ECHO "bank 1:", ($FFE0 - Bank1End), "bytes free"
 
@@ -3176,6 +3723,9 @@ GlowSky{1}:
         ds 32, $12
         ds 32, $14
         ds 32, $18
+        ALIGN 32                ; (32 bytes from a multiple of 32 never
+EmberSky{1}:                    ; cross a page)
+        ds 32, EMBER            ; the endless game's sky (VsyncJobs)
         ENDM
 
         MAC DRAWEND
@@ -3203,7 +3753,8 @@ DrawEnd{1}:
         DRAWEND 3
 
 GfxPage = GfxPage2              ; (for the harness)
-        IF GfxPage2 != GfxPage3 || GfxFlip2 != GfxFlip3 || GlowSky2 != GlowSky3 || DrawFrame2 != DrawFrame3
+EmberSky = EmberSky2
+        IF GfxPage2 != GfxPage3 || GfxFlip2 != GfxFlip3 || GlowSky2 != GlowSky3 || EmberSky2 != EmberSky3 || DrawFrame2 != DrawFrame3
           ECHO "the two drawing banks are not laid out alike"
           ERR
         ENDIF

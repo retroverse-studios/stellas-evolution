@@ -48,7 +48,16 @@ rewrite.
 
 ## Still to build around the rooms
 
-- A title screen and the narration screens.
+Built (decision #76): the title (the opening's first picture, no
+wordmark yet), the story's second time through with the world turned
+over, the score, and the endless game on its clock.
+
+- Rooms 4 to 10. Each new stage needs a `"clock"` in
+  `tools/genroom.py`: the least the endless game ever gives it, which
+  the solver's route must fit in three quarters of.
+- A wordmark on the title, and the narration screens.
 - The ending: a gate that leads out of the game, and the epilogue.
 - Sound and music.
 - Two players.
+- The story's own clock on the left difficulty switch, as Games 1 and
+  2 have.

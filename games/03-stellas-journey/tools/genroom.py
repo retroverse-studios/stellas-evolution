@@ -327,6 +327,15 @@ GATE_B = {
     "gate": ("left", GATE_TOP),
 }
 
+# The endless game: the least a stage's clock is ever set to, in seconds
+# of 64 frames (a stage of two rooms: its first room's). The solver's
+# route has to fit in three quarters of it (tools/check_journey.py).
+BIGGER["clock"] = 20
+SECOND["clock"] = 12
+THREE["clock"] = 12
+STATIC["clock"] = 26
+GATE_A["clock"] = 32
+
 ROOMS = {"climb": CLIMB, "static": STATIC, "gated": GATED, "beyond": BEYOND, "bigger": BIGGER,
          "second": SECOND, "three": THREE, "trap": TRAP, "gate_a": GATE_A, "gate_b": GATE_B}
 
@@ -750,6 +759,15 @@ def emit_world(rs, kpath, ppath, pack=False, banks=None):
     if banks:
         ld += ["; GateTo again, for bank 0: the room a gate was come through from",
                row("GateTo0:", gate_to)]
+        # the endless game deals stages: a room, or two joined by a gate.
+        # Each has a least time on its clock, in seconds ("clock"), which
+        # tools/check_journey.py holds the solver's route to
+        first = [i for i in range(len(rs)) if gate_to[i] == 255 or gate_to[i] > i]
+        ld += ["; the endless game: each stage's first room, and the least its",
+               "; clock is ever set to, in seconds",
+               f"NUM_STAGES = {len(first)}",
+               row("StageRooms:", first),
+               row("StageClock:", [rs[i].get("clock", 45) for i in first])]
     assert len({g[1] for g in gates if g}) <= 1, "every gate the same height"
     k.append("")
     p.append("")

@@ -80,3 +80,8 @@ RoomSlot:   .byte 1,2,3,255,0,1
 RoomBank:   .byte 2,2,2,2,2,2
 ; GateTo again, for bank 0: the room a gate was come through from
 GateTo0:    .byte 255,255,255,255,5,4
+; the endless game: each stage's first room, and the least its
+; clock is ever set to, in seconds
+NUM_STAGES = 5
+StageRooms: .byte 0,1,2,3,4
+StageClock: .byte 45,45,45,45,45
