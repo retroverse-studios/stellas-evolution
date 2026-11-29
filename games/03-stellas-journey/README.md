@@ -58,22 +58,37 @@ decision #69.
   loads with the cast at its start.
 - **Room 2 is a draft.** The three start side by side on the floor,
   so the first step finds that bodies are solid. A stepped pyramid
-  climbs to the homes. After it, room 1 comes round again.
+  climbs to the homes.
+- **Room 3 is a draft too:** prototype 2's static room. Flicker joins
+  the cast here, and the only way up is through the static, riding
+  Flicker.
+- **Rooms 4 and 5 are a draft stage:** two rooms joined by a gate.
+  The four start in the first and the homes are in the second. One
+  holds the first room's switch while the others go through, Flicker
+  holds the second room's, and the one left behind follows. After it,
+  room 1 comes round again.
 
 Play `build/journey.bin` in Stella (`make run`). `make` builds it and
 runs `tools/check_journey.py`: the opening, the cast, a route for
 each room played in the cartridge, the finish, and a soak.
 
-**The solver** (`tools/solve.py`, `make routes`) finds a way to finish
-each room by playing the cartridge's own rules, without drawing, so
-it has no model of the physics to drift from the game's. Its routes
-are kept in `tools/routes.json`, and `make` replays them in the whole
-cartridge: that replay is the proof a room can be finished. It knows
-walking, jumping, heads and blocking so far.
+**The solver** (`tools/solve.py`) plays the cartridge's own rules,
+without drawing, so it has no model of the physics to drift from the
+game's. Heads, blocking, Flicker's stack and the static need no rule
+of their own in it: whatever the game does, it does.
 
-Not yet: a title, narration, an ending, sound, and in the solver
-Flicker, the static, switches, and proofs that something can't be
-done.
+| Command | What it does |
+| --- | --- |
+| `make routes` | Finds a way to finish every room and keeps the routes in `tools/routes.json`. Seconds for a simple room, about a minute and a half for room 3 |
+| `make` | Replays every route in the whole cartridge. That replay is the proof a room can be finished |
+| `make deadends` | Looks for the obvious dead ends: places one character can get to alone that nobody can get it back from. Minutes a room |
+| `make lessons` | Tries each room without what it says it needs (Flicker, so far): the others must not be able to get home. A few minutes |
+| `make film ROOM=3` | Saves a room's route as `build/room3.gif`, to watch |
+| `make checksolver` | Builds a test cartridge with a pit nobody can climb out of, and checks the solver reports it |
+
+Not yet: a title, narration, an ending and sound. And both banks in
+use are nearly full (74 and 280 bytes free): rooms' pictures have to
+move to the two empty banks before many more rooms are added.
 
 ## Prototype 4: a gate and a switch (done)
 
@@ -151,3 +166,4 @@ Flicker's head, and jump with Flicker from the rung's inner end.
 | `src/world.inc`, `src/worldp.inc` | Its rooms, made by `tools/genroom.py` |
 | `tools/check_journey.py` | The game's checks, and each room's route played in the cartridge |
 | `tools/solve.py`, `tools/routes.json` | The solver, and the route it found for each room |
+| `tools/check_solver.py` | The solver's own check, against a room with a dead end |

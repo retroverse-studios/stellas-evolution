@@ -115,6 +115,7 @@ STATIC = dict(CLIMB, late_colour=False, corrupt={"c14": (0, 160, 112, 120)})
 # ---------------------------------------------------------------------
 GATE_TOP = 224                # three bands: a stack of all four is 22 du
 GATED = dict(STATIC, switch=("b25", False), gate=("right", GATE_TOP))
+STATIC["needs"] = ["Flicker"]   # (the game's room 3: only a stack with Flicker crosses the static)
 BEYOND = {
     "boxes": {
         "ground": (0, 160, 248, 256),
@@ -225,8 +226,76 @@ SECOND = {
     "corrupt": {},
 }
 
+# ---------------------------------------------------------------------
+# A room with a dead end in it, for the solver's own check
+# (tools/check_solver.py). It is not in the game. Two solid blocks 40 du
+# high with a pit between them, and the homes on a ledge over the pit.
+# Anyone who walks off a block's inner edge is in the pit for good: the
+# tallest tower the three can make there still jumps 10 du short.
+# ---------------------------------------------------------------------
+TRAP = {
+    "boxes": {
+        "ground": (0, 160, 248, 256),
+        "left": (0, 64, 208, 248), "right": (96, 160, 208, 248),
+        "home_a": (72, 88, 200, None),
+        "home_m": (76, 84, 184, None),
+        "home_s": (76, 84, 168, None),
+    },
+    "homes": ["home_s", "home_a", "home_m"],
+    "spawns": [(8, "left"), (40, "left"), (104, "right")],
+    "sky": [0] * 16 + [2] * 16,
+    "walls": False,
+    "late_colour": False,
+    "corrupt": {},
+}
+
+# ---------------------------------------------------------------------
+# A stage of two rooms joined by a gate, a DRAFT for the solver to
+# learn gates and switches on. Two rooms that follow each other and
+# both have a gate are one stage: the gate joins them, the cast starts
+# in the first, and the homes are in the second. Everyone home at once
+# finishes it, so all four must end up through the gate.
+#
+# In the first room a switch anyone can hold tops a stepped pyramid.
+# In the second the same place is Flicker's switch, and a ladder of 8 du
+# steps climbs on from it to the four homes. So: one holds the first
+# switch while the others go through, Flicker holds the second, the
+# one left behind follows, and then they all climb home.
+# ---------------------------------------------------------------------
+_PYRAMID = {"ground": (0, 160, 248, 256),
+            "p30": (48, 112, 240, None), "p29": (56, 104, 232, None), "p28": (64, 96, 224, None),
+            "sw": (72, 88, 216, None)}
+GATE_A = {
+    "boxes": dict(_PYRAMID),
+    "homes": [],
+    "spawns": [(8, "ground"), (32, "ground"), (20, "ground"), (52, "ground")],
+    "sky": [0] * 16 + [2] * 16,
+    "walls": False,
+    "late_colour": False,
+    "corrupt": {},
+    "switch": ("sw", False),
+    "gate": ("right", GATE_TOP),
+    "needs": ["Flicker"],       # the far switch is Flicker's: without it, the last one can't follow
+}
+GATE_B = {
+    "boxes": dict(_PYRAMID, **{
+        "l26a": (56, 72, 208, None), "l26b": (88, 104, 208, None), "home_a": (72, 88, 200, None),
+        "l24a": (56, 72, 192, None), "l24b": (88, 104, 192, None), "home_m": (76, 84, 184, None),
+        "l22a": (56, 72, 176, None), "l22b": (88, 104, 176, None), "home_s": (76, 84, 168, None),
+        "l20a": (56, 72, 160, None), "l20b": (88, 104, 160, None), "home_f": (76, 84, 152, None),
+    }),
+    "homes": ["home_s", "home_a", "home_m", "home_f"],
+    "spawns": [],
+    "sky": [0] * 16 + [2] * 16,
+    "walls": False,
+    "late_colour": False,
+    "corrupt": {},
+    "switch": ("sw", True),
+    "gate": ("left", GATE_TOP),
+}
+
 ROOMS = {"climb": CLIMB, "static": STATIC, "gated": GATED, "beyond": BEYOND, "bigger": BIGGER,
-         "second": SECOND}
+         "second": SECOND, "trap": TRAP, "gate_a": GATE_A, "gate_b": GATE_B}
 
 
 def consts(asm_path):
@@ -446,7 +515,7 @@ def emit(r, path, split=None):
     open(split, "w").write("\n".join(lines[:2] + phys + [""]))
 
 
-def emit_world(rs, kpath, ppath):
+def emit_world(rs, kpath, ppath, pack=False):
     """Prototype 4: several rooms, the drawing's tables in bank 0 and
     physics' in bank 1. Each room's playfield is a block of its own,
     page aligned, laid out as prototype 3's one room was: four versions
@@ -461,13 +530,39 @@ def emit_world(rs, kpath, ppath):
          "; change the boxes there and rebuild.",
          f"ROOM_NB = {len(rs[0]['top'])}    ; room 0's boxes (the earlier checks' room)",
          f"NUM_ROOMS = {len(rs)}"]
+    # A block is four versions of a playfield and a sky. A room with
+    # static needs a block: its four versions. A room without needs one
+    # version (two, if it grows), so with `pack` (the game) such rooms
+    # share a block, each a version of it, and the game shows a room's
+    # own version (RoomSlot) where a static room shows all four in turn.
+    # Without `pack` (prototype 4) a plain room is its block's four
+    # versions, all the same.
+    blocks, where = [], []                         # where[i] = (block, slot or None)
     for i, r in enumerate(rs):
-        pf0, pf1, pf2 = r["pf"]
-        if r["variants"] == 1:
-            pf0, pf1, pf2 = pf0 * 4, pf1 * 4, pf2 * 4
-        k += [f"        ALIGN 256", row(f"Room{i}PF0:", pf0, h), row(f"Room{i}PF1:", pf1, h),
-              row(f"Room{i}PF2:", pf2, h), row(f"Room{i}Sky:", r["sky"], h)]
+        pf = r["pf"]
+        if r["corrupt"] or not pack:
+            v = [[t[q * 32:(q + 1) * 32] for t in pf] for q in range(r["variants"])]
+            blocks.append({"v": (v * 4)[:4], "sky": r["sky"]})
+            where.append((len(blocks) - 1, None))
+            continue
+        vs = [[t[q * 32:(q + 1) * 32] for t in pf] for q in range(2 if r["variants"] == 4 else 1)]
+        b = next((b for b in blocks if b.get("open") and len(b["v"]) + len(vs) <= 4 and b["sky"] == r["sky"]), None)
+        if b is None:
+            b = {"v": [], "sky": r["sky"], "open": True}
+            blocks.append(b)
+        where.append((blocks.index(b), len(b["v"]) + len(vs) - 1))   # its last version: grown
+        b["v"] += vs
+    empty = [[0] * 32] * 3
+    for n, b in enumerate(blocks):
+        v = (b["v"] + [empty] * 4)[:4]
+        k += [f"        ALIGN 256"] + [row(f"Block{n}PF{t}:", [x for q in v for x in q[t]], h) for t in range(3)]
+        k += [row(f"Block{n}Sky:", b["sky"], h)]
+    for i, (n, _) in enumerate(where):
+        k += [f"Room{i}PF0 = Block{n}PF0", f"Room{i}PF1 = Block{n}PF1",
+              f"Room{i}PF2 = Block{n}PF2", f"Room{i}Sky = Block{n}Sky"]
     k += ["RoomPF0 = Room0PF0", "RoomSky = Room0Sky"]
+    if pack:
+        assert where[0] == (0, 1) or rs[0]["variants"] == 1, "room 0 grows into version 1"
     base, tops, bots, lefts, rights, bands, sols, band_at, sol_at = 0, [], [], [], [], [], [], [], []
     for r in rs:
         band_at.append(len(bands))
@@ -513,8 +608,17 @@ def emit_world(rs, kpath, ppath):
           row("HomeBands:", hs(3, pad255)),
           row("SpawnXs:", [v for r in rs for v in pad(s_[0] for s_ in r["spawns"])]),
           row("SpawnYs:", [v for r in rs for v in pad(s_[1] for s_ in r["spawns"])]),
-          row("PanTops:", [max(0, min(160, min([hm[3] * 8 for hm in r["homes"]] or [0]) - 40)) for r in rs]),
-          row("BandAt:", band_at)]
+          row("PanTops:", [max(0, min(160, min([hm[3] * 8 for hm in r["homes"]] or [200]) - 40)) for r in rs]),
+          row("BandAt:", band_at),
+          "; who is in each room's cast: a bit each, one for every spawn",
+          row("RoomCast:", [(1 << len(r["spawns"])) - 1 for r in rs])]
+    assert all(len(r["corrupt"]) <= 1 for r in rs), "one box of static to a room, so far"
+    nocor = (0, 0, 255, 0)                         # no static: a box nothing touches
+    cors = [(r["corrupt"] or [nocor])[0] for r in rs]
+    p += ["; each room's static: its top, bottom, left and right (copied into",
+          "; the Superchip with the room's homes)",
+          row("CorTops:", [b[2] for b in cors]), row("CorBots:", [b[3] for b in cors]),
+          row("CorLs:", [b[0] for b in cors]), row("CorRs:", [min(b[1], 255) for b in cors])]
     cz = r0["corrupt"] or [(0, 0, 255, 0)]         # no static: a box nothing touches
     p += ["; the corruption, in room 0: boxes nobody stands on",
           f"COR_N = {len(cz)}",
@@ -541,6 +645,14 @@ def emit_world(rs, kpath, ppath):
     nosw = (0, 0, 0, 255, 0)                       # no switch: nobody's feet are at y 0
     sws = [r["switch"] or nosw for r in rs]
     gates = [r["gate"] for r in rs]
+    gate_to = [255] * len(rs)
+    i = 0
+    while i < len(rs) - 1:
+        if gates[i] and gates[i + 1]:
+            gate_to[i], gate_to[i + 1] = i + 1, i
+            i += 2
+        else:
+            i += 1
     p += ["; each room's switch: the feet's y on it, its x extent, its band,",
           "; and 1 if only Flicker holds it",
           "; (a room without one: band 255, which the game skips)",
@@ -553,7 +665,12 @@ def emit_world(rs, kpath, ppath):
           "; of it: 154 is pixel 156, and 158 is pixel 0)",
           row("GateBallX:", [154 if g and g[0] == "right" else 158 for g in gates]),
           f"GATE_TOP = {next((g[1] for g in gates if g), 224)}",
-          "RoomHiTbl1: .byte " + ",".join(f">Room{i}PF0" for i in range(len(rs)))]
+          "; the room each room's gate leads to (255: no gate). Two rooms that",
+          "; follow each other and both have a gate are joined by it",
+          row("GateTo:", gate_to),
+          "RoomHiTbl1: .byte " + ",".join(f">Room{i}PF0" for i in range(len(rs))),
+          "; the version of its block a room without static shows ($FF: static)",
+          row("RoomSlot:", [255 if q is None else q for _, q in where])]
     assert len({g[1] for g in gates if g}) <= 1, "every gate the same height"
     k.append("")
     p.append("")
@@ -575,7 +692,7 @@ if __name__ == "__main__":
         c = consts(sys.argv[1])
         names = [a for a in sys.argv[sys.argv.index("--world") + 1:] if not a.startswith("--")]
         rs = [build(ROOMS[n], c) for n in names]
-        emit_world(rs, sys.argv[2], sys.argv[3])
+        emit_world(rs, sys.argv[2], sys.argv[3], pack="--pack" in sys.argv)
         if "--show" in sys.argv:
             for n, r in zip(names, rs):
                 print(n)

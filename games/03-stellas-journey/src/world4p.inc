@@ -38,8 +38,16 @@ HomeRs:     .byte 112,112,96,88,0,0,0,0
 HomeBands:  .byte 5,1,9,3,255,255,255,255
 SpawnXs:    .byte 20,60,76,120,0,0,0,0
 SpawnYs:    .byte 239,245,226,244,0,0,0,0
-PanTops:    .byte 0,0
+PanTops:    .byte 0,160
 BandAt:     .byte 0,33
+; who is in each room's cast: a bit each, one for every spawn
+RoomCast:   .byte 15,0
+; each room's static: its top, bottom, left and right (copied into
+; the Superchip with the room's homes)
+CorTops:    .byte 112,255
+CorBots:    .byte 120,0
+CorLs:      .byte 0,0
+CorRs:      .byte 160,0
 ; the corruption, in room 0: boxes nobody stands on
 COR_N = 1
 COR_TOP = 112
@@ -69,4 +77,9 @@ GateSide:   .byte 1,0
 ; of it: 154 is pixel 156, and 158 is pixel 0)
 GateBallX:  .byte 154,158
 GATE_TOP = 224
+; the room each room's gate leads to (255: no gate). Two rooms that
+; follow each other and both have a gate are joined by it
+GateTo:     .byte 1,0
 RoomHiTbl1: .byte >Room0PF0,>Room1PF0
+; the version of its block a room without static shows ($FF: static)
+RoomSlot:   .byte 255,255

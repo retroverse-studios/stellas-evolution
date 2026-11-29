@@ -3581,3 +3581,143 @@ others.
 
 **Open.** A title, narration, an ending and sound.
 
+## 70. Game 3's Solver: Routes, Dead Ends, and a Film
+
+**Status:** DONE (2026-11-29) as far as the game's moves go today:
+`games/03-stellas-journey/tools/solve.py`. Switches and gates wait for
+a room that has them.
+
+**Question.** The author: "finish the solver. Happy path, and obvious
+dead end detection," and a way to watch what it finds, so the solver
+can be tuned from play.
+
+**What it does.**
+
+- **Routes** (`make routes`). A best-first search over a player's
+  moves, each played by the cartridge's own rules (#69). Rooms 1 and 2
+  take a second each. Room 3, the static room with Flicker, takes
+  about a minute and a half and 1,375 states, and its route is 51
+  moves and 14 seconds of play: the three stack on Flicker and ride it
+  up the rungs and through the static. Nothing in the solver knows
+  what Flicker or the static is. `make` replays every route in the
+  whole cartridge, and room 3's check also requires that nobody
+  touched the static.
+- **Who needs help.** Distance from home alone did not find room 3 in
+  3,000 states: it climbs everyone to the static and has no reason to
+  send Flicker back down. So before a search, each character's moves
+  are searched alone, to find how high it gets by itself. Someone
+  whose home is above that counts as further away the further its help
+  is: Flicker if Flicker is in the cast and it isn't riding, or else
+  the nearest friend. Flicker's own way home counts for little while
+  anyone still needs carrying.
+- **Dead ends** (`make deadends`): the obvious ones, where one
+  character alone gets somewhere and can't be got back. For each
+  character, everywhere it reaches with nobody else moving is
+  explored in full (about 800 places and 45 seconds in room 1).
+  Anywhere it can get back from by itself is safe. From the rest, a
+  search with everyone helping looks for a way to get it back to safe
+  ground. It does not look for dead ends that take two characters to
+  make. The three rooms have none.
+- **A film** (`make film ROOM=3`): a room's route played in the whole
+  cartridge and saved as a GIF.
+
+**What went wrong on the way.**
+
+- The first dead-end search asked, from every doubtful place, whether
+  the whole room could still be finished. That is a full solve each
+  time, and it ran past ten minutes. The nearer question, can this
+  character be got back, is enough and is quick.
+- With the exploration capped at 300 places, room 1 reported six dead
+  ends on its ladder, all false: the way back from above the totem is
+  down to the floor and up again, and the cap cut it off. Explored in
+  full, there are none.
+
+**Its own check** (`make checksolver`, `tools/check_solver.py`). A
+solver that reports no dead ends is only worth believing if it finds
+one that is there. A test cartridge has a room with a pit nobody can
+climb out of. The solver must find a route through that room, and
+`--dead` must report the pit for each of the three and nothing else.
+It does.
+
+**Three rooms filled bank 0.** A room without static was stored as
+four copies of its playfield, 512 bytes, and the third room left 74
+bytes. Such rooms now share a block, each as one of its four
+versions, and bank 0 has 586 bytes free. A room with static still
+needs a block to itself, so the question of how the four banks are
+used (#65) will come back within a few rooms.
+
+**Rooms 2 and 3 are drafts,** there to give the solver something to
+find. Room 3 is prototype 2's room with Flicker in the cast.
+
+**Gates and switches** (added the same day). The game now has stages
+of two rooms joined by a gate (`GateTo`): the cast starts in the
+first, the homes are in the second, and going through takes two
+frames, the gate's and one more to copy the new room's homes. A draft
+stage, rooms 4 and 5, has a switch anyone can hold in the first room
+and Flicker's switch in the second. The solver's guide for such a
+stage: whoever is not yet in the room with the homes is a room and a
+gate away, a switch has to be held while anyone is, and when the only
+ones left outside are the ones holding the gate open, someone inside
+has to take over at the far switch. It finds the stage in 62 states
+and seven seconds: one holds the first switch, three go through,
+Flicker takes the second, and the last follows.
+
+It also found a fault in the game. The code that loads the next room
+had been put between the gate's code and the room setup it used to
+fall into, so going through a gate loaded the next room instead. No
+room had a gate when it was written. The solver's first route for the
+stage "finished" it by walking through the gate into room 1.
+
+**Lessons** (`make lessons`). A room that teaches a move should not be
+finishable without it. A room says what it needs in
+`tools/genroom.py`, and the search is run with that character never
+held, looking for everyone else home. The first version looked for
+everyone home, which can never happen if one of them can't move: it
+would have passed any room. Rooms 3 and 4 find no way without Flicker
+in 1,500 states each. That is evidence, not proof, since the search
+is not exhaustive. To show the test can fail: room 2 without Marcus
+moving finds a way home for the other two in a second.
+
+**Both banks are nearly full.** Five rooms leave 74 bytes in the
+drawing bank and 280 in the rules' bank. Banks 2 and 3 are empty.
+Moving rooms' pictures there, with what draws them, is the next
+engine job, and it settles #65's open question of how the four banks
+are used.
+
+**Still to do.** Tuning from play: the author will watch the films
+and play the rooms, and what players find can change the moves and
+the guide. Dead ends that take two characters to make.
+
+## 71. The Landing Page: a Box for Each Game, and What Is in the Cartridge
+
+**Status:** DONE (2026-11-29, the author). `index.html`, `site/`, and
+an `art/` folder in each game.
+
+**Question.** The landing page described a rule Game 1 no longer has,
+offered a ROM with known faults, and was mostly about Game 1. Keep it,
+or rebuild it? The author: do what the original Atari marketing did,
+"the artwork and description are over the top" and the games are the
+graphics they are.
+
+**Decision.**
+
+- **Each game gets a box and a screen, side by side.** The box is a
+  painting in the style of the numbered 1980s Atari boxes. Beside it
+  is what the box says, written as the catalogues wrote, and then what
+  is in the cartridge, said plainly, with a real picture from it. The
+  gap between the two is the homage, and nobody is misled, because
+  both are on the page.
+- **Four boxes, one frame.** Game 1's box already existed.
+  Games 2 to 4 have paintings made the same way, composed by
+  `site/compose_box.py`, which is Game 1's composer with the title and
+  the number as arguments. Each game's `art/README.md` records the
+  prompt and the seed. Game 4's box exists before its game does, as
+  boxes often did.
+- **A table of the arc:** cartridge, cast, world, what is new, and
+  home, for all four.
+- **Game 1's download is v1.0-rc3,** the build with homes set in,
+  drawn true, and every frame 262 lines (#68). rc2.1 stays in
+  `downloads/` and is no longer linked.
+- **The footer says how it was made,** in #43's words: generative AI
+  models, under the author's direction, reviewed and approved by him.
+

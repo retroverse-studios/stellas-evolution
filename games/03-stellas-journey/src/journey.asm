@@ -20,6 +20,10 @@
 ;     the stick is live. Fire skips it.
 ;   * A CAST OF THREE, until Flicker is met. Flicker waits in room 1,
 ;     and down and fire passes over anyone not yet in the cast.
+;   * A STAGE OF TWO ROOMS is joined by a gate (GateTo). The cast
+;     starts in its first room and its homes are in its second, so
+;     everyone has to get through. Going through takes two frames: the
+;     gate's, and one more for the new room's homes (PendW).
 ;   * ROOMS IN ORDER (tools/genroom.py). A room is finished when
 ;     everyone in the cast stands home at once (#26), as in Games 1
 ;     and 2: the lamps hold, the sky glows gold and fades, and the next
@@ -97,6 +101,16 @@ HomeBandW   = SC_W + 115
 HomeBandR   = SC_R + 115
 DoneW       = SC_W + 119 ; the room is finished: frames of glow left
 DoneR       = SC_R + 119
+CorTopW     = SC_W + 120 ; the room's static: one box, top, bottom,
+CorTopR     = SC_R + 120 ; left and right (nothing touches it in a
+CorBotW     = SC_W + 121 ; room without any)
+CorBotR     = SC_R + 121
+CorLW       = SC_W + 122
+CorLR       = SC_R + 122
+CorRW       = SC_W + 123
+CorRR       = SC_R + 123
+PendW       = SC_W + 124 ; a gate was gone through last frame: the
+PendR       = SC_R + 124 ; room's homes and static are still to copy
 
 ; vertical units are du, a double scanline, with 8.8 fixed point for
 ; speed, as in Games 1 and 2. A room's y runs 0-255, top to bottom.
@@ -1452,6 +1466,14 @@ OverscanJobs:
 .glow:
         jmp OverscanBack
 .play:
+        lda PendR               ; the frame after a gate: the room's homes
+        beq .rules              ; and static, which the frame of the gate
+        lda #0                  ; had no time for. Nothing else moves
+        sta PendW
+        ldx RoomR
+        jsr CopyHomes
+        jmp OverscanBack
+.rules:
         jsr ReadInput           ; the stick, then physics: the same order
         jsr UpdatePhysics       ; as reading it at the top of the frame,
                                 ; and vertical blank needs the room
@@ -2464,32 +2486,22 @@ TouchStatic:
 ; static, back to its last lamp. Keeps X.
 TouchOne:
         SUBROUTINE
-        lda CharY,x             ; above or below all of it: no
-        cmp #COR_BOT
+        lda CharY,x
+        cmp CorBotR
+        bcs .no                 ; its top is below the static
+        clc
+        adc HeightTbl1,x
+        cmp CorTopR
+        bcc .no                 ; its feet are above it
+        beq .no
+        lda CharX,x
+        cmp CorRR
         bcs .no
         clc
-        adc HeightTbl1,x
-        cmp #COR_TOP
+        adc WidthTbl,x
+        cmp CorLR
         bcc .no
         beq .no
-        ldy #COR_N-1
-.box:
-        lda CharY,x
-        cmp CorBot,y
-        bcs .nb                 ; its top is below the static
-        clc
-        adc HeightTbl1,x
-        cmp CorTop,y
-        bcc .nb                 ; its feet are above it
-        beq .nb
-        lda CharX,x
-        cmp CorR,y
-        bcs .nb
-        clc
-        adc WidthTbl,x
-        cmp CorL,y
-        bcc .nb
-        beq .nb
         lda CheckXR,x           ; back to the lamp
         sta CharX,x
         lda CheckYR,x
@@ -2507,10 +2519,6 @@ TouchOne:
         ora BitTbl1,x
         sta Moved
         inc BackN
-        rts
-.nb:
-        dey
-        bpl .box
 .no:
         rts
 
@@ -2763,25 +2771,34 @@ ChangeRoom:
         eor #$FF
         and OnSwR
         sta OnSwW
-        lda RoomR
-        eor #1
+        ldx RoomR
+        stx CYH                 ; the room left
+        lda GateTo,x            ; the room its gate leads to
         sta RoomW
         tax
-        lda InBR                ; who is here now
-        cpx #0
-        bne .h1
+        lda InBR                ; who is here now: InB is who is in the
+        cpx CYH                 ; further room of the two, the one with
+        bcs .h1                 ; the higher number
         eor #$0F
+        and CastR
 .h1:
         sta HereW
         and Moved               ; nobody away has a move to finish
         sta Moved
-        lda RoomR
-        eor #1
-        tax
+        lda #$FF                ; this room's homes are copied next frame
+        sta HomeBandW           ; (PendW): until then it has none, so no
+        sta HomeBandW+1         ; lamp of the room left is lit in it
+        sta HomeBandW+2
+        sta HomeBandW+3
+        lda #1
+        sta PendW
+        lda #0
+        sta HomeMask
+        ldx CYH
 
         ldy SpecialAt,x         ; the room left: its coloured bands grey
-.gr:                            ; again (X is the room left, as the
-        lda SpecialBands,y      ; room is two: eor 1)
+.gr:                            ; again
+        lda SpecialBands,y
         bmi .grd
         tax
         lda #PFA_COLOR
@@ -2790,6 +2807,7 @@ ChangeRoom:
         bne .gr
 .grd:
         ldx RoomR
+        jmp EnterRoom           ; (not a fall through: NextRoom is next)
 
 ; NextRoom: the glow is over. The room left goes grey, and the cast
 ; stands at the next room's start with the view on its homes, to pan
@@ -2821,11 +2839,18 @@ NextRoom:
         asl
         asl
         tay                     ; the room's four spawns
+        lda RoomCast,x          ; and its cast: Flicker joins when a room
+        sta CastW               ; has a place for it
+        sta HereW
         ldx #0
 .c:
         lda CastR
         and BitTbl1,x
-        beq .cn
+        bne .in
+        lda #PARK_X             ; not in this room's cast: off the edge
+        sta CharX,x
+        bne .stand
+.in:
         lda SpawnXs,y
         sta CharX,x
         sta CheckXW,x
@@ -2837,13 +2862,13 @@ NextRoom:
         sta CharVYHi,x
         sta CharVYLo,x
         sta SquashT,x
+.stand:
         lda #1
         sta OnGround,x
         sta CharFace,x
         lda #$FF
         sta OnHead,x
         sta HeadsW,x
-.cn:
         iny
         inx
         cpx #NUM_CHARS
@@ -2852,6 +2877,9 @@ NextRoom:
         sta HomeMask
         sta Active
         sta Moved
+        sta InBW                ; a stage begins with everyone in its
+        sta PendW               ; first room
+        sta OnSwW
         lda #1<<FLICKER         ; no stack but Flicker's own
         sta Fused
         lda #FLICKER
@@ -2867,7 +2895,8 @@ NextRoom:
         jmp EnterRoom
 
 ; CopyHomes: X = the room. Its homes into the Superchip, where AtHome
-; and the lamps read them. Keeps X.
+; and the lamps read them, and its static, where TouchOne does.
+; Keeps X.
 CopyHomes:
         SUBROUTINE
         txa
@@ -2891,6 +2920,14 @@ CopyHomes:
         bne .h
         pla
         tax
+        lda CorTops,x           ; and its static
+        sta CorTopW
+        lda CorBots,x
+        sta CorBotW
+        lda CorLs,x
+        sta CorLW
+        lda CorRs,x
+        sta CorRW
         rts
 
 ; EnterRoom: X = the room, already in RoomW, every band grey but its
@@ -2903,16 +2940,17 @@ CopyHomes:
 EnterRoom:
         lda RoomHiTbl1,x
         sta RoomHiW
-        ldy CorBandsAt,x        ; which version of the playfield: a
-        lda CorBands,y          ; room with static shows them in turn
-        bpl .hasStatic          ; ($FF); one without (its list is empty)
-        lda OpenR               ; shows version 1, the room grown. The
-        cmp #1                  ; opening holds version 0 until then
-        beq .plainDone
-        lda #1
-        .byte $2C
+        ldy CorBandsAt,x        ; which version of its block's playfield:
+        lda CorBands,y          ; a room with static shows all four in
+        bpl .hasStatic          ; turn ($FF); one without (its list is
+        lda OpenR               ; empty) shows its own, RoomSlot. The
+        cmp #1                  ; opening holds room 0's version 0, the
+        beq .plainDone          ; room before it grows, until it does
+        lda RoomSlot,x
+        bpl .plain
 .hasStatic:
         lda #$FF
+.plain:
         sta PlainW
 .plainDone:
         lda BandAt,x            ; BandStart, from its last byte down
@@ -3000,9 +3038,6 @@ JumpLoTbl:  .byte $20, $10, $80, $80    ; Alex -1.94 (10), Marcus -2.5
                                         ; (16); Flicker as Marcus for now
 
         include "worldp.inc"
-; (ChangeRoom, the gate, still joins a room to the one its number
-; pairs it with, 0 with 1 and 2 with 3: prototype 4's rule. No room
-; in the game has a gate yet.)
         IF SolidR - SC_R + MAX_SOLIDS + 1 > 128
           ECHO "the Superchip: no room for the solids"
           ERR

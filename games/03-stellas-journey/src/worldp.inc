@@ -6,26 +6,44 @@ BandStarts: .byte 0,0,1,1,3,3,3,3,3,3,4,4,5,5,6,8
             .byte 9,11,12,14,15,17,18,20,21,25,26,28,29,31,32,34
             .byte 35,35,35,36,36,36,36,36,36,36,36,36,36,36,36,36
             .byte 36,36,36,36,36,36,36,36,36,37,37,38,38,39,40,41
-            .byte 42,43
-SolidsAll:  .byte 255,255
-SolidsAt:   .byte 0,1
+            .byte 42,43,43,43,44,44,45,45,46,46,48,48,49,49,51,51
+            .byte 52,52,54,54,55,55,57,57,58,58,60,60,61,61,63,63
+            .byte 64,64,65,65,65,65,65,65,65,65,65,65,65,65,65,65
+            .byte 65,65,65,65,65,65,65,65,65,65,65,65,65,65,65,66
+            .byte 67,68,69,70,70,70,70,70,70,70,70,70,70,70,70,70
+            .byte 70,70,70,70,70,70,70,70,71,73,74,76,77,79,80,82
+            .byte 83,84,85,86,87
+SolidsAll:  .byte 255,255,54,255,255,255
+SolidsAt:   .byte 0,1,2,4,5
 ; boxes, room after room, each room's in order of top
 BoxTop:     .byte 8,24,24,72,88,104,112,112,120,128,128,136,144,144,152,160
             .byte 160,168,176,176,184,192,192,192,192,200,208,208,216,224,224,232
-            .byte 240,240,248,8,184,200,216,224,232,240,248
+            .byte 240,240,248,8,184,200,216,224,232,240,248,8,24,40,56,56
+            .byte 72,88,88,104,120,120,136,152,152,168,184,184,200,216,216,232
+            .byte 248,216,224,232,240,248,152,160,160,168,176,176,184,192,192,200
+            .byte 208,208,216,224,232,240,248
 BoxBot:     .byte 8,24,24,72,88,104,112,112,120,128,128,136,144,144,152,160
             .byte 160,168,176,176,184,192,192,192,192,200,208,208,216,224,224,232
-            .byte 240,240,255,8,184,200,216,224,232,240,255
+            .byte 240,240,255,8,184,200,216,224,232,240,255,8,24,40,56,56
+            .byte 72,88,88,104,120,120,152,152,152,168,184,184,200,216,216,232
+            .byte 255,216,224,232,240,255,152,160,160,168,176,176,184,192,192,200
+            .byte 208,208,216,224,232,240,255
 BoxL:       .byte 40,16,96,76,76,72,56,88,72,56,88,72,32,88,72,56
             .byte 88,72,56,88,48,0,56,88,152,72,56,88,72,56,88,72
-            .byte 56,88,0,40,76,76,72,64,56,48,0
+            .byte 56,88,0,40,76,76,72,64,56,48,0,48,72,48,24,104
+            .byte 64,8,120,48,24,104,64,8,120,48,24,104,64,8,120,48
+            .byte 0,72,64,56,48,0,76,56,88,76,56,88,76,56,88,72
+            .byte 56,88,72,64,56,48,0
 BoxR:       .byte 120,64,144,84,84,88,72,104,88,72,104,88,72,128,88,72
             .byte 104,88,72,104,112,8,72,104,160,88,72,104,88,72,104,88
-            .byte 72,104,160,120,84,84,88,96,104,112,160
+            .byte 72,104,160,120,84,84,88,96,104,112,160,112,88,112,56,136
+            .byte 96,40,152,112,56,136,96,40,152,112,56,136,96,40,152,112
+            .byte 160,88,96,104,112,160,84,72,104,84,72,104,84,72,104,88
+            .byte 72,104,88,96,104,112,160
 ; every room's solids' highest top and lowest bottom
-SOLID_TOP = 255
-SOLID_BOT = 0
-MAX_SOLIDS = 0
+SOLID_TOP = 136
+SOLID_BOT = 152
+MAX_SOLIDS = 1
 ; homes, in room 0: the CharY a character stands at, the ledge's x extent, its band
 HomeY:      .byte 63,101,82,0
 HomeL:      .byte 76,72,76,0
@@ -33,14 +51,28 @@ HomeR:      .byte 84,88,84,0
 OldBand1:   .byte 23,27,25
 ; every room's homes and spawns, four to a room, and the view its
 ; opening pan starts from (its homes, or as near as the room lets it)
-HomeYs:     .byte 63,101,82,0,175,213,194,0
-HomeLs:     .byte 76,72,76,0,76,72,76,0
-HomeRs:     .byte 84,88,84,0,84,88,84,0
-HomeBands:  .byte 9,13,11,255,23,27,25,255
-SpawnXs:    .byte 76,72,76,0,8,32,20,0
-SpawnYs:    .byte 175,213,194,0,239,245,242,0
-PanTops:    .byte 32,144
-BandAt:     .byte 0,33
+HomeYs:     .byte 63,101,82,0,175,213,194,0,31,5,66,20,0,0,0,0
+            .byte 159,197,178,148
+HomeLs:     .byte 76,72,76,0,76,72,76,0,48,48,64,72,0,0,0,0
+            .byte 76,72,76,76
+HomeRs:     .byte 84,88,84,0,84,88,84,0,112,112,96,88,0,0,0,0
+            .byte 84,88,84,84
+HomeBands:  .byte 9,13,11,255,23,27,25,255,5,1,9,3,255,255,255,255
+            .byte 21,25,23,19
+SpawnXs:    .byte 76,72,76,0,8,32,20,0,20,60,76,120,8,32,20,52
+            .byte 0,0,0,0
+SpawnYs:    .byte 175,213,194,0,239,245,242,0,239,245,226,244,239,245,242,244
+            .byte 0,0,0,0
+PanTops:    .byte 32,144,0,160,112
+BandAt:     .byte 0,33,66,99,132
+; who is in each room's cast: a bit each, one for every spawn
+RoomCast:   .byte 7,7,15,15,0
+; each room's static: its top, bottom, left and right (copied into
+; the Superchip with the room's homes)
+CorTops:    .byte 255,255,112,255,255
+CorBots:    .byte 0,0,120,0,0
+CorLs:      .byte 0,0,0,0,0
+CorRs:      .byte 0,0,160,0,0
 ; the corruption, in room 0: boxes nobody stands on
 COR_N = 1
 COR_TOP = 255
@@ -51,23 +83,28 @@ CorL:       .byte 0
 CorR:       .byte 0
 ; each room's coloured bands (static, switch, homes), then 255: what
 ; turns grey again when the room is left
-SpecialBands: .byte 9,11,13,255,23,25,27,255
-SpecialAt:  .byte 0,4
+SpecialBands: .byte 9,11,13,255,23,25,27,255,1,3,5,9,14,255,27,255,19,21,23,25,27,255
+SpecialAt:  .byte 0,4,8,14,16
 ; each room's static bands, then 255 (room after room)
-CorBands:   .byte 255,255
-CorBandsAt: .byte 0,1
+CorBands:   .byte 255,255,14,255,255,255
+CorBandsAt: .byte 0,1,2,4,5
 ; each room's switch: the feet's y on it, its x extent, its band,
 ; and 1 if only Flicker holds it
 ; (a room without one: band 255, which the game skips)
-SwTop:      .byte 0,0
-SwL:        .byte 0,0
-SwR:        .byte 0,0
-SwBand:     .byte 255,255
-SwFlick:    .byte 0,0
+SwTop:      .byte 0,0,0,216,216
+SwL:        .byte 0,0,0,72,72
+SwR:        .byte 0,0,0,88,88
+SwBand:     .byte 255,255,255,27,27
+SwFlick:    .byte 0,0,0,0,1
 ; each room's gate: 1 on the right, 0 on the left, and the ball's x
-GateSide:   .byte 0,0
+GateSide:   .byte 0,0,0,1,0
 ; (SetHorizPos's x for the ball, which the TIA draws two pixels right
 ; of it: 154 is pixel 156, and 158 is pixel 0)
-GateBallX:  .byte 158,158
+GateBallX:  .byte 158,158,158,154,158
 GATE_TOP = 224
-RoomHiTbl1: .byte >Room0PF0,>Room1PF0
+; the room each room's gate leads to (255: no gate). Two rooms that
+; follow each other and both have a gate are joined by it
+GateTo:     .byte 255,255,255,4,3
+RoomHiTbl1: .byte >Room0PF0,>Room1PF0,>Room2PF0,>Room3PF0,>Room4PF0
+; the version of its block a room without static shows ($FF: static)
+RoomSlot:   .byte 1,2,255,3,0

@@ -26,11 +26,44 @@ tools/routes.json keeps one for each room, and tools/check_journey.py
 plays them in the whole cartridge, drawing and all, on every `make`:
 that replay is the proof that the room can be finished.
 
-Step 1 knows walking, jumping, heads and bodies that block, which is
-everything a cast of three can do. Not yet: Flicker's stack, the
-static, switches and gates, and proofs that something CAN'T be done.
+Because the moves are played by the cartridge, the solver needs no
+rule of its own for heads, bodies that block, Flicker's stack or the
+static: whatever the game does, it does. What it has of its own is
+the guide: someone who can't get home alone (found by searching its
+moves alone) counts as further away the further its help is.
+
+DEAD ENDS (--dead): the obvious ones, where one character alone walks
+or jumps somewhere and the room can't be finished any more. For each
+character it finds everywhere that one can get to with nobody else
+moving. Anywhere it can get back from by itself is safe. From the
+rest it searches for a way back, everyone helping, and reports
+the places where it finds none. (The question it asks from each is
+the nearer one: can the others get this character back to safe
+ground? Solving the whole room again from every doubtful place took
+tens of minutes.) It does not look for dead ends that take two
+characters to make.
+
+GATES AND SWITCHES. A stage of two rooms joined by a gate has a guide
+of its own (away_gated): whoever is not yet in the room with the homes
+is a room and a gate away, a switch has to be held while anyone is,
+and when the only ones left outside are the ones holding the gate
+open, someone inside has to take over at the far switch.
+
+LESSONS (--lessons ROOM...): a room that teaches a move should not be
+finishable without it. tools/genroom.py's rooms say what they need
+("needs": ["Flicker"]). For each, the same search is run with that
+character never held and never moving, looking for everyone else
+home. If it finds a way, the lesson can be skipped, and that is a
+failure. If it finds none in its limit,
+that is evidence and not proof: the search is not exhaustive.
+
+A FILM (--film N): room N's route played in the whole cartridge and
+saved as build/roomN.gif, to watch what the solver found.
 
     python3 tools/solve.py ROM SYM [--room N] [--limit N] [--quiet]
+    python3 tools/solve.py ROM SYM --dead [--room N]
+    python3 tools/solve.py ROM SYM --film N
+    python3 tools/solve.py ROM SYM --lessons ROOM...    (the world's rooms, in order)
 """
 import argparse
 import heapq
@@ -46,6 +79,7 @@ from check_proto4 import Rooms  # noqa: E402
 
 ROUTES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "routes.json")
 MOVES = ["walk L", "walk R", "jump", "jump L8", "jump R8", "jump L", "jump R"]
+FLICKER = 3
 
 
 class Player(Rooms):
@@ -55,6 +89,7 @@ class Player(Rooms):
         super().__init__(rom, sym, 0)
         self.fast = False
         self.frames = 0
+        self._tables = {}
 
     # ---- stepping
     def tick(self, stick="", fire=False):
@@ -120,20 +155,134 @@ class Player(Rooms):
     def feet(self, ci):
         return self.y(ci) + self.height[ci]
 
+    def table(self, name, n):
+        """A table of the rules' bank."""
+        if name not in self._tables:
+            self._tables[name] = self.r.table(name, n, 1)
+        return self._tables[name]
+
+    def gate_to(self, room):
+        return self.table("GateTo", self.sym["NUM_ROOMS"])[room]
+
+    def is_here(self, c):
+        return self.here() >> c & 1
+
+    def real_x(self, c):
+        """Where c is, or where it stood when the view left its room."""
+        return self.x(c) if self.is_here(c) else self.sc("AwayXW", c)
+
     def key(self):
         r = self.r
-        return (r.r("Active"),) + tuple((self.x(c), self.y(c), r.r("OnHead", c)) for c in self.cast())
+        return (r.r("Active"), self.room()) + tuple(
+            (self.real_x(c), self.y(c), r.r("OnHead", c), self.is_here(c)) for c in self.cast())
+
+    needy = ()                                  # who can't get home alone (search() sets it)
 
     def away(self):
-        """How far the cast is from home: the search's guide."""
+        """How far the cast is from home: the search's guide. Someone who
+        can't get home alone is further away the further its help is:
+        Flicker, if Flicker is in the cast and it isn't riding already,
+        or else the nearest friend. And Flicker's own way home counts
+        for little while anyone still needs carrying."""
+        r = self.r
+        cast = self.cast()
+        if self.gate_to(self.room()) != 255:
+            return self.away_gated()
+        fused = r.r("Fused")
+        waiting = [c for c in self.needy if not r.r("HomeMask") >> c & 1]
         t = 0
-        for c in self.cast():
-            if self.r.r("HomeMask") >> c & 1:
+        for c in cast:
+            if r.r("HomeMask") >> c & 1:
                 continue
             hy = self.sc("HomeYW", c)
             hx = (self.sc("HomeLW", c) + self.sc("HomeRW", c) - self.width[c]) // 2
-            t += 40 + 2 * abs(self.y(c) - hy) + abs(self.x(c) - hx) // 2
+            d = 40 + 2 * abs(self.y(c) - hy) + abs(self.x(c) - hx) // 2
+            if c == FLICKER and waiting:
+                d //= 8
+            if c in waiting:
+                if FLICKER in cast:
+                    if not fused >> c & 1:
+                        d += 60 + 2 * abs(self.feet(c) - self.feet(FLICKER)) + abs(self.x(c) - self.x(FLICKER)) // 2
+                else:
+                    d += min(2 * abs(self.feet(c) - self.y(o)) + abs(self.x(c) - self.x(o)) // 2
+                             for o in cast if o != c)
+            t += d
         return t
+
+    def away_gated(self):
+        """The guide in a stage of two rooms joined by a gate. Someone not
+        yet in the room with the homes is as far away as the gate and a
+        room. While anyone is, a switch has to be held: if none is, the
+        nearest who could hold one counts; and if the only ones left
+        outside are the ones holding the gate open, someone inside has
+        to take over, at the home room's own switch."""
+        r, n = self.r, self.sym["NUM_ROOMS"]
+        room = self.room()
+        other = self.gate_to(room)
+        bands = self.table("HomeBands", 4 * n)
+        home = room if any(b != 255 for b in bands[room * 4:room * 4 + 4]) else other
+        first = other if home == room else room
+        hy, hl, hr = (self.table(t, 4 * n) for t in ("HomeYs", "HomeLs", "HomeRs"))
+        side = self.table("GateSide", n)
+        sw_top, sw_l, sw_r, sw_f = (self.table(t, n) for t in ("SwTop", "SwL", "SwR", "SwFlick"))
+        cast = self.cast()
+        where = {c: room if self.is_here(c) else other for c in cast}
+        onsw = self.sc("OnSwW")
+
+        def to_switch(c, rm):
+            if sw_f[rm] and c != FLICKER:
+                return None
+            mid = (sw_l[rm] + sw_r[rm] - self.width[c]) // 2
+            return 2 * abs(self.feet(c) - sw_top[rm]) + abs(self.real_x(c) - mid) // 2
+
+        outside = [c for c in cast if where[c] != home]
+        t = 0
+        for c in cast:
+            x = self.real_x(c)
+            if where[c] == home:
+                i = home * 4 + c
+                at = self.y(c) == hy[i] and x < hr[i] and x + self.width[c] > hl[i]
+                d = 0 if at else 40 + 2 * abs(self.y(c) - hy[i]) + abs(x - (hl[i] + hr[i] - self.width[c]) // 2) // 2
+                if outside and to_switch(c, home) is not None and sw_f[home]:
+                    d //= 8                     # (it may be needed at the switch first)
+            else:
+                edge = 156 - self.width[c] if side[first] else 4
+                d = 400 + abs(x - edge) + 2 * abs(self.feet(c) - 248)
+            t += d
+        if outside:
+            held_out = [c for c in outside if onsw >> c & 1]
+            held_in = [c for c in cast if where[c] == home and onsw >> c & 1]
+            if not onsw:
+                t += 60 + min(d for d in [to_switch(c, where[c]) for c in cast] if d is not None)
+            elif not held_in and len(held_out) == len(outside):
+                ds = [to_switch(c, home) for c in cast if where[c] == home]
+                t += 60 + min([d for d in ds if d is not None], default=400)
+        return t
+
+    def solo_top(self, c, limit=300):
+        """The highest c's feet get with nobody else moving: a search of
+        c's own moves from here. (The others stand where they are, and
+        c may use them as steps.)"""
+        start = self.snap()
+        if not self.play(f"take {NAMES[c]}"):
+            self.restore(start)
+            return self.feet(c)
+        best = self.feet(c)
+        seen, todo = {(self.x(c), self.y(c))}, [self.snap()]
+        while todo and len(seen) < limit:
+            snap = todo.pop()
+            for mv in MOVES:
+                self.restore(snap)
+                if not self.play(mv) or self.done():
+                    continue
+                k = (self.x(c), self.y(c))
+                if k in seen or self.r.r("BackN") != snap[0][self.r.ram["BackN"] - 0x80]:
+                    continue                    # (sent back by the static: not a place reached)
+                seen.add(k)
+                best = min(best, self.feet(c))
+                todo.append(self.snap())
+        self.restore(start)
+        return best
 
     # ---- moves
     def settle(self):
@@ -212,23 +361,43 @@ class Player(Rooms):
             self.tick()
 
 
-def search(p, limit, quiet):
-    """Best-first from the console's state now. The route, or None."""
+def search(p, limit, quiet, goal=None, guide=None, without=None):
+    """Best-first from the console's state now. The route, or None.
+    Without a goal and a guide of its own, it looks for the room
+    finished, guided by how far everyone is from home. `without` is a
+    character who is never held and so never moves: then the goal is
+    everyone ELSE home (it could not get home itself)."""
     start = p.snap()
+    if without is not None:
+        rest = sum(1 << c for c in p.cast() if c != without)
+        goal = lambda: p.r.r("HomeMask") & rest == rest
+        guide = p.away
+        p.needy = ()
+    if goal is None:
+        goal, guide = p.done, p.away
+        p.needy = ()
+        if p.gate_to(p.room()) == 255:          # (a gated stage has its own guide)
+            tops = {c: p.solo_top(c) for c in p.cast()}
+            p.needy = tuple(c for c in p.cast() if p.sc("HomeYW", c) + p.height[c] < tops[c])
+        if not quiet and p.needy:
+            print("  can't get home alone: " + ", ".join(NAMES[c] for c in p.needy))
+    if goal():
+        return []
     seen = {p.key()}
-    heap = [(p.away(), 0, 0, start, [])]
+    heap = [(guide(), 0, 0, start, [])]
     n, tick, t0 = 0, 0, time.time()
     while heap and n < limit:
         _, _, g, snap, route = heapq.heappop(heap)
         n += 1
         p.restore(snap)
         active = p.r.r("Active")
-        moves = MOVES + [f"take {NAMES[c]}" for c in p.cast() if c != active]
+        moves = ([] if active == without else MOVES) + [
+            f"take {NAMES[c]}" for c in p.cast() if c not in (active, without)]
         for mv in moves:
             p.restore(snap)
             if not p.play(mv):
                 continue
-            if p.done():
+            if goal():
                 if not quiet:
                     print(f"  found in {n:,} states, {time.time() - t0:.0f} s")
                 return route + [mv]
@@ -238,15 +407,130 @@ def search(p, limit, quiet):
             seen.add(k)
             tick += 1
             # a take costs nothing: it changes nobody's place
-            heapq.heappush(heap, (p.away() + 4 * (g + 1), tick, g + (0 if mv.startswith("take") else 1),
+            heapq.heappush(heap, (guide() + 4 * (g + 1), tick, g + (0 if mv.startswith("take") else 1),
                                   p.snap(), route + [mv]))
         if not quiet and n % 200 == 0:
             print(f"  ... {n:,} states, {len(seen):,} seen, nearest {heap[0][0] if heap else '-'}")
     return None
 
 
-def load_routes():
-    return json.load(open(ROUTES)) if os.path.exists(ROUTES) else {}
+def solo_places(p, c, limit=4000):
+    """Everywhere c gets to with nobody else moving: {place: (snapshot,
+    moves to it)}, the moves between places, and the place it starts.
+    A place is c's (x, y, whose head)."""
+    place = lambda: (p.x(c), p.y(c), p.r.r("OnHead", c))
+    first = [] if p.r.r("Active") == c else [f"take {NAMES[c]}"]
+    if first and not p.play(first[0]):
+        return {}, {}, None
+    home = place()
+    found = {home: (p.snap(), first)}
+    edges = {home: set()}
+    todo = [home]
+    while todo and len(found) < limit:
+        at = todo.pop(0)
+        snap, route = found[at]
+        for mv in MOVES:
+            p.restore(snap)
+            if not p.play(mv) or p.done():
+                continue
+            to = place()
+            edges[at].add((to, mv))
+            if to not in found:
+                found[to] = (p.snap(), route + [mv])
+                edges[to] = set()
+                todo.append(to)
+    return found, edges, home
+
+
+def dead_ends(p, limit, quiet):
+    """The obvious dead ends from the console's state now: [(who, where,
+    the moves that get there)]."""
+    start = p.snap()
+    out = []
+    for c in p.cast():
+        p.restore(start)
+        found, edges, home = solo_places(p, c)
+        if not found:
+            continue
+        # safe: where it starts, anywhere on the same footing a walk away,
+        # and anywhere it can get back to those from by itself
+        safe = {home}
+        grew = True
+        while grew:
+            grew = False
+            for a_, outs in edges.items():
+                for b_, mv in outs:
+                    walk = mv.startswith("walk") and a_[1:] == b_[1:]
+                    if (a_ in safe and walk and b_ not in safe) or (b_ in safe and a_ not in safe):
+                        safe.add(b_ if a_ in safe else a_)
+                        grew = True
+        doubt = [q for q in found if q not in safe]
+        groups = {}                             # one of each height: the first found
+        for q in doubt:
+            groups.setdefault((q[1], q[2]), q)
+        if not quiet:
+            print(f"  {NAMES[c]}: {len(found)} places alone, {len(doubt)} it can't get back from"
+                  f" ({len(groups)} to try with help)", flush=True)
+        hx, hy = home[0], home[1]
+        place = lambda: (p.x(c), p.y(c), p.r.r("OnHead", c))
+
+        def guide():                            # how far c is from where it began, and
+            d = 2 * abs(p.y(c) - hy) + abs(p.x(c) - hx) // 2      # from whoever might lift it
+            cast = p.cast()
+            if FLICKER in cast and c != FLICKER:
+                if not p.r.r("Fused") >> c & 1:
+                    d += 2 * abs(p.feet(c) - p.feet(FLICKER)) + abs(p.x(c) - p.x(FLICKER)) // 2
+            elif len(cast) > 1:
+                d += min(2 * abs(p.feet(c) - p.y(o)) + abs(p.x(c) - p.x(o)) // 2 for o in cast if o != c)
+            return d
+
+        for q in groups.values():
+            snap, route = found[q]
+            p.restore(snap)
+            # with everyone helping: can c be got back to safe ground, or the room finished?
+            if search(p, limit, True, goal=lambda: place() in safe or p.done(), guide=guide) is None:
+                out.append((c, q, route))
+    p.restore(start)
+    return out
+
+
+def film(p, route, path, every=3):
+    """Play a route on the whole console and save it as a GIF: one
+    picture for every `every` frames, each two frames merged, as the
+    eye merges characters that take turns on a sprite."""
+    import picture as P
+    from PIL import Image
+    frames, hold, n = [], [], [0]
+    step = p.step
+
+    def filmed(look=False, **kw):
+        n[0] += 1
+        if n[0] % every in (0, 1):
+            rows = P.render(P.frame(p.r, **kw))
+            hold.append(rows)
+            if len(hold) == 2:
+                a_, b_ = hold
+                rows = [[y if (x is None or not x >> 4) and y is not None and y >> 4 else x
+                         for x, y in zip(la, lb)] for la, lb in zip(a_, b_)]
+                img = Image.new("RGB", (160, len(rows)))
+                img.putdata([P.rgb(v) if v is not None else (0, 0, 0) for row in rows for v in row[:160]])
+                frames.append(img.resize((320, len(rows) * 2 * 2 // 2), Image.NEAREST))
+                hold.clear()
+        else:
+            step(look=look, **kw)
+
+    p.step = filmed
+    ok = p.play_route(route)
+    for _ in range(p.sym["DONE_T"]):
+        p.tick()
+    p.step = step
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    frames[0].save(path, save_all=True, append_images=frames[1:], duration=1000 * every // 60, loop=0)
+    return ok, len(frames)
+
+
+def load_routes(path=ROUTES):
+    return json.load(open(path)) if os.path.exists(path) else {}
 
 
 def main():
@@ -256,14 +540,72 @@ def main():
     ap.add_argument("--room", type=int, help="solve only this room (0 is the first); the rest keep their routes")
     ap.add_argument("--limit", type=int, default=6000, help="states to try before giving up")
     ap.add_argument("--quiet", action="store_true")
+    ap.add_argument("--routes", default=ROUTES, help="the file of routes (tools/routes.json)")
+    ap.add_argument("--dead", action="store_true", help="look for the obvious dead ends, using the routes kept")
+    ap.add_argument("--film", type=int, metavar="N", help="save room N's route as build/roomN.gif (1 is the first)")
+    ap.add_argument("--lessons", nargs="+", metavar="ROOM",
+                    help="the world's rooms by name, in order: try each room without what it says it needs")
     a = ap.parse_args()
     rom, sym = open(a.rom, "rb").read(), vcs.symbols(a.sym)
-    routes = load_routes()
+    routes = load_routes(a.routes)
     p = Player(rom, sym)
     p.start()
     p.fast = True
+    if a.film is not None:
+        for room in range(a.film - 1):
+            if not p.play_route(routes.get(str(room), [])):
+                sys.exit(f"solve: room {room + 1} has no route that finishes it")
+            p.next_room()
+        p.slow()
+        path = os.path.join(os.path.dirname(os.path.abspath(a.rom)), f"room{a.film}.gif")
+        ok, n = film(p, routes.get(str(a.film - 1), []), path)
+        print(f"room {a.film}: {n} pictures in {os.path.relpath(path)}" + ("" if ok else " (THE ROUTE DID NOT FINISH)"))
+        sys.exit(0 if ok else 1)
+    if a.lessons:
+        import genroom
+        bad, room = 0, 0
+        while True:
+            for who in genroom.ROOMS[a.lessons[room]].get("needs", []):
+                print(f"room {room + 1}: looking for a way to finish without {who}", flush=True)
+                start = p.snap()
+                route = search(p, min(a.limit, 1500), True, without=NAMES.index(who))
+                p.restore(start)
+                if route is None:
+                    print(f"  none found in {min(a.limit, 1500):,} states")
+                else:
+                    bad += 1
+                    print(f"  THE LESSON CAN BE SKIPPED: {', '.join(route)}")
+            if not p.play_route(routes.get(str(room), [])):
+                sys.exit(f"solve: room {room + 1} has no route that finishes it: run `make routes`")
+            p.next_room()
+            if p.room() <= room:
+                break
+            room = p.room()
+        sys.exit(1 if bad else 0)
+    if a.dead:
+        bad = 0
+        room = 0
+        while True:
+            if a.room is None or room == a.room:
+                print(f"room {room + 1}: looking for dead ends")
+                ends = dead_ends(p, min(a.limit, 250), a.quiet)
+                for c, (x, y, on), route in ends:
+                    bad += 1
+                    where = f"on {NAMES[on]}'s head" if on < 4 else f"feet at {y + p.height[c]}"
+                    print(f"  DEAD END? {NAMES[c]} at x {x}, {where}: nobody can get it back from there.")
+                    print(f"    to get there: {', '.join(route)}")
+                if not ends:
+                    print("  none found")
+            if not p.play_route(routes.get(str(room), [])):
+                sys.exit(f"solve: room {room + 1} has no route that finishes it: run `make routes`")
+            p.next_room()
+            if p.room() <= room:
+                break
+            room = p.room()
+        sys.exit(1 if bad else 0)
     ok = True
-    for room in range(sym["NUM_ROOMS"]):
+    room = 0
+    while True:
         name = f"room {room + 1}"
         if a.room is not None and room != a.room:
             if not p.play_route(routes.get(str(room), [])):
@@ -284,9 +626,12 @@ def main():
             if not a.quiet:
                 print("  " + ", ".join(route))
         p.next_room()
+        if p.room() <= room:                    # round to the first room again
+            break
+        room = p.room()
     if ok:
-        json.dump(routes, open(ROUTES, "w"), indent=1)
-        print(f"routes written to {os.path.relpath(ROUTES)}")
+        json.dump(routes, open(a.routes, "w"), indent=1)
+        print(f"routes written to {os.path.relpath(a.routes)}")
     sys.exit(0 if ok else 1)
 
 

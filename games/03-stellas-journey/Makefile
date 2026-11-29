@@ -3,13 +3,15 @@ ROM2 := build/proto2.bin
 ROM3 := build/proto3.bin
 ROM4 := build/proto4.bin
 GAME := build/journey.bin
+# the game's rooms, in order (tools/genroom.py has what each one is)
+WORLD := bigger second static gate_a gate_b
 
 all: $(GAME) checkgame $(ROM) check $(ROM2) check2 $(ROM3) check3 $(ROM4) check4
 
 # THE GAME (src/journey.asm), on the prototypes' engine. Its rooms'
 # drawing tables go to bank 0 and their physics tables to bank 1.
 src/world.inc src/worldp.inc: tools/genroom.py src/journey.asm
-	python3 tools/genroom.py src/journey.asm src/world.inc src/worldp.inc --world bigger second
+	python3 tools/genroom.py src/journey.asm src/world.inc src/worldp.inc --world $(WORLD) --pack
 
 $(GAME): src/journey.asm src/world.inc src/worldp.inc src/vcs.h
 	@mkdir -p build
@@ -31,6 +33,26 @@ checkgame: $(GAME)
 # room or the rules change; not part of `make`, which only replays.
 routes: $(GAME)
 	python3 tools/solve.py $(GAME) build/journey.sym
+
+# The obvious dead ends: places one character can get to alone that
+# nobody can get it back from. Minutes a room.
+deadends: $(GAME)
+	python3 tools/solve.py $(GAME) build/journey.sym --dead
+
+# A room that teaches a move should not be finishable without it:
+# each room is tried without what tools/genroom.py says it needs. A
+# few minutes.
+lessons: $(GAME)
+	python3 tools/solve.py $(GAME) build/journey.sym --lessons $(WORLD)
+
+# A room's route as build/roomN.gif, to watch: make film ROOM=3
+film: $(GAME)
+	python3 tools/solve.py $(GAME) build/journey.sym --film $(ROOM)
+
+# The solver's own check: a test cartridge with a pit nobody can climb
+# out of, which it must report, and report nothing else.
+checksolver:
+	python3 tools/check_solver.py
 
 run: $(GAME)
 	stella $(GAME)
@@ -137,4 +159,4 @@ room:
 	python3 tools/genroom.py src/proto2.asm src/room2.inc static --show
 	python3 tools/genroom.py src/proto4.asm src/world4.inc src/world4p.inc --world gated beyond --show
 
-.PHONY: all checkgame routes run check check2 check3 check4 pictures room
+.PHONY: all checkgame routes deadends lessons film checksolver run check check2 check3 check4 pictures room
