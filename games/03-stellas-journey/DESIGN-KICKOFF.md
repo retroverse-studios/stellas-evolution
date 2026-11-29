@@ -2,11 +2,10 @@
 
 **Game 3 of 4 · 16K ROM · F6 bankswitching with the Superchip (F6SC) · kickoff 2026-11-28**
 
-Nothing is built yet. This document records what the author settled on
-2026-11-28, what is still open, and what to prototype first. The decisions
-log, `docs/decisions.md`, stays the authority. Where this document changes
-an earlier decision it says so, and the log gets an entry once the change
-has been tried in a ROM.
+This document records what the author settled on 2026-11-28, what is
+still open, and what to prototype first. The decisions log,
+`docs/decisions.md`, stays the authority, and #65 records this kickoff.
+Where this document changes an earlier decision it says so.
 
 ## What the game is
 
@@ -283,8 +282,14 @@ Each is a small test ROM, built before any room is designed.
    full. Characters nobody holds move every other frame.*
 3. **Bodies that block**, with a solver that can prove a room using them.
    The solver today moves one character at a time and treats friends as
-   ledges. Floor 11 of Game 2 showed what that costs.
+   ledges. Floor 11 of Game 2 showed what that costs. *The ROM half is
+   done 2026-11-28, decision #66: bodies block, every frame 262 lines,
+   with the rules moved to bank 1. The solver half is next.*
 4. **A gate and a switch** between two rooms, with the state kept.
+   *Done 2026-11-29, decision #67: two rooms, a gate drawn with the
+   ball, switches that hold it open, and everyone left behind kept
+   where they stood. It also found every character drawn 3 pixels
+   right of its body since prototype 1, and fixes it.*
 
 ## What carries over from Game 2
 
@@ -297,11 +302,11 @@ Each is a small test ROM, built before any room is designed.
 
 ## What this changes elsewhere
 
-Not edited yet. These wait for the author's go-ahead.
+Done on 2026-11-28, with the author's go-ahead, and recorded as #65.
 
-- `docs/creative-brief.md`, Game 3 story beat 1 and the "Enhanced
-  abilities" line.
-- `games/03-stellas-journey/README.md`, its first paragraph and its
-  mention of four bank states.
-- `docs/decisions.md` #18, the Game 3 line, and a new entry for this
-  kickoff.
+- `docs/creative-brief.md`: Game 3 story beat 1, and the "Enhanced
+  abilities" line, now a draft line about touch for the author to
+  rewrite.
+- `games/03-stellas-journey/README.md`: its first paragraph and its key
+  mechanics. The four bank states are gone from it.
+- `docs/decisions.md`: notes on #18 and #34, and the new entry #65.

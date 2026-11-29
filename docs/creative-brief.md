@@ -134,7 +134,7 @@ The philosophical depth of the narrative evolves with each installment:
 - Loss, and what it costs to keep moving forward
 
 **Story Beats**:
-1. **Enhanced World**: The trio discovers their world has grown richer — and each gains a new ability
+1. **A Bigger World**: The trio finds their world has grown. Rooms climb out of sight and join other rooms through gates. They gain no new abilities. What is new is touch: for the first time they can't pass through each other (decisions.md #53, #65)
 2. **The Corruption**: Zones of flickering instability appear and slowly spread — the world is failing
 3. **Flicker**: They meet a fourth shape born of the corruption — a circle that exists only every other frame
 4. **The Edges**: Beyond the corruption they glimpse the boundary of their world: vast structures of light they cannot yet read (paid off in the ARM game)
@@ -143,7 +143,7 @@ The philosophical depth of the narrative evolves with each installment:
 
 **Key Narrative Moments**:
 - **Opening**: "The world had grown richer, deeper. Stella could sense patterns she never saw before."
-- **Enhanced abilities**: "Stella discovered she could cling to walls. Alex could slide under barriers. Marcus could bounce others higher."
+- **Touch**: "For the first time, they could not pass through each other. Alex walked into Marcus and stopped. Neither of them had known the other was solid." (Draft line, for the author to rewrite.)
 - **The corruption**: "At the edge of the third chamber, the world stuttered. Static, where platforms should be. Places where existence itself seemed unsure of its answer."
 - **Meeting Flicker**: "It was a circle — there, and not-there, and there again. 'You can see me?' it asked. 'Nothing ever sees me. I'm only half here.'"
 - **Alex and Flicker**: "Alex, who trusted no one easily, walked beside Flicker for the rest of the journey. Half-present, he decided, was still present."

@@ -83,6 +83,20 @@ class Scene(Proto):
         return self.y(ci) == top - self.height[ci] and self.r.r("OnGround", ci)
 
 
+def off_base(s):
+    """Members of Flicker's stack not standing exactly on the one under
+    them: (frame, who, gap in du)."""
+    r, out = s.r, []
+    for ci in range(4):
+        base = r.r("OnHead", ci)
+        if base < 4 and r.r("Fused") >> ci & 1:
+            gap = (s.y(base) - s.y(ci) - s.height[ci]) & 0xFF   # mod 256, as
+            if gap:                                    # the game counts: a rider
+                gap -= 256 * (gap > 127)               # over the room's top wraps
+                out.append((r.frame, NAMES[ci], gap))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("rom")
@@ -90,6 +104,9 @@ def main():
     ap.add_argument("--quiet", action="store_true")
     ap.add_argument("--stack-frames", type=int, default=2400)
     ap.add_argument("--seed", type=int, default=7)
+    ap.add_argument("--no-align", action="store_true",
+                    help="skip the stack-alignment check: prototype 2 has the landing bug"
+                         " decision #66 found, fixed in prototype 3")
     a = ap.parse_args()
     rom, sym = open(a.rom, "rb").read(), vcs.symbols(a.sym)
     c = Checks(a.quiet)
@@ -244,6 +261,14 @@ def main():
     s.start()
     spots = [sp for sp in ledges(s) if sp[2] - sp[1] >= 16]
     shapes = 0
+    misaligned = []
+
+    def inside(ci, x):
+        # Between the walls, where the game keeps everyone: the floor's
+        # box runs from 0 to 160, and the harness mustn't put anyone
+        # where no walk can.
+        return max(4, min(156 - s.width[ci], x))
+
     os_left = []
     os_t = sym["OS_TIM"]
     for f in range(a.stack_frames):
@@ -254,17 +279,19 @@ def main():
                 order[0], order[1] = order[1], order[0]  # Flicker carried
             for ci in set(range(4)) - set(order):    # the rest somewhere else
                 t2, l2, h2 = rng.choice(spots)
-                s.place(ci, rng.randrange(l2, h2 - s.width[ci] + 1), t2)
-            s.place(order[0], rng.randrange(lo, hi - 15), top)
+                s.place(ci, inside(ci, rng.randrange(l2, h2 - s.width[ci] + 1)), t2)
+            s.place(order[0], inside(order[0], rng.randrange(lo, hi - 15)), top)
             for below, above in zip(order, order[1:]):
                 s.on_head(above, below, 0)
             s.r.w("Active", rng.choice(order))
             shapes += 1
         stick = rng.choice(["", "", "L", "R", "D"])
-        n0 = len(s.r.m.margins.get(os_t, []))
-        s.step(look=(f % 20 == 0), stick=stick, fire=rng.random() < 0.05)
+        fire = rng.random() < 0.05 and f % 120 > 1   # (a stack placed by hand
+        n0 = len(s.r.m.margins.get(os_t, []))         # is found in its first
+        s.step(look=(f % 20 == 0), stick=stick, fire=fire)   # frame: play can't jump it before)
         if f % 120 > 1:
             os_left += s.r.m.margins.get(os_t, [])[n0:]
+            misaligned += off_base(s)
     # The frames a new stack is placed are the harness's, not the game's:
     # four characters land at once, which play can't arrange, and those
     # nobody holds land a frame later (decision #64). Left out.
@@ -272,6 +299,9 @@ def main():
     c.that(f"{shapes} stacks, {a.stack_frames:,} frames: every one 262 lines, no drawn line late",
            not real, f"{len(real)} bad, first {real[:3]}")
     c.that("every character drawn whole or not at all", not s.bad, f"{s.bad[:2]}")
+    if not a.no_align:
+        c.that("everyone in Flicker's stack sits exactly on the one below", not misaligned,
+               f"{len(misaligned)}, first {misaligned[:3]}")
     c.that("the stack stays clear of the variables",
            s.r.m.min_sp + 1 > sym["RamEnd"] and not s.r.m.tia_hits and not s.r.m.sc_bad_reads,
            f"lowest push ${s.r.m.min_sp + 1:02X}")

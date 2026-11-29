@@ -92,7 +92,59 @@ CLIMB = {
 # ---------------------------------------------------------------------
 STATIC = dict(CLIMB, late_colour=False, corrupt={"c14": (0, 160, 112, 120)})
 
-ROOMS = {"climb": CLIMB, "static": STATIC}
+# ---------------------------------------------------------------------
+# Prototype 4: two rooms and a gate between them (DESIGN-KICKOFF.md).
+#
+# "gate": the room's way out, at its left or right edge, from `top` down
+# to the floor (248). It is drawn by the ball at the screen's edge, in
+# the four pixels no character reaches, so its bands' playfield must
+# leave that column dark. The kernel reads the ball's enable from bit 1
+# of PF0, which the TIA ignores, so the gate costs no table of its own.
+# "switch": a ledge that holds the gate open while someone stands on
+# it. Its band is lit in the colour of whoever stands there, so, like a
+# home, its band draws nothing but the switch. `flicker` = only Flicker
+# can hold it.
+#
+# Room 0, "the static, with a gate": prototype 2's room. Its rung b25,
+# the centre ledge over the floor's climb, is the switch; the gate is
+# at the bottom right.
+# Room 1, "beyond": no static. Wide ledges with a gap in the middle and
+# a narrow step over each gap, climbing to a lookout at the top, so it
+# reads as a different place at a glance (#34: geometry, not colour).
+# Its switch, the centre ledge over the floor, answers only to Flicker.
+# ---------------------------------------------------------------------
+GATE_TOP = 224                # three bands: a stack of all four is 22 du
+GATED = dict(STATIC, switch=("b25", False), gate=("right", GATE_TOP))
+BEYOND = {
+    "boxes": {
+        "ground": (0, 160, 248, 256),
+        "b29l": (24, 64, 232, None), "b29r": (96, 136, 232, None),
+        "sw27": (56, 104, 216, None),
+        "b25l": (8, 64, 200, None), "b25r": (96, 152, 200, None),
+        "b23": (72, 88, 184, None),
+        "b21l": (8, 64, 168, None), "b21r": (96, 152, 168, None),
+        "b19": (72, 88, 152, None),
+        "b17l": (8, 64, 136, None), "b17r": (96, 152, 136, None),
+        "b15": (72, 88, 120, None),
+        "b13l": (8, 64, 104, None), "b13r": (96, 152, 104, None),
+        "b11": (72, 88, 88, None),
+        "b9l": (8, 64, 72, None), "b9r": (96, 152, 72, None),
+        "b7": (72, 88, 56, None),
+        "b5l": (8, 64, 40, None), "b5r": (96, 152, 40, None),
+        "b3": (72, 88, 24, None),
+        "b1": (40, 120, 8, None),
+    },
+    "homes": [],
+    "spawns": [],
+    "sky": [0] * 16 + [2] * 16,
+    "walls": False,
+    "late_colour": False,
+    "corrupt": {},
+    "switch": ("sw27", True),
+    "gate": ("left", GATE_TOP),
+}
+
+ROOMS = {"climb": CLIMB, "static": STATIC, "gated": GATED, "beyond": BEYOND}
 
 
 def consts(asm_path):
@@ -170,7 +222,26 @@ def build(room, c):
                     sys.exit(f"genroom: band {b} is a home's lamp band (or just below one) and "
                              f"draws left of pixel 48, where the colour changes late")
 
-    variants = 4 if cor else 1
+    sw = room.get("switch")
+    if sw:
+        x0, x1, t, _ = boxes[sw[0]]
+        if draw[t // 8] != columns(x0, x1) or static[t // 8]:
+            sys.exit(f"genroom: band {t // 8} is the switch's, and draws more than {sw[0]}")
+    gate = room.get("gate")
+    gate_bands = []
+    if gate:
+        side, gtop = gate
+        assert gtop % 8 == 0 and side in ("left", "right")
+        gate_bands = list(range(gtop // 8, 31))
+        for b in gate_bands:
+            if 0 in draw[b] or static[b]:
+                sys.exit(f"genroom: band {b} draws the screen's edge, where the gate is")
+            if sw and b == boxes[sw[0]][2] // 8:
+                sys.exit(f"genroom: band {b} is the switch's colour, and the gate's")
+            if b in [boxes[h][2] // 8 for h in room["homes"]]:
+                sys.exit(f"genroom: band {b} is a lamp, and the gate's")
+
+    variants = 4 if (cor or room.get("four")) else 1
     pf0, pf1, pf2 = [], [], []
     for v in range(variants):
         for b in range(BANDS):
@@ -180,7 +251,8 @@ def build(room, c):
                 cols |= set(random.Random(b * 4 + v).sample(lit, len(lit) // 2))
             if room["walls"]:
                 cols.add(0)
-            pf0.append(sum(1 << (4 + k) for k in range(4) if k in cols))
+            pf0.append(sum(1 << (4 + k) for k in range(4) if k in cols)
+                       | (2 if b in gate_bands else 0))   # the ball: the gate
             pf1.append(sum(1 << (7 - (k - 4)) for k in range(4, 12) if k in cols))
             pf2.append(sum(1 << (k - 12) for k in range(12, 20) if k in cols))
 
@@ -207,10 +279,15 @@ def build(room, c):
         spawns.append((x, t - c[(NAMES[ci], "H")]))
     corrupt = [cor[n] for n in sorted(cor, key=lambda n: cor[n][2])]
     cor_bands = sorted({b for b in range(BANDS) if static[b]})
+    swt = None
+    if sw:
+        x0, x1, t, _ = boxes[sw[0]]
+        swt = (t, x0, x1, t // 8, 1 if sw[1] else 0)
     return dict(pf=(pf0, pf1, pf2), sky=room["sky"], top=top, bot=bot, left=left,
                 right=right, band_start=band_start, solids=solids, homes=homes,
                 spawns=spawns, draw=draw, static=static, variants=variants,
-                corrupt=corrupt, cor_bands=cor_bands)
+                corrupt=corrupt, cor_bands=cor_bands, switch=swt, gate=gate,
+                gate_bands=gate_bands)
 
 
 def row(label, vals, fmt="{:d}"):
@@ -221,7 +298,7 @@ def row(label, vals, fmt="{:d}"):
     return "\n".join(out)
 
 
-def emit(r, path):
+def emit(r, path, split=None):
     pf0, pf1, pf2 = r["pf"]
     h = "${:02X}"
     lines = [
@@ -261,7 +338,113 @@ def emit(r, path):
             row("CorBands:", r["cor_bands"] + [255]),
         ]
     lines.append("")
-    open(path, "w").write("\n".join(lines))
+    if not split:
+        open(path, "w").write("\n".join(lines))
+        return
+    # Split in two for a cartridge whose physics runs in another bank
+    # from the drawing (prototype 3): the tables only physics reads go
+    # to `split`, and the drawing's tables and every constant stay.
+    logic = ("BoxTop:", "BoxBot:", "BoxL:", "BoxR:", "BandStart:", "SolidList:",
+             "HomeY:", "HomeL:", "HomeR:", "CorTop:", "CorBot:", "CorL:", "CorR:")
+    kern, phys = [], []
+    for ln in lines:
+        (phys if ln.startswith(logic) else kern).append(ln)
+    open(path, "w").write("\n".join(kern))
+    open(split, "w").write("\n".join(lines[:2] + phys + [""]))
+
+
+def emit_world(rs, kpath, ppath):
+    """Prototype 4: several rooms, the drawing's tables in bank 0 and
+    physics' in bank 1. Each room's playfield is a block of its own,
+    page aligned, laid out as prototype 3's one room was: four versions
+    of PF0, then PF1, a half page on, then PF2, a page on, then the sky,
+    so one page number finds all of a room's tables. A room without the
+    static has its one version four times. Boxes are one list, room
+    after room; each room has its own BandStart and solids, which the
+    game copies into the Superchip when it enters the room, so physics
+    reads them as fast as prototype 3 read its one room's."""
+    h = "${:02X}"
+    k = ["; Generated by tools/genroom.py from its room lists. Do not edit:",
+         "; change the boxes there and rebuild.",
+         f"ROOM_NB = {len(rs[0]['top'])}    ; room 0's boxes (the earlier checks' room)",
+         f"NUM_ROOMS = {len(rs)}"]
+    for i, r in enumerate(rs):
+        pf0, pf1, pf2 = r["pf"]
+        if r["variants"] == 1:
+            pf0, pf1, pf2 = pf0 * 4, pf1 * 4, pf2 * 4
+        k += [f"        ALIGN 256", row(f"Room{i}PF0:", pf0, h), row(f"Room{i}PF1:", pf1, h),
+              row(f"Room{i}PF2:", pf2, h), row(f"Room{i}Sky:", r["sky"], h)]
+    k += ["RoomPF0 = Room0PF0", "RoomSky = Room0Sky"]
+    base, tops, bots, lefts, rights, bands, sols, band_at, sol_at = 0, [], [], [], [], [], [], [], []
+    for r in rs:
+        band_at.append(len(bands))
+        sol_at.append(len(sols))
+        bands += [v + base for v in r["band_start"]]
+        sols += [v + base for v in r["solids"]] + [255]
+        tops += r["top"]; bots += r["bot"]; lefts += r["left"]; rights += r["right"]
+        base += len(r["top"])
+    assert base < 255 and len(bands) < 256 and len(sols) < 256
+    p = ["; Generated by tools/genroom.py from its room lists. Do not edit:",
+         "; change the boxes there and rebuild.",
+         "; each room's BandStart (33 bytes) and solids (then 255), room after",
+         "; room, and where each room's begin",
+         row("BandStarts:", bands),
+         row("SolidsAll:", sols), row("SolidsAt:", sol_at)]
+    solids = [(r["top"][j], r["bot"][j]) for r in rs for j in r["solids"]]
+    p += ["; boxes, room after room, each room's in order of top",
+          row("BoxTop:", tops), row("BoxBot:", bots), row("BoxL:", lefts), row("BoxR:", rights),
+          "; every room's solids' highest top and lowest bottom",
+          f"SOLID_TOP = {min((t for t, _ in solids), default=255)}",
+          f"SOLID_BOT = {max((b for _, b in solids), default=0)}",
+          f"MAX_SOLIDS = {max(len(r['solids']) for r in rs)}"]
+    r0 = rs[0]
+    p += ["; homes, in room 0: the CharY a character stands at, the ledge's x extent, its band",
+          row("HomeY:", [hm[0] for hm in r0["homes"]]),
+          row("HomeL:", [hm[1] for hm in r0["homes"]]),
+          row("HomeR:", [hm[2] for hm in r0["homes"]])]
+    k += [row("HomeBand:", [hm[3] for hm in r0["homes"]]),
+          row("SpawnX:", [s_[0] for s_ in r0["spawns"]]),
+          row("SpawnY:", [s_[1] for s_ in r0["spawns"]])]
+    cz = r0["corrupt"]
+    p += ["; the corruption, in room 0: boxes nobody stands on",
+          f"COR_N = {len(cz)}",
+          f"COR_TOP = {min(b[2] for b in cz)}",
+          f"COR_BOT = {max(b[3] for b in cz)}",
+          row("CorTop:", [b[2] for b in cz]), row("CorBot:", [b[3] for b in cz]),
+          row("CorL:", [b[0] for b in cz]), row("CorR:", [b[1] for b in cz])]
+    sp = []
+    sp_at = []
+    for i, r in enumerate(rs):
+        sp_at.append(len(sp))
+        own = set(r["cor_bands"]) | {r["switch"][3]} | ({hm[3] for hm in r["homes"]} if i == 0 else set())
+        sp += sorted(own) + [255]
+    p += ["; each room's coloured bands (static, switch, homes), then 255: what",
+          "; turns grey again when the room is left",
+          "SpecialBands: .byte " + ",".join(map(str, sp)),
+          "SpecialAt:  .byte " + ",".join(map(str, sp_at))]
+    p += ["; each room's static bands, then 255 (room after room)",
+          "CorBands:   .byte " + ",".join(str(v) for r in rs for v in r["cor_bands"] + [255]),
+          "CorBandsAt: .byte " + ",".join(str(sum(len(q["cor_bands"]) + 1 for q in rs[:i]))
+                                          for i in range(len(rs)))]
+    for r in rs:
+        assert r["switch"] and r["gate"], "prototype 4: every room has a switch and a gate"
+    p += ["; each room's switch: the feet's y on it, its x extent, its band,",
+          "; and 1 if only Flicker holds it",
+          row("SwTop:", [r["switch"][0] for r in rs]), row("SwL:", [r["switch"][1] for r in rs]),
+          row("SwR:", [r["switch"][2] for r in rs]), row("SwBand:", [r["switch"][3] for r in rs]),
+          row("SwFlick:", [r["switch"][4] for r in rs]),
+          "; each room's gate: 1 on the right, 0 on the left, and the ball's x",
+          row("GateSide:", [1 if r["gate"][0] == "right" else 0 for r in rs]),
+          "; (SetHorizPos's x for the ball, which the TIA draws two pixels right",
+          "; of it: 154 is pixel 156, and 158 is pixel 0)",
+          row("GateBallX:", [154 if r["gate"][0] == "right" else 158 for r in rs]),
+          f"GATE_TOP = {rs[0]['gate'][1]}",
+          "RoomHiTbl1: .byte " + ",".join(f">Room{i}PF0" for i in range(len(rs)))]
+    assert len({r["gate"][1] for r in rs}) == 1, "prototype 4: every gate the same height"
+    k.append("")
+    p.append("")
+    open(kpath, "w").write("\n".join(k))
+    open(ppath, "w").write("\n".join(p))
 
 
 def show(r, walls):
@@ -273,9 +456,21 @@ def show(r, walls):
 
 
 if __name__ == "__main__":
+    if "--world" in sys.argv:
+        # genroom.py ASM KERN.inc PHYS.inc --world ROOM ROOM... [--show]
+        c = consts(sys.argv[1])
+        names = [a for a in sys.argv[sys.argv.index("--world") + 1:] if not a.startswith("--")]
+        rs = [build(ROOMS[n], c) for n in names]
+        emit_world(rs, sys.argv[2], sys.argv[3])
+        if "--show" in sys.argv:
+            for n, r in zip(names, rs):
+                print(n)
+                show(r, ROOMS[n]["walls"])
+        sys.exit(0)
     c = consts(sys.argv[1])
     room = ROOMS[sys.argv[3]]
     r = build(room, c)
-    emit(r, sys.argv[2])
+    split = sys.argv[sys.argv.index("--split") + 1] if "--split" in sys.argv else None
+    emit(r, sys.argv[2], split)
     if "--show" in sys.argv:
         show(r, room["walls"])

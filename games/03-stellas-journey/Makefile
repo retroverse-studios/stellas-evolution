@@ -1,7 +1,9 @@
 ROM := build/proto1.bin
 ROM2 := build/proto2.bin
+ROM3 := build/proto3.bin
+ROM4 := build/proto4.bin
 
-all: $(ROM) check $(ROM2) check2
+all: $(ROM) check $(ROM2) check2 $(ROM3) check3 $(ROM4) check4
 
 # Prototype 1, the tall room (decision #61). The room's playfield and
 # boxes are generated from one list of boxes (tools/genroom.py), which
@@ -42,10 +44,59 @@ $(ROM2): src/proto2.asm src/room2.inc src/vcs.h
 
 # Prototype 2 gets prototype 1's checks (timing, the stack, the view,
 # every character drawn exactly) and its own: the static, riding,
-# stacks that move as one, jumping off.
+# stacks that move as one, jumping off. Not the stack-alignment check:
+# prototype 2 has the landing bug decision #66 found, and is kept as
+# it was. Prototype 3 fixes it and runs the check.
 check2: $(ROM2)
 	python3 tools/check_proto1.py $(ROM2) build/proto2.sym --quiet
-	python3 tools/check_proto2.py $(ROM2) build/proto2.sym
+	python3 tools/check_proto2.py $(ROM2) build/proto2.sym --no-align
+
+# Prototype 3, bodies that block: prototype 2 with friends solid
+# sideways, in prototype 2's room. Its rules run in bank 1, so the
+# room comes in two halves: what the drawing reads, and what physics
+# reads.
+src/room3.inc src/room3p.inc: tools/genroom.py src/proto3.asm
+	python3 tools/genroom.py src/proto3.asm src/room3.inc static --split src/room3p.inc
+
+$(ROM3): src/proto3.asm src/room3.inc src/room3p.inc src/vcs.h
+	@mkdir -p build
+	cd src && dasm proto3.asm -f3 -v0 -o../$(ROM3) -l../build/proto3.lst -s../build/proto3.sym
+	@size=$$(wc -c < $(ROM3)); \
+	if [ $$size -ne 16384 ]; then \
+		echo "ERROR: ROM is $$size bytes, expected 16384 (F6 = 4 x 4K)"; \
+		rm -f $(ROM3); exit 1; \
+	fi
+
+# Prototype 3 gets every earlier check, and its own: walking into a
+# friend, walking apart, a stack walking into someone.
+check3: $(ROM3)
+	python3 tools/check_proto1.py $(ROM3) build/proto3.sym --quiet
+	python3 tools/check_proto2.py $(ROM3) build/proto3.sym --quiet
+	python3 tools/check_proto3.py $(ROM3) build/proto3.sym
+
+# Prototype 4, a gate and a switch: prototype 3 in two rooms. The
+# rooms' drawing tables go to bank 0 and their physics tables to bank 1.
+src/world4.inc src/world4p.inc: tools/genroom.py src/proto4.asm
+	python3 tools/genroom.py src/proto4.asm src/world4.inc src/world4p.inc --world gated beyond
+
+$(ROM4): src/proto4.asm src/world4.inc src/world4p.inc src/vcs.h
+	@mkdir -p build
+	cd src && dasm proto4.asm -f3 -v0 -o../$(ROM4) -l../build/proto4.lst -s../build/proto4.sym
+	@size=$$(wc -c < $(ROM4)); \
+	if [ $$size -ne 16384 ]; then \
+		echo "ERROR: ROM is $$size bytes, expected 16384 (F6 = 4 x 4K)"; \
+		rm -f $(ROM4); exit 1; \
+	fi
+
+# Prototype 4 gets every earlier check (a character in the other room
+# is not drawn, and the checks know it), and its own: the gate shut and
+# open, the switches, going through and coming back, and a soak across
+# both rooms.
+check4: $(ROM4)
+	python3 tools/check_proto1.py $(ROM4) build/proto4.sym --quiet
+	python3 tools/check_proto2.py $(ROM4) build/proto4.sym --quiet
+	python3 tools/check_proto3.py $(ROM4) build/proto4.sym --quiet
+	python3 tools/check_proto4.py $(ROM4) build/proto4.sym
 
 # Pictures of the prototype, from the ROM's own TIA writes.
 pictures: $(ROM)
@@ -54,5 +105,6 @@ pictures: $(ROM)
 room:
 	python3 tools/genroom.py src/proto1.asm src/room1.inc climb --show
 	python3 tools/genroom.py src/proto2.asm src/room2.inc static --show
+	python3 tools/genroom.py src/proto4.asm src/world4.inc src/world4p.inc --world gated beyond --show
 
-.PHONY: all check check2 pictures room
+.PHONY: all check check2 check3 check4 pictures room

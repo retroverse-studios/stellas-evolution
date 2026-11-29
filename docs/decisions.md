@@ -470,7 +470,9 @@ with the ROM.**
   puzzle needs one, is a wall placed just inside the edge — the world still wraps, that
   spot is blocked.
 - **Game 3 (16K):** the world *extends* — scrolling, connected rooms, a journey ("Stella's
-  Journey"). This is where breadth, not just depth, arrives.
+  Journey"). This is where breadth, not just depth, arrives. *Amended 2026-11-28 by #65:
+  rooms are tall and scroll up and down only. They join sideways through gates, and
+  nothing scrolls sideways.*
 - **Game 4 (ARM):** transcendent — the screen becomes a window onto something larger.
 
 All three prototype verbs are built and solver-proven load-bearing (wrap floor W1, portal
@@ -1061,6 +1063,11 @@ evolving?
   Game 1's model is impossible per the register argument. One direction is
   unaffordable, the other unavailable.
 
+*Amended 2026-11-29 by #68: Game 1's home is now drawn set into its platform,
+so it looks like Game 2's and Game 3's. The author found the pad too
+different from the other games' homes. The hardware reasons below still
+hold, and Game 1 still draws its home with a missile.*
+
 **Status:** DECIDED (2026-07-30) — **keep the difference, and promote it from
 accident to intent.** The form of home is a per-generation axis like spatial
 scale (#18), UI (#22) and the eyes (#23):
@@ -1317,6 +1324,9 @@ waiting for a ride rather than working out a route — which is a different game
 and it reads poorly without a framebuffer. Linked space is already covered.
 
 ### Rooms, not scrolling
+
+*Amended 2026-11-28 by #65: rooms join by gates as this says, and each room
+is also tall and scrolls up and down. #18 and this section were each half right.*
 
 The homage game's later levels scroll. That is not reachable here, and *Adventure*
 shows it is not necessary: it never scrolls. It is three fixed screens joined
@@ -3120,3 +3130,371 @@ vertical blank's is 2-4.
 block, will need time found first. The biggest consumer is P1's
 planning in vertical blank, up to 36 lines. Caching the plan between
 frames, or a cheaper rule for whose turn it is, is the place to look.
+
+## 65. Game 3's Design, as Settled at the Kickoff
+
+**Status:** DECIDED (2026-11-28, the author). Written up in full in
+`games/03-stellas-journey/DESIGN-KICKOFF.md`. Recorded here now that
+prototypes 1 and 2 (#61, #63) have tried the parts that touch the
+engine.
+
+**Question.** The creative brief, #18 and #34 describe Game 3
+differently. Which version does the game build?
+
+**Decision.**
+
+- **The three get no new abilities.** The brief gave Stella a wall
+  cling, Alex a slide and Marcus a boost. Stella already jumps the
+  highest, Alex already goes under what stops the others, and any head
+  has been a step up since Game 1. Flicker is the new ability. This
+  keeps #29's rule that a new game adds to what the player knows and
+  never makes it false.
+- **New moves come from Flicker and from touch.** Ride and phase
+  (#29), block (#53) and hold a switch (#34). Nothing is picked up or
+  unlocked. Each move is taught by a room that can't be passed
+  without it.
+- **The corruption is the unstable barrier.** One substance is both
+  the hazard and what Flicker phases through. A solid character who
+  touches it goes back to the last lamp they reached, and only that
+  character. Touching it on purpose as a shortcut is allowed, and the
+  solver treats it as a move.
+- **Rooms are tall, the world is wide.** A room is two or three
+  screens high and scrolls up and down. Rooms join sideways through
+  gates, with no sideways scroll. This amends #18 and #34.
+- **Two players share one view.** The view holds both held characters.
+  DOWN+Fire takes the next free character in view, or lets go. In a
+  fused stack, the lowest held member drives.
+- **Rooms from Games 1 and 2 come back, larger,** as one screen of a
+  taller room.
+- **Flicker is the hero, and the player performs the ending.** The
+  last gate stays open only while Flicker holds its switch, and the
+  player walks the other three out.
+- **Paddles and four players wait for Game 4.** Game 3 is one or two
+  joysticks.
+
+**What it changed.** The creative brief's Game 3 beat 1 and its
+"Enhanced abilities" line, the Game 3 README's first paragraph and its
+key mechanics, and notes on #18 and #34. The four parallel bank states
+the README listed are not part of the game. #9 kept bank states to
+showcase levels, and how Game 3 uses its four banks is still open.
+
+**Still open,** from the kickoff: whether a player can hold nobody and
+enjoy it, the number of rooms, whether Flicker thins as the game goes
+on, pushing, the form of home (#31), and how the four banks are used.
+
+## 66. Game 3, Prototype 3: Bodies That Block
+
+**Status:** DONE (2026-11-28), the ROM half. The third prototype in
+`games/03-stellas-journey/DESIGN-KICKOFF.md`:
+`games/03-stellas-journey/src/proto3.asm`, built and checked by `make`
+in that folder. The solver that proves a room using blocking is the
+other half, and is next.
+
+**Question.** Can bodies be solid sideways (#53) in the same frame as
+everything prototype 2 does?
+
+**Answer: yes, after moving the rules to their own bank and finding
+six timer ticks for overscan. The frame is full again: at worst one
+or two ticks spare on each side.**
+
+**What it is.** Prototype 2's room and rules, plus:
+
+- **Walking into a friend stops you at their edge,** from either side
+  and at any speed. The friend doesn't move: nobody pushes, as the
+  kickoff recommended.
+- **A stack with Flicker in it stops as one** when any member reaches
+  a friend outside it. Its own members never block it.
+- **Sideways only.** Standing on a head, and jumping up past a friend
+  to land on their head, work as in Games 1 and 2. Bodies are not
+  ceilings: that would make a rule the player learned false.
+- **Two who overlap can walk apart,** and through each other until
+  they no longer overlap. Only a jump up past someone, or being sent
+  back to a lamp someone stands on, makes an overlap.
+- **You land only on a friend who is standing.** A friend in the air
+  may still move this frame, so a landing on them would land on where
+  they were. You land on them once they have landed.
+- **A stack's jump replaces that frame's walk,** as a jump off already
+  did (#63, rule 4). One frame of one or two pixels at take-off.
+
+**Where the time came from.**
+
+- **The rules moved to bank 1.** Bank 0 draws. Overscan calls bank 1
+  through six bytes at $FFE0 in both banks: a `bit` that switches, a
+  `jmp` to the jobs, and a `jmp` back to a `bit` that switches back.
+  A `jmp` each way, not a `jsr`, because the stack had no two bytes to
+  spare. Bank 0 went from 96 bytes free to 1,610, and bank 1 has
+  1,898. The room's tables are split between them by
+  `tools/genroom.py --split`.
+- **VSYNC's three lines do work.** They were spent waiting. Now a
+  TIM8T timer ends them, so their length never depends on the work,
+  and inside them the static takes its next version and the room's
+  tables are offset to the view. The three playfield tables are 128
+  bytes apart, so one sum gives all three pointers.
+- **The view moves at the end of vertical blank,** after the frame is
+  planned. A frame is drawn where the view was when the frame began,
+  so the view follows one frame later. Nobody can see that.
+- **The lamps are redone one a frame,** each every fourth frame. Their
+  blinks change on multiples of 16 frames, so each lamp's lag is the
+  same every time and the blink stays even.
+- **Six ticks moved from vertical blank to overscan:** 42 and 35,
+  from 48 and 29. Both waits end mid-line, at cycles 28 and 36. The
+  picture sits about five lines higher, closer to NTSC's 37 lines of
+  vertical blank and 30 of overscan.
+
+**What made blocking cheap enough.**
+
+- The test is sideways first. A step is two pixels at most, so nearly
+  every friend is ruled out by one subtraction.
+- A stack is tested as one height first, from its bottom's feet up by
+  the sum of its members' heights (a 16-byte table). A friend above or
+  below all of it costs one test. A stack of all four skips the test:
+  nobody is outside it.
+- Physics now skips a rider standing on a friend who is standing
+  still, as it already skipped anyone standing still on a box.
+- A stack's jump no longer walks it in the same frame. A walk and a
+  jump together were its heaviest frames.
+
+**What it found.**
+
+- **A landing bug from #64.** When a falling character's feet passed
+  both a friend's head and a box top in one update, the box always
+  won, even when the head was higher. At one frame's fall (3 du) that
+  could not happen in this room. At #64's two frames' worth (6 du) it
+  can: Marcus fell through Alex's head and landed inside him on the
+  floor. Now the highest surface wins.
+- **Three ways a stack came out of line,** found by a new check that
+  everyone in Flicker's stack sits exactly on the one below. Physics
+  runs one character at a time, so a landing could use where someone
+  was a moment before they moved:
+  - Flicker landed on Stella's head as she jumped. Now nobody lands on
+    a friend in the air.
+  - Alex landed on Stella's head in the frame the stack he carried
+    jumped. Anyone who lands on a stack's member now joins it at once
+    and moves with it.
+  - A stack's bottom that landed on a friend was moved twice, once by
+    physics and once as if carried. The bottom is now never carried.
+- **Prototype 2 keeps all of these bugs.** Its bank 0 has no room for
+  the fixes, and it stays as the record of what it was. Its soak skips
+  the alignment check, which `make` says.
+- **The harness's timers.** It took TIM1T for an 8-cycle timer and
+  TIM8T for a 16-cycle one. Nothing used either until VSYNC's timer.
+  Fixed in Game 3's `tools/vcs.py`. Games 1 and 2 use only TIM64T, so
+  their copies give the right answers and are left alone.
+- **Three faults in the harness's own play.** It placed characters
+  past the walls, where no walk can go. It judged a picture by who
+  was held after the frame, when a handover happens after the
+  picture. And it jumped a stack it had just placed by hand before
+  the game had found it. Each made failures the game can't have.
+
+**How it is checked.** `make` runs prototype 1's 22 checks and
+prototype 2's 26 on this ROM, and its own 19: walking into a friend
+from either side and at Alex's speed, Flicker solid too, walking out
+of an overlap, walking off a head, jumping up past a friend onto
+their head, stacks stopping as one, a stack of all four walking, and
+a soak of crowds. The crowd soak puts all four on the floor, walks,
+jumps and changes who is held at random, and fails if any walk ever
+takes one character into another. Both soaks fail if anyone in
+Flicker's stack is not exactly on the one below.
+
+Both soaks were also run on ten seeds of 8,000 frames each: 160,000
+frames, every one 262 lines, with no walk into anyone and every stack
+in line.
+
+| | Prototype 2 | Prototype 3 |
+| --- | --- | --- |
+| VSYNC, worst | (waits) | 2 of 23 ticks of 8 spare |
+| Vertical blank, worst | 2-4 ticks spare | 1-3 ticks spare |
+| Overscan, worst with stacks | 0-3 ticks spare | -1 to 3 ticks spare |
+| Bank 0 ROM free | 96 bytes | 1,610 bytes |
+| Bank 1 ROM free | 4K, empty | 1,898 bytes |
+
+(An overscan margin of -1 means the timer had just run out when the
+wait began. The wait ends mid-line, so the frame is still 262 lines.)
+
+**What it leaves.** The frame is full again. Prototype 4 adds gates
+and switches, which are cheap per frame, but the next real cost will
+need time found first. The places to look: who P1 draws next is
+picked by a search over all four characters up to five times a
+frame, and a sorted order made once would do; and a stack's walk
+tests each member against the walls and the solids separately.
+
+Gopher2600 runs it at 262 lines and draws the same picture as
+prototype 2, four lines higher. Stella reports F6SC.
+
+*Note, 2026-11-29: the same picture, and in both every character is 3
+pixels right of its body. Decision #67 found it.*
+
+## 67. Game 3, Prototype 4: A Gate and a Switch
+
+**Status:** DONE (2026-11-29). The fourth and last prototype in
+`games/03-stellas-journey/DESIGN-KICKOFF.md`:
+`games/03-stellas-journey/src/proto4.asm`, built and checked by `make`
+in that folder.
+
+**Question.** Can rooms join by a gate (#65), with a switch that holds
+it open (#34), and everything kept as it was left, in a frame that
+prototype 3 had already filled?
+
+**Answer: yes. A gate costs the drawing two stores a band, a switch
+is checked one character a frame, and changing room takes one frame's
+overscan, in place of that frame's physics.**
+
+**What it is.** Prototype 3's rules and room, and:
+
+- **A second room,** "beyond". Room 0's right edge at the floor is a
+  gate to room 1's left edge. Room 1 has no static, and its ledges
+  have a gap in the middle, so it reads as another place by its shape
+  (#34 gives rooms geometry, not colour).
+- **The gate** is a thin grey column in the edge's four pixels, which
+  no character reaches: Game 2's door, as the kickoff recommended.
+  Shut, it is steady and the edge is the wall it always was. Open, it
+  blinks. Walking into it takes the walker to the other room's far
+  edge, or the whole of Flicker's stack if the walker is in it, in its
+  shape. It is three bands high, so a stack of all four fits. A ledge
+  above it is still walled.
+- **Switches.** A switch is a ledge, lit in the colour of whoever
+  stands on it, dark when nobody does. Either room's switch holds the
+  gate open. Room 0's answers to anyone. Room 1's answers only to
+  Flicker, and is dark in Flicker's hue to say so.
+- **Everyone left behind stays where they were.** They are not drawn
+  and nothing moves them. When their room is back, they are exactly
+  where they were. A friend left on a switch keeps the gate open from
+  the other room. Someone left standing on a friend who went falls
+  when their room comes back.
+- **Down and fire takes the next character wherever it is,** as in
+  Game 2 (#47), and the view goes to its room. Taking only the
+  characters in view, as the kickoff's two-player rule says, left one
+  player no way to bring two friends into the same room: each could
+  only follow the last alone. The two-player rule is still to try.
+
+**How it is cheap.**
+
+- **The gate is the ball,** the one TIA object nothing used. Its
+  enable is bit 1 of PF0, which the TIA ignores, so `tools/genroom.py`
+  marks the gate's bands in the playfield table and the kernel stores
+  PF0 again into ENABL, masked by whether the gate shows this frame.
+  The band's first line now has six stores. Two values loaded before
+  the line starts fit them all before the pixels they change.
+- **Someone in the other room waits at x 200,** off the right edge.
+  Every test in this room is a test of x against something inside it,
+  so none reaches them, and prototype 3's rules run unchanged. They
+  stand, so physics skips them. Only the drawing and the hand-over
+  look at who is here.
+- **A room's tables are one page-aligned block,** so one page number
+  finds its playfield and sky. Its BandStart and solids are copied into
+  the Superchip when it is entered, and physics reads them as fast as
+  before. RoomPtrs got faster: VSYNC has 4 ticks spare where it had 2.
+- **The switch is checked one character a frame,** with the lamps, so
+  it is four frames late at most.
+- **Changing room skips that frame's physics.** It sets the room up
+  instead: the switch's and homes' bands back to grey, the static's
+  band, the solids, and the ball moved to the new edge. A tower of
+  three on Flicker walking through leaves 4 timer ticks of overscan.
+
+**What it found.**
+
+- **Every character was drawn 3 pixels right of its body,** in all
+  three earlier prototypes, and Alex 4. Gopher2600 showed the gate
+  wrapping round both edges where the harness drew it at the right
+  edge. The same picture had Stella at pixel 23 for an x of 20, and the
+  skill's checker, a third emulator, agreed. The harness's model of
+  the TIA placed a player 3 pixels left of the real chip, the same
+  error as the code. Every check compared the code with that model, so
+  none failed. Prototype 4 asks SetHorizPos for 3 pixels left (4 for
+  Alex, who is drawn double width and so starts a pixel later), and
+  its hop table is built for the real timing. `tools/picture.py` now
+  agrees with Gopher2600. Prototypes 1 to 3 are kept as they were.
+  Their checks expect the offset they have: 3 pixels everywhere, except
+  a hop beside the left wall, where their old table happened to be
+  right.
+- **The room change first took 2,356 cycles of a 2,240-cycle
+  overscan:** a frame of 264 lines when a stack went through. Repainting
+  only the bands the rooms colour differently, and copying with one
+  index, brought it to 2,052.
+- **The hand-over rule above,** found by writing the check that walks
+  two friends into room 1.
+
+**Checks.** `tools/check_proto4.py`, 36 checks: the gate shut and
+drawn, the switch held and let go, through and back with everyone
+found where they were, Flicker's switch, the last one out while Flicker
+holds the gate, stacks going through, the ledge above the gate, the
+rider left on a head, and a soak across both rooms. Prototypes 1 to 3's
+checks run on it too, and know that a character in the other room is
+not drawn.
+
+| Soak, 8,000 frames | Room changes | Overscan, worst | Vertical blank, worst |
+| --- | --- | --- | --- |
+| seed 1 | 32 | 3 ticks | 2 ticks |
+| seed 2 | 29 | 2 | 7 |
+| seed 3 | 27 | 3 | 3 |
+| seed 4 | 27 | 3 | 6 |
+| seed 5 | 50 | 0 | 2 |
+
+Every frame 262 lines. Gopher2600 runs it at 262 lines and draws
+everyone and the gate where their bodies are. Stella reports F6SC.
+Bank 0 has 842 bytes free and bank 1 has 1,095.
+
+**What it leaves.** The four prototypes are done. The next work is
+the solver half of prototype 3, which must now prove rooms joined by
+gates, with the switches' state carried between them. Not tried here:
+the pan on entering a room, two players, and gates at other heights.
+
+## 68. Homes Look the Same in Games 1 to 3, and Game 1 Is Drawn True at 262 Lines
+
+**Status:** DECIDED and DONE (2026-11-29, the author). Game 1's source,
+tools and manual are changed. Amends #31.
+
+**Question.** Game 1's home is a pad on a platform. Game 2's and
+Game 3's is a platform in its owner's colour. The author: "The home
+base in Game 1 was feeling too different." Should the three match,
+and how?
+
+**Decision.**
+
+- **Home is a piece of the world in your colour, in all three games.**
+  Game 1 draws its home set into the platform: 8 pixels wide, one band
+  deep, from the standing surface down. The author chose this over a
+  thin strip, because it feels like Game 2's and Game 3's homes.
+- **Game 1 keeps its missiles to draw it.** Colouring a whole band, as
+  Games 2 and 3 do, would also colour Game 1's side walls and the
+  blocks beside a home, which share its bands. Doing that properly
+  means no drawn walls and ten redesigned rooms. The set-in block
+  needs neither: the same record bytes, the same rule (#26), the same
+  proofs. It cost no ROM. Its limit is 8 pixels, a missile's widest,
+  so Alex's home is half his width.
+- **The cast stays two, three and four.** The author asked whether
+  each game should have two characters, to free the missiles and the
+  ball for other uses. No: the Superchip is only memory, the drawing
+  already carries three and four characters on time, Game 2's floors
+  and Game 3's stacks, switches and ending need the numbers, and a
+  growing cast is the series' own axis (#3). A missile or the ball
+  can't be a character in any case: a missile takes its sprite's
+  colour, the ball takes the platforms', and both are plain bars.
+
+**What the work found in Game 1.**
+
+- **Everyone was drawn 3 pixels right of their body,** the error #67
+  found in Game 3's prototypes: Alex 4, the lights 2. A set-in home
+  would have shown it, off its platform's columns. Fixed, for 16 of
+  the 29 bytes free.
+- **No frame was 262 lines.** The title ran 264, the story screens
+  265, play 263 and the closing screen 264. The frame outside the
+  picture was a line too long, and three screens each had a line or
+  two that ran past its 76 cycles. `tools/headless.py` knew of the
+  long lines and never counted a frame. Fixed: VSYNC opens on a line's
+  start, the timers are 47 and 30, and three blank-line counts are
+  one or two less. Game 2 measures 262.
+- **The endless game's heaviest frame had no timer tick to spare.**
+  Three ticks moved from overscan, which only waits, to vertical
+  blank.
+
+**Checks.** `tools/check_frames.py`, part of Game 1's `make`: the
+story game through both ways up, the closing screen, and 9,000 frames
+of the endless game, every frame 262 lines, on Game 3's headless
+console. The level proofs and `make headless` pass unchanged.
+Gopher2600 and a second emulator agree on the frame and on where the
+shapes are drawn.
+
+**Still to do.** Game 2 has not been checked for the 3-pixel error.
+Game 1's release notes and screenshots outside the manual predate
+this.

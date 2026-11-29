@@ -52,6 +52,8 @@ def render(log, srcs=None):
     reg[0x01] = 2                               # a frame starts in VBLANK
     new, old = [0, 0], [0, 0]                   # GRPx and its VDEL copy
     pos = [3, 3]
+    ball = next((v for _, r, v in log if r == -2), 2)   # the ball: prototype 4's
+    log = [e for e in log if e[1] != -2]                 # gate, placed frames ago
     marks = [c for c, r, _ in log if r == -1]
     starts = []                                 # a line every 76 cycles,
     for i, c in enumerate(marks):               # re-anchored at each WSYNC
@@ -83,15 +85,19 @@ def render(log, srcs=None):
                     new[0], old[1] = v, new[1]   # takes P1's pending byte
                 elif r == 0x1C:
                     new[1], old[0] = v, new[0]
-                if r in (0x10, 0x11):            # RESP0 / RESP1
-                    pos[r - 0x10] = 3 if cc < 68 else (cc - 68 + 5) % 160
+                if r in (0x10, 0x11):            # RESP0 / RESP1. (+5 until
+                    pos[r - 0x10] = 3 if cc < 68 else (cc - 68 + 8) % 160   # decision
+                elif r == 0x14:                  # #67: three pixels left of
+                    ball = 2 if cc < 68 else (cc - 68 + 7) % 160   # Gopher2600)
                 elif r == 0x2A:                  # HMOVE
                     for p, hm in ((0, 0x20), (1, 0x21)):
                         d = reg[hm] >> 4
                         d = d - 16 if d > 7 else d
                         pos[p] = (pos[p] - d) % 160
+                    d = reg[0x24] >> 4
+                    ball = (ball - (d - 16 if d > 7 else d)) % 160
                 elif r == 0x2B:
-                    reg[0x20] = reg[0x21] = 0
+                    reg[0x20] = reg[0x21] = reg[0x24] = 0
             if cc < 68:
                 continue
             x = cc - 68
@@ -114,11 +120,13 @@ def render(log, srcs=None):
                 on = reg[0x0F] >> (b - 12) & 1
             if on:
                 col, src = reg[0x08], "PF"
+            if reg[0x1F] & 2 and (x - ball) % 160 < 1 << (reg[0x0A] >> 4 & 3):
+                col, src = reg[0x08], "BL"
             for p in (1, 0):                     # P0 drawn last: it wins
                 nus = reg[0x04 + p] & 7
                 w = WIDTH.get(nus, 1)
                 for off in COPIES[nus]:
-                    d = (x - pos[p] - off) % 160
+                    d = (x - pos[p] - off - (w > 1)) % 160   # wide: a pixel late
                     if d < 8 * w:
                         bit = d // w
                         if reg[0x0B + p] & 8:
@@ -152,7 +160,7 @@ def save(rows, path):
 
 def frame(r, **kw):
     """One frame's TIA log, VSYNC to VSYNC."""
-    r.m.tia_log = []
+    r.m.tia_log = [(r.m.cycles, -2, r.m.ball_x)]       # where the ball starts
     r.step_frame(**kw)
     log, r.m.tia_log = r.m.tia_log, None
     return log

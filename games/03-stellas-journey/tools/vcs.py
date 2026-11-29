@@ -124,8 +124,8 @@ class Machine:
     def write(self, addr, v):
         addr &= 0xFFFF
         v &= 0xFF
-        if addr in (0x294, 0x295, 0x296, 0x297):   # the 8 / 16 / 64 / 1024 cycle timers
-            self.interval = {0x294: 8, 0x295: 16, 0x296: 64, 0x297: 1024}[addr]
+        if addr in (0x294, 0x295, 0x296, 0x297):   # TIM1T, TIM8T, TIM64T, T1024T
+            self.interval = {0x294: 1, 0x295: 8, 0x296: 64, 0x297: 1024}[addr]
             self.timer = v
             self.frac = 0
             self.expired = False
@@ -330,6 +330,7 @@ class Machine:
             cyc += sleep
             self.cycles += sleep         # (Game 1's copy leaves this out: it never
                                          # measured a frame's length)
+            self.line_start = self.cycles
             if getattr(self, "tia_log", None) is not None:
                 self.tia_log.append((self.cycles, -1, 0))   # a new line starts here
         self.frac += cyc
@@ -373,6 +374,8 @@ class VCS(Machine):
         self.sc = bytearray(128)
         self.sc_bad_reads = 0
         self.margins = {}                      # timer value set -> ticks left at the wait
+        self.line_start = 0                    # the ball's place, kept across frames:
+        self.ball_x, self.hmbl = 2, 0          # prototype 4 sets it once per room
 
     def map_bank(self, b):
         self.bank = b
@@ -421,6 +424,16 @@ class VCS(Machine):
             t = a & 0x3F
             if self.tia_log is not None:
                 self.tia_log.append((self.cycles + self.cur_cyc - 1, t, v))
+            if t == 0x14:                      # RESBL: as picture.py places it
+                cc = (self.cycles + self.cur_cyc - 1 - self.line_start) * 3
+                self.ball_x = 2 if cc < 68 else (cc - 68 + 7) % 160
+            elif t == 0x24:
+                self.hmbl = v
+            elif t == 0x2B:
+                self.hmbl = 0
+            elif t == 0x2A:
+                d = self.hmbl >> 4
+                self.ball_x = (self.ball_x - (d - 16 if d > 7 else d)) % 160
             if t == 0x00:
                 rising = bool(v & 2) and not self.vsync_on
                 self.vsync_on = bool(v & 2)
@@ -493,13 +506,13 @@ class Run:
             if guard > 400000:
                 sys.exit(f"no VSYNC for 400,000 instructions (pc {m.pc:04x}, bank {m.bank})")
 
-    def step_frame(self, stick="", fire=False, reset=False):
+    def step_frame(self, stick="", fire=False, reset=False, select=False):
         m = self.m
         m.swcha = 0xFF
         for k in stick:
             m.swcha &= ~STICK0[k] & 0xFF
         m.inpt4 = 0 if fire else 0x80
-        m.swchb = 0xFF & ~(1 if reset else 0)
+        m.swchb = 0xFF & ~(1 if reset else 0) & ~(2 if select else 0)
         c0, w0 = m.cycles, len(m.wsyncs)
         m.kernel_late = 0
         self._run_to_frame()

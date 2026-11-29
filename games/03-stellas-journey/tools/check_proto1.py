@@ -58,7 +58,8 @@ class Proto:
         self.r.m.min_sp, self.r.m.tia_hits = 0xFF, 0   # the power-on clear isn't the stack
         self.sym, self.rom = sym, rom
         self.col = self.r.table("ColTbl", 4)
-        self.width = self.r.table("WidthTbl", 4)
+        pb = sym.get("PHYS_BANK", 0)            # prototype 3 keeps physics in bank 1
+        self.width = self.r.table("WidthTbl", 4, pb)
         self.height = self.r.table("HeightTbl", 4)
         self.nusiz = self.r.table("NusizTbl", 4)
         self.waits = [0] * 4
@@ -80,7 +81,9 @@ class Proto:
 
     def step(self, look=False, **kw):
         r = self.r
-        self.drawn_x = [r.r("CharX", i) for i in range(4)]   # input moves x after the drawing
+        self.drawn_x = [r.r("CharX", i) for i in range(4)]   # input moves x after the drawing,
+        self.drawn_active = r.r("Active")                    # and hands over after it
+        self.here_drawn = self.here()                         # and changes room after it
         if not look:
             r.step_frame(**kw)
         else:
@@ -91,12 +94,23 @@ class Proto:
         if lines != 262 or late > 75:
             self.timing.append((r.frame, lines, late))
 
-    def expected(self, ci):
+    def here(self):
+        """A bit per character in the room in view. Before prototype 4
+        there is one room, and everyone is in it."""
+        if "HereW" not in self.sym:
+            return 0x0F
+        return self.r.m.sc[self.sym["HereW"] & 0x7F]
+
+    def expected(self, ci, legacy=True):
         """{(row, x)} this character's picture covers, if it is drawn.
         Each du r is read on picture row 2r+3, the line after the one
         its sprite byte is written on, where the whole byte shows."""
         r = self.r
         top, h, x = r.r("DrawY", ci), r.r("DrawH", ci), self.drawn_x[ci]
+        if "POS_FIX" not in self.sym and legacy:   # prototypes 1-3 draw everyone 3
+            x += 3 + (self.nusiz[ci] == 5)     # pixels right of where they stand
+                                               # (decision #67), and are kept so,
+                                               # except a hop near the left wall
         lo = r.r("GfxLo", ci)
         page = self.sym["GfxPage"] & 0xFF00
         scale = 2 if self.nusiz[ci] == 5 else 1
@@ -121,12 +135,18 @@ class Proto:
             for x, (c, s) in enumerate(zip(rows[y], srcs[y])):
                 if s in (0, 1) and c in self.col:
                     seen.setdefault(self.col.index(c), set()).add((y, x))
+        here = self.here_drawn
         for ci in range(4):
+            if not here >> ci & 1:
+                continue                       # in the other room (prototype 4)
             if not 4 <= self.drawn_x[ci] <= 156 - self.width[ci]:
                 self.bad.append((f, f"{NAMES[ci]} at x {self.drawn_x[ci]}, off the screen"))
                 continue
             exp = self.expected(ci)
             got = seen.get(ci, set())
+            if got and got != exp and "POS_FIX" not in self.sym and self.drawn_x[ci] < 8:
+                exp = self.expected(ci, legacy=False)   # a hop in horizontal blank,
+                                                        # where the old table was right
             in_view = bool(exp) and not (ci == 3 and odd)
             hidden = {(y, x) for y, x in exp - got if srcs[y][x] == 0 and rows[y][x] != self.col[ci]}
             exp = exp - hidden                 # under P0: the TIA draws P0 over P1
@@ -135,7 +155,7 @@ class Proto:
                                     f"{len(exp - got)} missing pixels"))
             if ci == 3 and odd and got:
                 self.bad.append((f, "Flicker drawn on an odd frame"))
-            if ci == r.r("Active") and in_view and not got:
+            if ci == self.drawn_active and in_view and not got:
                 self.bad.append((f, f"{NAMES[ci]}, held and in view, not drawn"))
             if in_view and not got:
                 self.waits[ci] += 1
@@ -162,7 +182,8 @@ class Proto:
 def ledges(p):
     """(top, left, right) of every box in the room: anywhere to stand."""
     n = p.sym["ROOM_NB"]
-    tops, left, right = (p.r.table(t, n) for t in ("BoxTop", "BoxL", "BoxR"))
+    pb = p.sym.get("PHYS_BANK", 0)
+    tops, left, right = (p.r.table(t, n, pb) for t in ("BoxTop", "BoxL", "BoxR"))
     return list(zip(tops, left, right))
 
 
@@ -270,7 +291,8 @@ def main():
             ci = rng.randrange(4)
             t, lo, hi = rng.choice(spots)
             if hi - lo >= p.width[ci]:
-                p.place(ci, rng.randrange(lo, hi - p.width[ci] + 1), t)
+                x = rng.randrange(lo, hi - p.width[ci] + 1)
+                p.place(ci, max(4, min(156 - p.width[ci], x)), t)   # between the walls
         if hold_for == 0:
             stick = rng.choice(["", "L", "R", "L", "R", "D"])
             hold_for = rng.randrange(4, 40)
