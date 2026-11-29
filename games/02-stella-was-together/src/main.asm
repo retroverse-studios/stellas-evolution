@@ -156,6 +156,10 @@ MARCUS_H    = 6         ; blue square: 8px wide, 12 scanlines —
                         ; tall, so 12 lines is what reads square
 
 EYEROW      = 1         ; the eye row: 1 du below the drawn top
+POS_FIX     = 3         ; a player is drawn this far right of the x
+                        ; SetHorizPos is given (see there)
+FLIP_X0     = 32        ; the kernel's first du count when the world is
+                        ; turned over (see GameKernel)
 EYES_L      = %10101111 ; two dark pixels toward the left edge
 EYES_R      = %11110101 ; ...and toward the right
 EYES_LSQ    = %10111111 ; narrowed (idle) variants: the active
@@ -272,7 +276,15 @@ Temp        ds 1
 State       ds 1        ; STATE_TITLE / STATE_PLAY / STATE_STORY
 FloorSeq    ds 1        ; index of the current floor in the FloorTable
 WrapMode    ds 1        ; per-floor edge mode: 0 = clamp, 1 = screen-wrap
-ActiveM1    ds 1        ; physics loop bound (2 = all three characters)
+Flip        ds 1        ; $7F = the world turned over, 0 = upright: the
+                        ; picture only, as in Game 1 (the rules never
+                        ; know). The story sets it after the last
+                        ; narration and plays the floors again; the
+                        ; endless game throws for it every floor. $7F
+                        ; because the kernel EORs its du counter with
+                        ; it, and bit 6 is the test (bit Flip / bvs).
+                        ; (ActiveM1 was here, a loop bound that was
+                        ; always 2)
 HomePtr     ds 2        ; -> this floor's per-character home-CharY table
 PFColor     ds 1        ; initial COLUPF for the floor
 PFColPtr    ds 2        ; -> the per-band COLUPF table (home ledge tints)
@@ -551,15 +563,13 @@ Bank0Entry:
                         ; used to skip the kernel, a 50-line frame)
         lda #1
         sta CTRLPF      ; mirrored playfield
-        lda PFColor     ; per-floor platform color (kernel steps it)
-        sta COLUPF
 .wv2:
         bit TIMINT              ; wait on the underflow FLAG, not
         bpl .wv2               ; on INTIM (see the note above)
-        lda #0
-        sta WSYNC
-        sta VBLANK      ; A=0: beam on
-        jsr GameKernel
+        sta WSYNC               ; one more blank line: the sprites'
+        sta HMOVE               ; fine shift (PrepSprites set it up),
+        jsr GameKernel          ; and the kernel loads its first band,
+                                ; then turns the beam on
 
 Overscan:
         sta WSYNC       ; finish the last visible line cleanly —
@@ -749,8 +759,6 @@ LoadFloor:
         sta NUSIZ0
         sta VDELP0
         sta VDELP1
-        lda #2                  ; all three characters have physics
-        sta ActiveM1
 
         lda PF0Ptr              ; the record anchor for swaps and the
         sta RecPtr              ; rift blink (PF0Ptr itself gets
@@ -996,8 +1004,16 @@ DoneLogic:
 .story:
         inc FloorSeq            ; the lamps are finished. The annex shows
         lda #STATE_STORY        ; screen FloorSeq (the narration after
-                                ; floor n is screen n), and goes back to
-                                ; the title once FloorSeq is NUM_FLOORS
+                                ; floor n is screen n), and after the
+                                ; last one turns the world over, or
+                                ; shows the score if it already is
+        bit Flip                ; turned over, the floors come without
+        bvc .tell               ; their narration, as Game 1's do: the
+        ldy FloorSeq            ; next one loads in the coming vblank.
+        cpy #NUM_FLOORS         ; Only the last line is said again
+        bcs .tell
+        lda #STATE_LOAD
+.tell:
         sta State
         rts
 
@@ -1690,7 +1706,7 @@ FetchLR:
 
 UpdatePhysics:
         SUBROUTINE
-        ldx ActiveM1            ; 2 = all three characters
+        ldx #NUM_CHARS-1        ; all three characters
 .charLoop:
         lda CharY,x             ; where the feet started
         clc
@@ -1999,8 +2015,12 @@ PrepSprites:
         dec CY
         inc Temp
 .eyes:
-        lda CY
-        sta DrawY,x
+        ldy CY
+        bit Flip                ; turned over: one du lower (GameKernel)
+        bvc .top
+        iny
+.top:
+        sty DrawY,x
         lda Temp
         sta DrawH,x
         lda FrameCtr            ; blink: 4 frames closed out of
@@ -2076,7 +2096,18 @@ PrepSprites:
         jsr FillP1              ; P1 = tonight's tenant, whole frame
         jmp .p0
 .paired:                        ; CYH = odd one out, Temp = upper,
-        lda RepoDU              ; NewX = lower. Never hop on a band
+        bit Flip                ; NewX = lower. Turned over, the lower
+        bvc .nudge              ; one is drawn first and the hop is the
+        ldx NewX                ; du above its top, in the kernel's own
+        ldy Temp                ; count: 32 + 94 - (top - 1), and DrawY
+        stx Temp                ; is the top + 1
+        sty NewX
+        lda #FLIP_X0+SCREEN_DU
+        sec
+        sbc DrawY,x
+        sta RepoDU
+.nudge:
+        lda RepoDU              ; Never hop on a band
         and #7                  ; boundary OR the prefetch line before
         beq .bump1              ; it: both line 1s are busy
         cmp #7
@@ -2089,8 +2120,12 @@ PrepSprites:
         ldx Temp
         jsr FillP1              ; P1 opens as the upper character...
         ldx NewX                ; ...and hops to the lower at RepoDU
-        lda CharX,x
-        sta P1X2
+        lda CharX,x             ; the hop's own divide strobes RESP1 two
+        clc                     ; cycles sooner than SetHorizPos does
+        adc #6-POS_FIX          ; (no ,x on its stores): 6 pixels left.
+        sta P1X2                ; Until decision #75 it gave no
+                                ; allowance, and the second tenant drew
+                                ; 3 pixels left of its box
         lda DrawY,x
         sta P1Y2
         lda DrawH,x
@@ -2120,16 +2155,12 @@ PrepSprites:
         ldx #0
         jsr SetHorizPos
         lda P1XA                ; P1 = its first tenant
-        ldx #1
-        jsr SetHorizPos
-        sta WSYNC
-        sta HMOVE
-        ldx #6                  ; HMCLR must wait 24+ cycles
-.wait:
-        dex
-        bne .wait
-        sta HMCLR
-        rts
+        ldx #1                  ; (the fine shift, HMOVE, is the game
+        jmp SetHorizPos         ; kernel's first act: it was a line and
+                                ; a half of vertical blank here, and
+                                ; the flip's sums ran one frame in
+                                ; seven thousand a line long without
+                                ; them. Decision #75)
 
 ; TryPair: A = a character to leave on P0. Carry SET if the other two
 ; separate vertically enough for P1 to hop between them: then CYH = A,
@@ -2201,8 +2232,18 @@ FillP1:
         rts
 
 ; A = x pixel (0-159), X = object (0=P0 1=P1)
+; The TIA draws a player 3 pixels right of where this divide lands it
+; (measured in Stella's own TIA, as Games 1 and 3 found: decision #67),
+; so the divide is given x - 3. Until decision #75 every character stood
+; 3 pixels right of its own box: into a wall on its right, short of one
+; on its left. (Alex, double width, is one pixel more: still there.)
 SetHorizPos:
         SUBROUTINE
+        sec
+        sbc #POS_FIX
+        bcs .onScreen
+        adc #160                ; a wrap floor's left edge
+.onScreen:
         sta WSYNC
         sec
 .div:
@@ -2222,43 +2263,11 @@ SetHorizPos:
 ; (The proven multiplexer kernel — unchanged from the workbench.)
 ; ---------------------------------------------------------------
 
-GameKernel:
         SUBROUTINE
-        ldx #0                  ; X = du counter (all 96 of them)
-        ldy #0                  ; Y = band index (never clobbered)
-        lda #9
-        sta BandLine
-        lda SkyGrad
-        sta COLUBK
-        lda (PFColPtr),y        ; band 0 platform colour
-        sta COLUPF
-        lda (PF0Ptr),y
-        sta PF0
-        lda (PF1Ptr),y
-        sta PF1
-        lda (PF2Ptr),y
-        sta PF2
-        ; NO pre-loop prefetch. Y stays on band 0, and the loop does
-        ; every fetch: the prefetch at du 7 pulls band 1, the swap at
-        ; du 8 stores it. Priming K* with band 1 here as well looked
-        ; harmless but was not — du 7's prefetch OVERWROTE it with band
-        ; 2 before du 8's swap could consume it, so band 1 was never
-        ; drawn, every band after it appeared 8 du early (which also
-        ; skipped a step of the sky gradient), and the last 8 du fell
-        ; off the end of the 12-byte tables into band "12":
-        ; PF2Ptr[12] is the record's first collision-box TOP (88 =
-        ; $58), so the bottom of every floor wore four ghost blocks in
-        ; the shape of a number, and KCol read past the lamp table into
-        ; TextEnd. The leftovers also bled into the next frame's first
-        ; line (see Overscan).
-.kloop:
-        sta WSYNC               ; ---- line 1
-        dec BandLine
-        beq .swap               ; boundary: stores only, in hblank
-        lda BandLine
-        cmp #1
-        beq .prefetch           ; the line before: indexed loads
-        bne .line2
+        ; The boundary line's stores. They sat inside the loop until the
+        ; flip (decision #75) made it too long for its own branch back;
+        ; here, the loop is 24 bytes shorter and an ordinary du's first
+        ; line two cycles quicker.
 .swap:
         ; ORDER MATTERS: hblank is 68 colour clocks = 22.6 CPU cycles,
         ; so only stores completing by cycle 22 land before the beam
@@ -2284,8 +2293,76 @@ GameKernel:
         lda #8
         sta BandLine
         bne .line2
+GameKernel:
+        ldx #0                  ; X = du counter (all 96 of them)
+        ldy #0                  ; Y = band index (never clobbered)
+        bit Flip
+        bvc .up
+        ; THE WORLD TURNED OVER. The bands come last first (Y counts
+        ; down from 11), and each sprite's rows come last first too:
+        ; X counts 32..127 and every row test EORs it with Flip ($7F),
+        ; which is 95 minus the du. PrepSprites stores each top one du
+        ; lower, so the row is 94 - du - top: a character's feet still
+        ; overlap its ledge by one scanline, as they do upright. 32 is
+        ; a multiple of 8, so the hop's du is still off the band lines
+        ; by the same test.
+        ldx #FLIP_X0
+        ldy #11
+.up:
+        lda #9
+        sta BandLine
+        lda SkyGrad,y
+        sta COLUBK
+        lda (PFColPtr),y        ; band 0 platform colour
+        sta COLUPF
+        lda (PF0Ptr),y
+        sta PF0
+        lda (PF1Ptr),y
+        sta PF1
+        lda (PF2Ptr),y
+        sta PF2
+        lda #0                  ; The band is loaded on a blank line, and
+        sta WSYNC               ; the beam comes on in the next one's
+        sta VBLANK              ; hblank. It used to come on first, and
+        sta HMCLR               ; that line showed the stores happening:
+        beq .first              ; (HMCLR: a line after the caller's
+                                ; HMOVE, so the hop's own HMOVE moves
+                                ; P1 alone)
+                                ; nothing to see while the top band's sky
+                                ; was black, a torn line once it could be
+                                ; the brightest (world B, and every floor
+                                ; turned over).
+        ; NO pre-loop prefetch. Y stays on band 0, and the loop does
+        ; every fetch: the prefetch at du 7 pulls band 1, the swap at
+        ; du 8 stores it. Priming K* with band 1 here as well looked
+        ; harmless but was not — du 7's prefetch OVERWROTE it with band
+        ; 2 before du 8's swap could consume it, so band 1 was never
+        ; drawn, every band after it appeared 8 du early (which also
+        ; skipped a step of the sky gradient), and the last 8 du fell
+        ; off the end of the 12-byte tables into band "12":
+        ; PF2Ptr[12] is the record's first collision-box TOP (88 =
+        ; $58), so the bottom of every floor wore four ghost blocks in
+        ; the shape of a number, and KCol read past the lamp table into
+        ; TextEnd. The leftovers also bled into the next frame's first
+        ; line (see Overscan).
+.kloop:
+        sta WSYNC               ; ---- line 1
+.first:
+        dec BandLine
+        beq .swap               ; boundary: stores only, in hblank
+        lda BandLine
+        cmp #1
+        bne .line2              ; the line before: indexed loads
 .prefetch:
-        iny                     ; Y rests on the next band from here;
+        bit Flip
+        bvc .next
+        dey                     ; turned over: the band above. The last
+        bpl .fetch              ; du has none, and must not fetch: Y is
+        bmi .line2              ; $FF there, and (PF0Ptr),y would read
+.next:                          ; 255 bytes past a table. For floor 10's
+        iny                     ; rift that is $FFFA, two bytes from the
+.fetch:                         ; bank hotspot
+                                ; Y rests on the next band from here;
         lda SkyGrad,y           ; the boundary line only stores.
         sta KSky                ; (PrepSprites keeps the P1 hop off
         lda (PF0Ptr),y          ; BOTH special lines.)
@@ -2299,6 +2376,7 @@ GameKernel:
 .line2:
         sta WSYNC               ; ---- line 2
         txa                     ; active character (P0)
+        eor Flip                ; (turned over: its rows backwards)
         sec
         sbc P0Top
         cmp P0Hgt
@@ -2315,6 +2393,7 @@ GameKernel:
 .p0set:
         sta GRP0
         txa                     ; P1's current tenant
+        eor Flip
         sec
         sbc P1Top
         cmp P1Hgt
@@ -2333,8 +2412,8 @@ GameKernel:
         inx
         cpx RepoDU              ; time for the mid-frame P1 hop?
         beq .repo
-        cpx #SCREEN_DU
-        bne .kloop
+        cpy #12                 ; the last du's prefetch has just taken
+        bcc .kloop              ; Y off its end: 12, or $FF turned over
         rts
 
 .repo:
@@ -2358,6 +2437,7 @@ GameKernel:
         dec BandLine            ; line 1's skipped bookkeeping;
                                 ; RepoDU is never a boundary du
         txa                     ; P0 (active) draws through the hop
+        eor Flip
         sec
         sbc P0Top
         cmp P0Hgt
@@ -3269,6 +3349,14 @@ Floor11Rec:
 ; Bank 0 hotspots + vectors
 ; ---------------------------------------------------------------
 
+        ECHO "bank 0 free:", [$FFF8 - *]d
+        ; The kernel's last du fetches a thirteenth band it never draws:
+        ; (PF0Ptr),12. The last table in this bank is a playfield table,
+        ; so the byte after it must not be the hotspot at $FFF8.
+        IF * > $FFF7
+        ECHO "bank 0 is full to the hotspot: the kernel's last fetch would switch banks"
+        ERR
+        ENDIF
         ORG $0FF8
         RORG $FFF8
         .byte 0, 0              ; $1FF8/$1FF9: the hotspots live here
@@ -3435,7 +3523,8 @@ TitleFrame:
         sta Mode
         bmi .endless
         lda #0
-        sta FloorSeq            ; start at the first floor
+        sta FloorSeq            ; start at the first floor,
+        sta Flip                ; the right way up
         lda #STATE_OPEN         ; bank 0 sets the opening up next frame
         bne .begin
 .endless:
@@ -3509,6 +3598,8 @@ StoryFrame:
         sta State
         jmp .inputDone
 .toTitle:
+        bit Flip                ; the first time through, the world
+        bvc .turn               ; turns over instead (below)
         lda #60                 ; the run's time, a beat before fire
         sta StateTimer          ; counts (Game 1's epilogue)
         lda #STATE_SCORE
@@ -3539,6 +3630,14 @@ StoryFrame:
         jmp ScoreFrame          ; bank 0's handover its VSYNC fell past
 .toBank0:                       ; cycle 42, and the frame ran 263
         jmp GoBank0
+.turn:                          ; the last narration, the first time:
+        lda #$7F                ; the world turns over and the floors
+        sta Flip                ; come again, as Game 1's rooms do (the
+        lda #0                  ; series' signature, decision #75). The
+        sta FloorSeq            ; run clock keeps counting
+        lda #STATE_LOAD
+        sta State
+        jmp .inputDone
 
 ; ---------------------------------------------------------------
 ; ScoreFrame: the run's numbers (decision #52), held until fire, then
@@ -4152,34 +4251,49 @@ SkyJob:
         lsr
         lsr
         sta SkyDim
+        lda Temp                ; Temp is the caller's breath: 0 during
+        sec                     ; play, +2 on the completion beat. Less
+        sbc SkyDim              ; the clock's shadow (0 untimed), it is
+        sta SkyDim              ; what every band's luma moves by
         ldx FloorSeq            ; the act's ramp (decision #57): Y walks
         ldy FloorSkyTbl,x       ; it from the horizon end, down in world
-        lda CurWorld            ; A; in world B it starts at the zenith
-        beq .a                  ; end and walks up, so the same ramp
-        tya                     ; reads backwards
+        ldx #11                 ; A; in world B it starts at the zenith
+        lda CurWorld            ; end and walks up, so the same ramp
+        bne .b                  ; reads backwards
+        ; A loop for each world, and the breath and the shadow summed
+        ; before it. One loop asked which world on every band and did
+        ; the two sums apart: 37 cycles a band where these take 23. A
+        ; world swap paints the sky in vertical blank, and with a
+        ; character at the right edge that frame ran a line long
+        ; (decision #75; rc1 had the fault too).
+.a:
+        lda SkyRamps,y
+        clc
+        adc SkyDim
+        bpl .alit               ; never borrow into the hue nibble: the
+        lda #0                  ; clock can take the sky to black but
+.alit:                          ; not one luma step further. (The ramps
+        sta SkyGrad,x           ; are grey, luma 0-8, so a sum below
+        dey                     ; zero is a set top bit.)
+        dex
+        bpl .a
+        jmp GoBackBank0
+.b:
+        tya
         sec
         sbc #11
         tay
-.a:
-        ldx #11
-.loop:
+.bloop:
         lda SkyRamps,y
         clc
-        adc Temp                ; Temp is the caller's breath: 0 during
-        sec                     ; play, +2 on the completion beat
-        sbc SkyDim              ; the clock's shadow (0 untimed)
-        bcs .lit                ; never borrow into the hue nibble: the
-        lda #0                  ; clock can take the sky to black but
-.lit:                           ; not one luma step further
+        adc SkyDim
+        bpl .blit
+        lda #0
+.blit:
         sta SkyGrad,x
-        lda CurWorld
-        bne .up
-        dey
-        dey
-.up:
         iny
         dex
-        bpl .loop
+        bpl .bloop
         jmp GoBackBank0
 
 ; FloorSkyTbl: each floor's act, as the index of its ramp's horizon
@@ -4212,6 +4326,13 @@ PickFloor:
         lda #0
 .new:
         sta FloorSeq
+        lda FrameCtr            ; and which way up: another of the
+        eor RunLo               ; dice's bits, as Game 1's endless
+        and #$40                ; game throws for it
+        beq .way
+        lda #$7F
+.way:
+        sta Flip
         rts
 
 ; SetPlayers1: bank 0's SetPlayers, for the title's SELECT.
@@ -4692,6 +4813,7 @@ SetHorizPos1:
 ; bank 0).
 ; ---------------------------------------------------------------
 
+        ECHO "bank 1 free:", [$FFF8 - *]d
         ORG $1FF8
         RORG $FFF8
         .byte 0, 0              ; $1FF8/$1FF9: the hotspots

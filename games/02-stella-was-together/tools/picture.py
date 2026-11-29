@@ -87,7 +87,10 @@ def render(log):
                 elif r == 0x1C:
                     new[1], old[0] = v, new[0]
                 if r in (0x10, 0x11):            # RESP0 / RESP1
-                    pos[r - 0x10] = 3 if cc < 68 else (cc - 68 + 5) % 160
+                    # 3 px further right than this model had it until
+                    # decision #75 (measured in Stella's TIA, as Games 1
+                    # and 3 found), and a wide player one more
+                    pos[r - 0x10] = 3 if cc < 68 else (cc - 68 + 8) % 160
                 elif r == 0x2A:                  # HMOVE
                     for p, hm in ((0, 0x20), (1, 0x21)):
                         d = reg[hm] >> 4
@@ -120,7 +123,7 @@ def render(log):
                 nus = reg[0x04 + p] & 7
                 w = WIDTH.get(nus, 1)
                 for off in COPIES[nus]:
-                    d = (x - pos[p] - off) % 160
+                    d = (x - pos[p] - off - (w > 1)) % 160
                     if d < 8 * w:
                         bit = d // w
                         if reg[0x0B + p] & 8:

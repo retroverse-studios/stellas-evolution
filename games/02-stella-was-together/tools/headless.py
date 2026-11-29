@@ -393,6 +393,7 @@ class VCS(Machine):
         self.cur_cyc = 0
         self.in_kernel = False                 # between a blank's end and the next timer set
         self.kernel_late = 0                   # latest WSYNC write inside a kernel
+        self.hot_at = set()                    # pc of every access to a bank hotspot
 
     def map_bank(self, b):
         self.bank = b
@@ -402,6 +403,7 @@ class VCS(Machine):
 
     def _hot(self, a):
         if a in (0x1FF8, 0x1FF9):
+            self.hot_at.add(self.pc)
             self.map_bank(a - 0x1FF8)
 
     def _log(self, ram, kind):
@@ -729,36 +731,50 @@ def walkthrough(r, sym, c):
     finished = 0
     skies = {}                                  # act -> world A sky, world B sky
     act_of = r.bank1("FloorSkyTbl", nf)
-    for f in range(nf):
-        settle(r, 10)
-        c.that(f"floor {f + 1} is in play", r.r("State") == S["PLAY"] and r.r("FloorSeq") == f,
-               f"State {r.r('State')}, FloorSeq {r.r('FloorSeq')}")
-        if "SwapWorld" in sym and act_of[f] not in skies:
-            w0 = r.r("CurWorld")
-            sky = [r.r("SkyGrad", i) for i in range(12)]
-            r.call("SwapWorld")
-            other = [r.r("SkyGrad", i) for i in range(12)]
-            r.call("SwapWorld")
-            skies[act_of[f]] = (other, sky) if w0 else (sky, other)
-        r.goto_homes()
-        if not r.homes_hold() and "SwapWorld" in sym:
-            r.call("SwapWorld")                 # the homes may be in the other world
+    for turned in (False, True):                # the story, then the world turned over
+        way = " turned over" if turned else ""
+        if turned:
+            settle(r, 3)
+            c.that("fire on the last narration turns the world over: floor 1 again, the clock still running",
+                   r.r("Flip") == 0x7F and r.r("FloorSeq") == 0 and r.r("State") in (S["LOAD"], S["PLAY"]),
+                   f"Flip {r.r('Flip'):02X}, FloorSeq {r.r('FloorSeq')}, State {r.r('State')}")
+        for f in range(nf):
+            settle(r, 10)
+            c.that(f"floor {f + 1}{way} is in play",
+                   r.r("State") == S["PLAY"] and r.r("FloorSeq") == f and r.r("Flip") == (0x7F if turned else 0),
+                   f"State {r.r('State')}, FloorSeq {r.r('FloorSeq')}, Flip {r.r('Flip'):02X}")
+            if "SwapWorld" in sym and act_of[f] not in skies:
+                w0 = r.r("CurWorld")
+                sky = [r.r("SkyGrad", i) for i in range(12)]
+                r.call("SwapWorld")
+                other = [r.r("SkyGrad", i) for i in range(12)]
+                r.call("SwapWorld")
+                skies[act_of[f]] = (other, sky) if w0 else (sky, other)
             r.goto_homes()
-        r.step_frame()
-        done = r.r("State") == S["DONE"]
-        c.that(f"floor {f + 1}: all three standing home completes it", done)
-        if not done:
-            break
-        for _ in range(200):
-            if r.step_frame() != S["DONE"]:
+            if not r.homes_hold() and "SwapWorld" in sym:
+                r.call("SwapWorld")                 # the homes may be in the other world
+                r.goto_homes()
+            r.step_frame()
+            done = r.r("State") == S["DONE"]
+            c.that(f"floor {f + 1}{way}: all three standing home completes it", done)
+            if not done:
                 break
-        c.that(f"floor {f + 1}: the beat ends on a narration screen", r.r("State") == S["STORY"])
-        for _ in range(60):
-            if r.r("State") != S["STORY"]:
-                break
-            press(r, fire0=True)
-        finished += 1
-    c.that(f"all {nf} floors play in order", finished == nf)
+            for _ in range(200):
+                if r.step_frame() != S["DONE"]:
+                    break
+            if turned and f < nf - 1:               # as Game 1's second time through
+                c.that(f"floor {f + 1}{way}: the beat ends on the next floor, with no narration",
+                       r.r("State") in (S["LOAD"], S["PLAY"]), f"State {r.r('State')}")
+                finished += 1
+                continue
+            c.that(f"floor {f + 1}{way}: the beat ends on a narration screen", r.r("State") == S["STORY"])
+            for _ in range(60):
+                if r.r("State") != S["STORY"]:
+                    break
+                press(r, fire0=True)
+            finished += 1
+    c.that(f"all {nf} floors play in order, and again turned over", finished == 2 * nf,
+           f"{finished} of {2 * nf}")
     if skies:                                   # decision #57: altitude is the progress bar
         acts = [skies[k] for k in sorted(skies)]
         c.that("each act's sky is its own ramp, world B's the same ramp backwards, "
@@ -773,11 +789,11 @@ def walkthrough(r, sym, c):
     c.that("with the clock off, the sky keeps its full ramp (brightest band luma 8+) "
            "in play and in the completion beat", getattr(r, "dim_frames", 0) == 0,
            f"{getattr(r, 'dim_frames', 0)} frames dimmed")
-    c.that("after the last narration, the run's time", r.r("State") == S["SCORE"])
+    c.that("after the last narration the second time, the run's time", r.r("State") == S["SCORE"])
     play_frames = sum(1 for a, b, n, rs in r.frames if a == S["PLAY"])
     run = r.r("RunHi") * 256 + r.r("RunLo")
     c.that("the run clock counted the played seconds (64 frames each)",
-           abs(run - play_frames / 64) <= nf, f"{run} s for {play_frames} play frames")
+           abs(run - play_frames / 64) <= 2 * nf, f"{run} s for {play_frames} play frames")
     press(r, fire0=True)
     c.that("fire in the score's first beat does nothing", r.r("State") == S["SCORE"])
     settle(r, 70)
@@ -882,6 +898,7 @@ def endless(rom, sym, c):
            r.r("State") == S["PLAY"] and S["WAKE"] not in states and S["OPEN"] not in states,
            f"State {r.r('State')}, floor {r.r('FloorSeq') + 1}")
     floors, clocks, stories = [r.r("FloorSeq")], [r.r("TimerSec")], 0
+    ways = [r.r("Flip")]
     # A player takes a different time over every floor, and the picker
     # rolls on the frame counter: finishing each floor the instant it
     # loads would step the dice by the same 91 frames every time and
@@ -905,6 +922,7 @@ def endless(rom, sym, c):
                 break
         floors.append(r.r("FloorSeq"))
         clocks.append(r.r("TimerSec"))
+        ways.append(r.r("Flip"))
     want = [max(12, 45 - 2 * i) for i in range(len(clocks))]
     c.that("each floor's clock: 45, two fewer a floor, never under 12",
            clocks == want and len(clocks) == 19, f"{clocks}")
@@ -914,6 +932,9 @@ def endless(rom, sym, c):
            all(a != b for a, b in zip(floors, floors[1:])), f"floors {[f + 1 for f in floors]}")
     c.that("the floors are drawn from all of them", len(set(floors)) >= 6,
            f"{len(set(floors))} different in {len(floors)}")
+    c.that("each floor comes one way up or the other, and both ways come",
+           set(ways) == {0, 0x7F} and min(ways.count(0), ways.count(0x7F)) >= 4,
+           f"{ways.count(0)} upright, {ways.count(0x7F)} turned over, values {sorted(set(ways))}")
     r.w("Mode", 0x80 | 62)
     for _ in range(3):
         r.goto_homes()
@@ -1264,6 +1285,7 @@ def soak(r, frames, seed, sym, each=None):
             # game can reach (and which overran the blank).
             r.w("FloorSeq", q.randrange(nf))
             r.w("State", sym["STATE_LOAD"])
+            r.w("Flip", q.choice((0, 0x7F)))   # either way up (decision #75)
 
 
 def ram_vars(asm_path):
@@ -1353,6 +1375,122 @@ def compare(rom_a, sym_a, asm_a, rom_b, sym_b, asm_b, frames, runs, skip):
     return bad
 
 
+def swap_fits(rom, sym, c):
+    """A world swap paints the sky in vertical blank, on top of both
+    joysticks and the sprites' positioning, which takes longest at the
+    right edge. In rc1 that frame ran 263 lines (decision #75). Every
+    rift floor, two players, everyone far right, either way up, with
+    and without the clock's shadow."""
+    S = {name: sym[f"STATE_{name}"] for name in STATES}
+    nf = sym["NUM_FLOORS"]
+    rifts = r_tbl = None
+    r = Run(rom, sym)
+    settle(r, 30)
+    press(r, select=True)
+    press(r, fire0=True)
+    for _ in range(600):
+        if r.r("State") == S["PLAY"]:
+            break
+        press(r, fire0=True)
+    r_tbl = r.bank0("FloorRiftL", nf)
+    tried, swapped, long = 0, 0, []
+    for f in [i for i in range(nf) if r_tbl[i] < 0x80]:
+        for flip in (0, 0x7F):
+            for clock in (0xFF, 3):
+                r.w("FloorSeq", f)
+                r.w("State", S["LOAD"])
+                settle(r, 6)
+                r.w("Flip", flip)
+                r.w("TimerSec", clock)
+                r.w("CharX", 156 - r_tbl[f] - 3, 0)     # Stella in the right-hand rift,
+                r.w("CharX", 132, 1)                    # the others as far right as
+                r.w("CharX", 148, 2)                    # they go
+                r.step_frame()
+                grounded = r.r("OnGround")
+                world, n0 = r.r("CurWorld"), len(r.m.overrun_at)
+                r.step_frame("U", False, "LU", False, timed=clock != 0xFF)
+                tried += 1
+                swapped += r.r("CurWorld") != world
+                if r.lines[-1] != 262 or len(r.m.overrun_at) != n0:
+                    long.append(f"floor {f + 1}{' turned over' if flip else ''}"
+                                f"{' in the last seconds' if clock != 0xFF else ''}: {r.lines[-1]} lines")
+    c.that(f"UP in a rift swaps the world ({swapped} of {tried} tries stood in one)", swapped >= tried // 2,
+           f"{swapped} of {tried}")
+    c.that("a world swap's frame fits its blank: two players, everyone at the right edge, either way up",
+           not long, "; ".join(long[:4]))
+
+
+def turned_over(rom, sym, c):
+    """The world turned over (decision #75) is the picture, not the
+    rules: the same frame upside down. Two copies of one console, one
+    with Flip set, are given the same joysticks; they must stay in the
+    same place, and the turned one's picture must be the other's mirror
+    image. Not to the pixel: a band's first line shows the last band's
+    colour left of x 46, and a sprite far left is drawn a scanline late,
+    and both of those follow the beam, not the world."""
+    import copy
+    try:
+        import picture as P
+    except ImportError:
+        print("  (the turned-over pictures need Pillow: not checked)")
+        return
+    S = {name: sym[f"STATE_{name}"] for name in STATES}
+    q = random.Random(75)
+    worst, apart, long, scenes, stella = (0, ""), [], [], 0, None
+    for players in (1, 2):
+        r = Run(rom, sym)
+        settle(r, 30)
+        if players == 2:
+            press(r, select=True)
+        press(r, fire0=True)
+        for _ in range(600):
+            if r.r("State") == S["PLAY"]:
+                break
+            press(r, fire0=True)
+        for f in (0, 2, 4, 6, 8, 10):
+            if f >= sym["NUM_FLOORS"]:
+                continue
+            r.w("FloorSeq", f)
+            r.w("State", S["LOAD"])
+            settle(r, 12)
+            a, b = copy.deepcopy(r), copy.deepcopy(r)
+            b.w("Flip", 0x7F)
+            if players == 1 and f == 0:         # Stella where the floor puts her, at
+                a.step_frame()                  # rest: far enough right that the beam
+                b.step_frame()                  # reaches her after her row is set
+                col, x, y = r.bank0("ColBriTbl", 1)[0], a.r("CharX"), a.r("CharY")
+                eyes = [[i for i, line in enumerate(P.render(P.frame(m)))
+                         if 0 < sum(1 for v in line[x:x + 8] if v == col) < 8] for m in (a, b)]
+                stella = (eyes, [2 * y + 3, 2 * y + 4])
+            for t in range(3):
+                s0, s1 = q.choice(["", "L", "R"]), q.choice(["", "L", "R"])
+                for _ in range(q.randint(5, 30)):
+                    f0, f1 = q.random() < .2, q.random() < .2
+                    a.step_frame(s0, f0, s1, f1)
+                    b.step_frame(s0, f0, s1, f1)
+                where = f"{players} player, floor {f + 1}"
+                if any(a.r(n, i) != b.r(n, i) for n in ("CharX", "CharY", "OnGround") for i in range(3)) \
+                        or a.r("State") != b.r("State"):
+                    apart.append(where)
+                up, down = P.render(P.frame(a)), P.render(P.frame(b))
+                if len(up) != 192 or len(down) != 192:
+                    long.append(where)
+                    continue
+                off = sum(1 for i in range(192) for x in range(160) if up[i][x] != down[191 - i][x])
+                worst = max(worst, (off, where))
+                scenes += 1
+    c.that("turned over, the rules are the same: the same joysticks, the same places", not apart,
+           ", ".join(apart[:4]))
+    c.that("turned over, the picture is still 192 lines", not long, ", ".join(long[:4]))
+    c.that(f"turned over, every frame is the upright frame upside down ({scenes} frames, "
+           "within 1% of the pixels)", scenes > 0 and worst[0] <= 307, f"{worst[0]} pixels differ: {worst[1]}")
+    if stella:                                  # the eye row has gaps in it
+        (up, down), want = stella
+        c.that("turned over, Stella is drawn feet first: her eyes on the second row from her head, "
+               "which is now the lower end", up == want and down == [191 - want[1], 191 - want[0]],
+               f"upright rows {up} (want {want}), turned over rows {down}")
+
+
 def main():
     ap = argparse.ArgumentParser(description="run Game 2's ROM headlessly")
     ap.add_argument("rom")
@@ -1419,6 +1557,10 @@ def main():
     clock_runs_out(r, sym, c)
     opening_plays_out(rom, sym, c)
     endless(rom, sym, c)
+    if "Flip" in sym:
+        turned_over(rom, sym, c)
+    if "SwapWorld" in sym:
+        swap_fits(rom, sym, c)
     if sym["NUM_FLOORS"] >= 10:
         the_seam(rom, sym, c)
     if sym["NUM_FLOORS"] >= 11:
@@ -1467,6 +1609,10 @@ def main():
     over = Counter(at(st, pc, bk) for st, pc, bk in m.overrun_at)
     c.that("logic always fits its blank", not over,
            "; ".join(f"{w} x{k}" for w, k in sorted(over.items())))
+    stub = sym["GoBank1"]
+    stray = sorted(pc for pc in m.hot_at if not stub <= pc <= stub + sym["STUB_SIZE"])
+    c.that("the bank only changes in the stubs (no stray read of $FFF8 or $FFF9)", not stray,
+           ", ".join(f"${pc:04X}" for pc in stray))
     used = 0xFF - m.min_sp
     free = m.min_sp + 1 - top
     c.that(f"the stack never reaches the variables: deepest {used} bytes, "

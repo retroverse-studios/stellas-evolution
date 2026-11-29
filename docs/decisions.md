@@ -3927,3 +3927,111 @@ Game 2 has no flip (#13 was Game 1's). Looked at, not built:
 - Its checks (the walkthrough in `tools/headless.py`) describe the
   story ending at the score, and would need to follow it round again.
 
+
+---
+
+## 75. Game 2: the World Turned Over
+
+**Status:** DONE (2026-11-29), Game 2 v1.0-rc2. The author asked for
+the flip in Games 2 and 3 as it is in Game 1: "I feel this is
+important." #74 built Game 3's. This is Game 2's.
+
+### What the player gets
+
+- **The story.** After the eleventh floor and the last narration, the
+  tower turns over and the eleven floors come again upside down, with
+  no narration between them, as Game 1's rooms do. Then the last line
+  once more, and the score: one time for both ways up.
+- **The endless game** throws for which way up each floor arrives.
+- **Only the picture turns** (#13, #74). The rules, the homes and the
+  joystick are the same, so the proofs in `check_levels.py` hold
+  either way up without being run again.
+
+Game 1's second time through also moves the lights (its remix). Game
+2's does not: the same homes, seen from the other side.
+
+### How
+
+One byte, `Flip`, is $7F turned over and 0 upright. It took the place
+of `ActiveM1`, a loop bound that was always 2, so no memory was added:
+the stack has the 3 bytes to spare it had.
+
+- **Bands.** The kernel reads twelve bands by number. Turned over it
+  starts at band 11 and steps down.
+- **Sprites.** The kernel counts lines in X and tests each sprite's row
+  as X minus the sprite's top. Turned over, X starts at 32 and each test
+  exclusive-ors it with `Flip` first, which is 95 minus the line: the
+  rows come out last first, eyes and all, for 3 cycles a sprite. Tops
+  are stored one line lower, so feet still overlap their ledge by a
+  scanline (#74 found the same in Game 3).
+- **The shared sprite.** In two players, two characters share a sprite
+  when one is clear above the other, and it hops between them
+  mid-frame. Turned over the lower one is drawn first, so the pair is
+  swapped and the hop's line worked out from the lower one's top.
+
+Bank 0 had 71 bytes free and has 15.
+
+### What it found
+
+- **Every character stood 3 pixels right of its box.** The fault Games
+  1 and 3 had (#67): the TIA draws a player 3 pixels right of where the
+  usual positioning routine puts it. Measured in Stella, fixed in
+  `SetHorizPos`. Alex, double width, is one pixel more and still is.
+  Game 2's own picture tool had the same wrong sum, so its pictures had
+  agreed with the code.
+- **The shared sprite's second character was 6 pixels left of the
+  first.** The mid-frame positioning stores without `,x`, two cycles
+  quicker than `SetHorizPos`, and nothing allowed for it.
+- **The first line of the picture showed the first band being loaded.**
+  Nothing to see while a floor's top band was black. Turned over, the
+  top band is the brightest. The beam now comes on a line later, in
+  horizontal blank.
+- **A fetch past the tables.** On its last line the kernel fetches a
+  band it never draws. Upright that is 12 bytes on. Turned over it was
+  255 bytes on, which for floor 10's rift table was $FFFA: two bytes
+  from the address that switches banks. Turned over, the last line no
+  longer fetches. The build now fails if bank 0 fills to the hotspot,
+  and the harness fails if a bank changes anywhere but in the stubs.
+- **A world swap could run a line long, and did in rc1.** The soak,
+  dealt different cards by the new checks, found one frame of 263
+  lines in 7,046. It was not the flip's: UP in a rift paints the sky
+  in vertical blank, on top of two joysticks and the sprites'
+  positioning, which is slowest at the right edge. On floor 10 with
+  Stella at x 149 that frame was 102 cycles over in rc1. Two things
+  bought it back. The sprites' fine shift (HMOVE) and its wait moved
+  to the kernel's first line, as Game 3's did. And the sky painter,
+  which asked which world it was on every band, has a loop for each
+  world and adds the breath and the clock's shadow once: 23 cycles a
+  band, from 37. The same frame has 110 cycles to spare, and the
+  harness now tries a swap on every rift floor with everyone at the
+  right edge, either way up, with and without the clock's shadow.
+- **The kernel's loop grew past its own branch.** The band-boundary
+  stores moved out of the loop, which also made an ordinary line two
+  cycles quicker.
+
+### Checks
+
+`tools/headless.py` now:
+
+- plays the story through both times, 22 floors, and the score;
+- runs two consoles on the same joysticks, one turned over, on six
+  floors with one and two players: the same places frame for frame,
+  and each of 36 pictures the other's top for bottom to within 1% of
+  its pixels (a band's first line and a sprite at the far left follow
+  the beam, not the world);
+- finds Stella's eyes on the second row from her head, either way up;
+- sees the endless game deal floors both ways up;
+- turns floors over at random in the soak, so the frame and line
+  timing checks cover both;
+- swaps worlds with everyone at the right edge (above).
+
+The floor proofs pass unchanged, and the Atari checker (Stella's TIA)
+shows 262 lines and each character on its box, either way up.
+
+### Not done
+
+- Alex's one pixel.
+- A moment for the turn itself. Game 1 shows the first room once more
+  in a glow before it turns. Game 2 goes straight from the narration to
+  floor 1 upside down.
+- The landing page's animation for Game 2 does not show the turn.

@@ -7,16 +7,54 @@ Stella and Alex meet **Marcus** (blue square — fits where the others can't; se
 puzzles, and a spatial toolkit that grows across the game.
 
 - **Theme:** connection & difference — "Not every challenge could be overcome alone."
-- **Scope:** 11 floors of a single climbed tower, 3 characters, narration between floors.
+- **Scope:** 11 floors of a single climbed tower, then the same 11 upside down; 3 characters, narration between floors.
 - **Spatial ladder (decision #18):** **wrap → portal → world-swap**, wrap always-on.
   Acts: 1 = wrap, 2 = portal, 3 = world-swap, 4 = finale (composes them).
 
-## Status (2026-11-27): release candidate 1
+## Status (2026-11-29): release candidate 2, the tower turned over
 
-- **v1.0-rc1** is on the series page:
-  `downloads/stella-was-together-v1.0-rc1.bin`, built from this source.
+- **v1.0-rc2** is on the series page:
+  `downloads/stella-was-together-v1.0-rc2.bin`, built from this source.
   Not yet played on hardware or by a second person: two players,
-  endless, the music and the floor 1-9 walkthroughs want a hand check.
+  endless, the music, the turned-over floors and the floor 1-9
+  walkthroughs want a hand check.
+- **The world turns over** (decision #75), as Game 1's does. After the
+  last narration the eleven floors come again upside down, with no
+  narration between them, then the last line once more and the score:
+  one time for both ways up. Only the picture turns. The rules, the
+  homes and the joystick are the same, so every floor's proof holds
+  either way up. The endless game throws for which way up each floor
+  arrives.
+- **How:** one byte, `Flip` ($7F or 0), in the place of a loop bound
+  that was always 2. The kernel reads its twelve bands from the last
+  to the first and exclusive-ors its line count with `Flip` for the
+  sprites' rows. No memory was added.
+- **Found on the way, and fixed:**
+  - Every character was drawn 3 pixels right of its own box (the fault
+    Games 1 and 3 had, decision #67). `SetHorizPos` allows for it now.
+    Alex, double width, is still one pixel right.
+  - In two players, the second character to use the shared sprite was
+    drawn 6 pixels left of the first. Its mid-frame positioning is two
+    cycles quicker than `SetHorizPos`, and nothing allowed for that.
+  - The first line of the picture showed the first band being loaded.
+    It is a blank line now.
+  - The kernel fetched a band past the end of its tables on the last
+    line. Turned over, that read 255 bytes on, which for floor 10's
+    rift was two bytes from the bank switch. It no longer fetches.
+  - A world swap with a character at the right edge ran 263 lines,
+    in rc1 too: the swap paints the sky in vertical blank, 102 cycles
+    more than there were. The sprites' fine shift (HMOVE) moved to the
+    kernel's first line and the sky painter got a loop for each world.
+    The same frame now has 110 cycles to spare.
+- **Room:** bank 0 has 15 bytes free, bank 1 805. The stack still has
+  3 bytes to spare.
+- **Keys in Stella:** F2 starts or resets (Fn+F2 on a Mac laptop). To
+  see the turn without playing eleven floors, play the endless game:
+  SELECT twice on the title, then fire.
+
+## Earlier (2026-11-27): release candidate 1
+
+- **v1.0-rc1** was the first build on the series page.
 
 ## Earlier (2026-11-27): the manual
 

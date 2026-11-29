@@ -124,7 +124,22 @@ def main():
                 H.press(r, fire0=True)
             while r.r("State") != S["PLAY"]:
                 r.step_frame()
-    # the story's end: the run time
+    # after the last thought the world turns over (decision #75): floor
+    # 1 again, the other way up
+    while r.r("State") == S["STORY"]:
+        H.press(r, fire0=True)
+    while r.r("State") != S["PLAY"]:
+        r.step_frame()
+    lit(r)
+    shot(r, out, "floor-01-turned-over")
+    # the story's end, the second time: the run time
+    load(r, sym, 10)
+    r.goto_homes()
+    if not r.homes_hold():
+        r.call("SwapWorld")
+        r.goto_homes()
+    while r.r("State") != S["STORY"]:
+        r.step_frame()
     while r.r("State") == S["STORY"]:
         H.press(r, fire0=True)
     while r.r("State") != S["SCORE"]:

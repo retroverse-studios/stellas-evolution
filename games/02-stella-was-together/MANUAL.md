@@ -198,10 +198,23 @@ fire if you want to skip it.
 | <img src="manual/pictures/floor-10-the-seam.png" width="288" alt="Floor 10"> | **10. The Seam.** Everything happens at the edge of the screen, where the two sides meet. The doors stand in only one world. |
 | <img src="manual/pictures/floor-11-where-they-meet.png" width="288" alt="Floor 11"> | **11. Where They Meet.** The first floor's totem again, upside down, true in only one world. The hardest floor in the game. |
 
-When the last floor is done there is a number. It is your time, in
-seconds, for the whole climb. Lower is better. The clock only runs while
-a floor is on the screen; reading Stella's thoughts and watching the
-opening are free.
+### The tower turns over
+
+After the eleventh floor and the last of Stella's thoughts, the tower
+turns over, as her first world did. The same eleven floors come back
+upside down, with no thoughts between them. Nothing has moved. The
+ground is still the ground, every home is where it was, and the
+joystick works exactly as before: a jump still leaves the ground, which
+is now towards the bottom of the screen.
+
+<img src="manual/pictures/floor-01-turned-over.png" width="288" alt="Floor 1 upside down: the ground along the top, the totem hanging from it">
+
+*Floor 1 the second time round.*
+
+When the last floor is done the second time there is a number. It is
+your time, in seconds, for the whole climb, both ways up. Lower is
+better. The clock only runs while a floor is on the screen; reading
+Stella's thoughts and watching the opening are free.
 
 <img src="manual/pictures/score-story.png" width="320" alt="The end screen: the number 312 in white on black">
 
@@ -246,7 +259,8 @@ press fire.
 <img src="manual/pictures/title-endless.png" width="320" alt="The title screen with an ember sky">
 
 Floors arrive at random from all eleven, never the same one twice
-running, with no thoughts in between. The first has 45 seconds. Every
+running, with no thoughts in between. About half of them arrive upside
+down. The first has 45 seconds. Every
 floor you finish takes two seconds off the next, and the clock never
 drops below twelve. When the clock wins, the screen shows how many
 floors you finished and how long you lasted.
@@ -464,8 +478,9 @@ that plays the game, and 805 in the other.
 <details>
 <summary><strong>Walkthrough</strong> (printed upside down in the booklet, so you only read it on purpose)</summary>
 
-*Heights are the tower's: up is up. "The rift" means the thin beam at
-either edge of the screen.*
+*Heights are the tower's: up is up, away from the ground, whichever way
+up the screen shows it. "The rift" means the thin beam at either edge
+of the screen.*
 
 **1. Together Again.** Stella stands under the totem and jumps onto the
 middle step. Marcus hops up the steps to the top. Alex can't
