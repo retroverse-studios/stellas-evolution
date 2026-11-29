@@ -29,8 +29,54 @@ Room5Sky = Block2Sky
 RoomPF0 = Room0PF0
 RoomSky = Room0Sky
 ROOM0_BANK = 2
+; where each room's solids begin in SolidsAll
+SolidsAt:   .byte 0,1,2,3,5,6
+; where each room's BandStart is, for the pointer physics reads it by
+BandPLo:    .byte <(BandStarts+0),<(BandStarts+33),<(BandStarts+66),<(BandStarts+99),<(BandStarts+132),<(BandStarts+165)
+BandPHi:    .byte >(BandStarts+0),>(BandStarts+33),>(BandStarts+66),>(BandStarts+99),>(BandStarts+132),>(BandStarts+165)
 HomeBand:   .byte 9,13,11,0
 SpawnX:     .byte 76,72,76,0
 SpawnY:     .byte 175,213,194,0
 ; the opening: Game 2's homes, lit until the room grows
 OldBand:    .byte 23,27,25
+; every room's homes and spawns, four to a room, and the view its
+; opening pan starts from (its homes, or as near as the room lets it)
+HomeYs:     .byte 63,101,82,0,175,213,194,0,183,221,210,0,31,5,66,20
+            .byte 0,0,0,0,159,197,178,148
+HomeLs:     .byte 76,72,76,0,76,72,76,0,24,72,24,0,48,48,64,72
+            .byte 0,0,0,0,76,72,76,76
+HomeRs:     .byte 84,88,84,0,84,88,84,0,136,88,136,0,112,112,96,88
+            .byte 0,0,0,0,84,88,84,84
+HomeBands:  .byte 9,13,11,255,23,27,25,255,24,28,27,255,5,1,9,3
+            .byte 255,255,255,255,21,25,23,19
+SpawnXs:    .byte 76,72,76,0,8,32,20,0,104,72,140,0,20,60,76,120
+            .byte 8,32,20,52,0,0,0,0
+SpawnYs:    .byte 175,213,194,0,239,245,242,0,239,237,242,0,239,245,226,244
+            .byte 239,245,242,244,0,0,0,0
+PanTops:    .byte 32,144,152,0,160,112
+BandAt:     .byte 0,33,66,99,132,165
+; who is in each room's cast: a bit each, one for every spawn
+RoomCast:   .byte 7,7,7,15,15,0
+; each room's static: its top, bottom, left and right (copied into
+; the Superchip with the room's homes)
+CorTops:    .byte 255,255,255,112,255,255
+CorBots:    .byte 0,0,0,120,0,0
+CorLs:      .byte 0,0,0,0,0,0
+CorRs:      .byte 0,0,0,160,0,0
+; each room's coloured bands (static, switch, homes), then 255: what
+; turns grey again when the room is left
+SpecialBands: .byte 9,11,13,255,23,25,27,255,24,27,28,255,1,3,5,9,14,255,27,255,19,21,23,25,27,255
+SpecialAt:  .byte 0,4,8,12,18,20
+; each room's static bands, then 255 (room after room)
+CorBands:   .byte 255,255,255,14,255,255,255
+CorBandsAt: .byte 0,1,2,3,5,6
+; the ball's x for each room's gate (SetHorizPos's x: the TIA draws
+; the ball two pixels right of it, so 154 is pixel 156 and 158 pixel 0)
+GateBallX:  .byte 158,158,158,158,154,158
+RoomHiTbl1: .byte >Room0PF0,>Room1PF0,>Room2PF0,>Room3PF0,>Room4PF0,>Room5PF0
+; the version of its block a room without static shows ($FF: static)
+RoomSlot:   .byte 1,2,3,255,0,1
+; the bank a room's block is in
+RoomBank:   .byte 2,2,2,2,2,2
+; GateTo again, for bank 0: the room a gate was come through from
+GateTo0:    .byte 255,255,255,255,5,4

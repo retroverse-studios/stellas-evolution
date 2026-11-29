@@ -506,13 +506,13 @@ class Run:
             if guard > 400000:
                 sys.exit(f"no VSYNC for 400,000 instructions (pc {m.pc:04x}, bank {m.bank})")
 
-    def step_frame(self, stick="", fire=False, reset=False, select=False):
+    def step_frame(self, stick="", fire=False, reset=False, select=False, bw=False):
         m = self.m
         m.swcha = 0xFF
         for k in stick:
             m.swcha &= ~STICK0[k] & 0xFF
         m.inpt4 = 0 if fire else 0x80
-        m.swchb = 0xFF & ~(1 if reset else 0) & ~(2 if select else 0)
+        m.swchb = 0xFF & ~(1 if reset else 0) & ~(2 if select else 0) & ~(8 if bw else 0)
         c0, w0 = m.cycles, len(m.wsyncs)
         m.kernel_late = 0
         self._run_to_frame()

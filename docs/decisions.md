@@ -3835,3 +3835,95 @@ entered (its BandStart, homes, spawns), and those can move to bank 0
 with the code that copies them. That is the next engine job, before
 room 4.
 
+## 74. Game 3: the Memory Hunt, and the World Turned Over
+
+**Status:** DONE (2026-11-29) in Game 3. The author: "the flip upside
+down ... cognitively it's hard for the brain to work out, so adds free
+depth," and wants it in Games 2 and 3 as it is in Game 1. Game 2's is
+next (see the end).
+
+### The memory hunt
+
+**Console memory.** The Superchip's 128 bytes had 2 free. 42 of them
+held a copy of the room's BandStart and solids, made on entering a
+room so physics could read them fast. Physics now reads BandStart
+through a two-byte pointer, a cycle slower, and the solids in place.
+41 bytes are free.
+
+**The rules' bank** had 150 bytes free with six rooms. The code that
+enters a room, and the tables only it reads (homes, spawns, casts,
+the static's box and bands), moved to bank 0: the rules ask for a
+room by a flag, and bank 0's `RoomJob` sets it up when they come
+back, in the same overscan. 842 bytes are free, and a room now costs
+the rules' bank about 80 bytes, not 116. The frame after a gate, which
+#70 added to copy the new room's homes, is gone: there is time for
+them in the gate's own frame now that nothing copies a band table.
+
+### The world turned over
+
+**Only the picture turns.** The rules know nothing of it, as in
+Game 1 (#13). So every room's proof holds either way up, and the
+solver's routes play unchanged.
+
+**How.** The drawing reads a room's tables by a band's number.
+Exclusive-or with 31 turns a band's number over, so one byte, `FlipR`
+(0 or 31), does it, for five cycles on the drawing loop's busiest
+line. The tables' pointers no longer carry the view's offset, which
+also took 16 cycles out of VSYNC. A character's top is mirrored and
+its picture comes from a second page whose rows run the other way.
+For now the console's colour switch turns the world over (B&W is
+upside down), until the game has an ending to do it.
+
+**What it found.**
+
+- **A sprite shows a line and a half below its du.** The right way up
+  that stands a character on its ledge. Mirrored exactly, it hung
+  characters two lines clear of the ledge above them. Turned over,
+  everyone is drawn a du higher.
+- **A hop on a band's line.** The second sprite moves between
+  characters on lines the drawing keeps clear of a band's boundary.
+  Turned over the boundaries fall on other lines, a hop landed on
+  one, and the drawing never fetched another band: the bottom of the
+  screen repeated one band. The lines to keep clear are now worked
+  out for either way up.
+- **Vertical blank ran out.** With four characters and a tower, it
+  was already within a timer tick of its limit, and the flip and the
+  move to the drawing banks (#72) added about 120 cycles: frames of
+  263 lines in the static room. What bought the time back:
+  the wait for vertical blank's end moved into the drawing bank,
+  after the way in and the first band (a whole tick); the sprites'
+  fine shift, HMOVE, happens on the picture's own first line and not
+  on a line of vertical blank (76 cycles); and the loop that places
+  the characters is two loops from one macro, one each way up, so
+  neither tests which.
+
+**Checks.** Two consoles with the same stick, one turned over: every
+character in the same place frame for frame, and each of 134
+pictures the other's top for bottom, the playfield du for du and the
+characters a du higher. The static room's route and random play with
+four characters, each way up: every frame 262 lines.
+
+**The tightest place in the engine is vertical blank with four
+characters on screen.** On the heaviest frame of the static room's
+route it has one timer tick spare the right way up, and turned over
+it ends on the timer, with the 45 cycles left in the wait's line to
+spare. Overscan there has two ticks, and none in random play with
+four. About 560 of vertical blank's 2,688 cycles go on choosing who
+shares the second sprite (PickOldest, Separable, OrderPair, HopAfter),
+which is where the next saving is.
+
+### Game 2 next
+
+Game 2 has no flip (#13 was Game 1's). Looked at, not built:
+
+- Its drawing loop steps through twelve bands with `iny`. Stepping the
+  other way from band 11 is a branch on a flag, a few cycles on a line
+  with twenty to spare.
+- Its characters have eyes on a fixed row. Turned over, the row
+  differs for each, so each sprite needs its eye row in memory: three
+  bytes, and one for the flag. The README says four are spare.
+- The story needs somewhere to turn: after the last floor, as Game 1
+  does, with the floors played again turned over.
+- Its checks (the walkthrough in `tools/headless.py`) describe the
+  story ending at the score, and would need to follow it round again.
+

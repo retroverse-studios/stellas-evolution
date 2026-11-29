@@ -81,6 +81,11 @@ of their own in it: whatever the game does, it does.
 | `make film ROOM=3` | Saves a room's route as `build/room3.gif`, to watch |
 | `make checksolver` | Builds a test cartridge with a pit nobody can climb out of, and checks the solver reports it |
 
+**The world turned over** (decision #74): set the console's colour
+switch to B&W (F4 in Stella; F3 is colour) and the picture turns
+upside down. The rules don't change, so every room is finished the
+same way. For now the switch does it, until the game has an ending to.
+
 **The four banks** (decision #72): bank 0 runs the frame, bank 1 the
 rules, and banks 2 and 3 each hold the drawing loop and five rooms'
 pictures, so the loop runs in the bank its room is in. Bank 0 has

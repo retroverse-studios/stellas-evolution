@@ -3,8 +3,8 @@
 
 It searches by playing the cartridge. There is no model of the game's
 physics here to drift from the game's: every move is tried by running
-the ROM's own rules (overscan's jobs, in bank 1) on the headless
-console, which is about fifteen times faster than a whole frame,
+the ROM's own rules (overscan's jobs, in bank 1, and bank 0's RoomJob
+when they ask for a room) on the headless console, which is about fifteen times faster than a whole frame,
 because nothing is drawn. Nothing the rules read is made by the
 drawing (the view, the squash and the sprites are the drawing's own).
 
@@ -119,6 +119,19 @@ class Player(Rooms):
                 break
         else:
             sys.exit("solve: the rules never came back")
+        job = self.sc("JobW") if "JobW" in sym else 0
+        if job:                                 # a room to set up: bank 0's RoomJob,
+            m.map_bank(0)                       # which the frame calls when the rules
+            m.a, m.pc, m.sp = job, sym["RoomJob"], 0xFD     # come back
+            ret = sym["MainLoop"]
+            m.push((ret - 1) >> 8)
+            m.push((ret - 1) & 0xFF)
+            for _ in range(200000):
+                m.step()
+                if m.pc == ret:
+                    break
+            else:
+                sys.exit("solve: the room was never set up")
 
     def start(self):
         """Skip the opening, on the whole console, to the first frame the
@@ -160,9 +173,10 @@ class Player(Rooms):
         return self.y(ci) + self.height[ci]
 
     def table(self, name, n):
-        """A table of the rules' bank."""
+        """A table of the rules' bank, or of bank 0 if it is one of the
+        tables that are only read when a room is entered."""
         if name not in self._tables:
-            self._tables[name] = self.r.table(name, n, 1)
+            self._tables[name] = self.r.table(name, n, 0 if name.startswith("Home") else 1)
         return self._tables[name]
 
     def gate_to(self, room):

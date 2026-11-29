@@ -19,6 +19,8 @@
   next room loads: the cast at its start, the room left gone grey, the
   view on the new homes and then down to the cast. After the last room
   the first comes round again.
+- THE WORLD TURNED OVER (the colour switch at B&W, for now): the rules
+  run the same, and the picture is the same picture top for bottom.
 - A SOAK of random play: every frame 262 lines, everyone drawn right.
 
     python3 tools/check_journey.py ROM SYM [--quiet] [--frames N] [--seed N]
@@ -31,6 +33,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import vcs  # noqa: E402
 from check_proto1 import NAMES, Checks  # noqa: E402
+import picture as P  # noqa: E402
 from solve import Player, load_routes  # noqa: E402
 
 STELLA, ALEX, MARCUS, FLICKER = range(4)
@@ -216,6 +219,52 @@ def main():
            and g.cast() == [0, 1, 2] and g.x(FLICKER) == 200,
            f"room {g.room() + 1}, {[(g.x(i), g.feet(i)) for i in range(4)]}")
 
+    print("the world turned over")
+    # Two consoles, the same stick, one with the colour switch at B&W. The
+    # rules must not know: the same memory, frame for frame. And the
+    # picture must be the other's, top for bottom: the playfield du for
+    # du, and every character a du higher (see PrepSprites).
+    up, over = Game(rom, sym), Game(rom, sym)
+    up.start()
+    over.start()
+    rng = random.Random(a.seed)
+    stick, hold, differ, wrong, lengths, late, n = "", 0, None, [], set(), 0, 0
+    for f in range(1200):
+        if hold == 0:
+            stick, hold = rng.choice(["", "L", "R", "L", "R", "D"]), rng.randrange(4, 30)
+        hold -= 1
+        fire = rng.random() < 0.08
+        if f % 9:
+            up.r.step_frame(stick=stick, fire=fire)
+            over.r.step_frame(stick=stick, fire=fire, bw=True)
+        else:
+            n += 1
+            su, so = [], []
+            ru = P.render(P.frame(up.r, stick=stick, fire=fire), su)
+            ro = P.render(P.frame(over.r, stick=stick, fire=fire, bw=True), so)
+            for d in range(2, 93):
+                yu, yo = 2 * d + 1, 2 * (95 - d) + 1                 # the playfield's line,
+                for x in range(160):                                 # where no character covers it
+                    if su[yu][x] not in (0, 1) and so[yo][x] not in (0, 1) and ru[yu][x] != ro[yo][x]:
+                        wrong.append((f, "playfield", d, x))
+                        break
+                yu, yo = 2 * d + 3, 2 * (94 - d) + 3                 # the sprites' line
+                sp = lambda rows, srcs, y: [c if s_ in (0, 1) else None for c, s_ in zip(rows[y], srcs[y])]
+                if sp(ru, su, yu) != sp(ro, so, yo):
+                    wrong.append((f, "sprites", d))
+        lengths |= {up.r.lines[-1], over.r.lines[-1]}
+        late = max(late, over.r.late[-1])
+        rules = ("CharX", "CharY", "CharYLo", "CharVYHi", "CharVYLo", "OnGround", "CharFace", "OnHead")
+        state = lambda g_: ([g_.r.r(v, i) for v in rules for i in range(4)]
+                            + [g_.r.r(v) for v in ("Active", "ViewY", "Fused", "FRoot", "HomeMask", "Moved")]
+                            + [g_.sc(v) for v in ("RoomW", "HereW", "OnSwW", "DoneW", "CastW")])
+        if differ is None and state(up) != state(over):
+            differ = f
+    c.that("the rules don't know: everyone in the same place, frame for frame",
+           differ is None, f"first differs at frame {differ}")
+    c.that(f"the picture is the other's, top for bottom ({n} pictures)", not wrong, f"{len(wrong)}, first {wrong[:4]}")
+    c.that("in frames of 262 lines, no drawn line late", lengths == {262} and late <= 75, f"{lengths}, latest {late}")
+
     print("bodies are solid")
     g = Game(rom, sym)
     g.start()
@@ -249,6 +298,40 @@ def main():
     print(f"  (VSYNC: at worst {min(m[sym['VS_TIM']])} ticks of 8 spare; vertical blank: at worst"
           f" {min(m[sym['VB_TIM']])} of 64; overscan: at worst {min(m[sym['OS_TIM']])})")
 
+    # The heaviest frames are the static room's: four characters, and
+    # Flicker's stack. The solver's route there, each way up, and then
+    # random play.
+    for over in (False, True):
+        way = "the world turned over" if over else "the right way up"
+        print(f"four characters, {way}: the static room's route, then {a.frames:,} frames of random play")
+        g = Game(rom, sym)
+        g.start()
+        g.fast = True
+        for k in ("0", "1", "2"):
+            g.play_route(routes.get(k, []))
+            g.next_room()
+        g.slow()
+        if over:
+            plain = g.r.step_frame
+            g.r.step_frame = lambda plain=plain, **kw: plain(bw=True, **kw)
+        g.run(2)
+        g.timing.clear()
+        home = g.play_route(routes.get("3", []))
+        m = g.r.m.margins
+        for t in ("VS_TIM", "VB_TIM", "OS_TIM"):
+            m[sym[t]] = []
+        rng = random.Random(a.seed)
+        g = Game(rom, sym) if False else g
+        stick, hold = "", 0
+        for f in range(a.frames):
+            if g.done():                             # (the route left them home: off again)
+                break
+            if hold == 0:
+                stick, hold = rng.choice(["", "L", "R", "L", "R", "D"]), rng.randrange(4, 40)
+            hold -= 1
+            g.step(stick=stick, fire=rng.random() < 0.08)
+        c.that(f"the route finishes, and every frame is 262 lines, {way}", home and not g.timing,
+               f"finished {home}, {len(g.timing)} bad frames, first {g.timing[:3]}")
     print(f"\n{c.n - len(c.fails)} of {c.n} checks pass")
     sys.exit(1 if c.fails else 0)
 

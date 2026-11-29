@@ -28,8 +28,7 @@
 ;     and down and fire passes over anyone not yet in the cast.
 ;   * A STAGE OF TWO ROOMS is joined by a gate (GateTo). The cast
 ;     starts in its first room and its homes are in its second, so
-;     everyone has to get through. Going through takes two frames: the
-;     gate's, and one more for the new room's homes (PendW).
+;     everyone has to get through.
 ;   * ROOMS IN ORDER (tools/genroom.py). A room is finished when
 ;     everyone in the cast stands home at once (#26), as in Games 1
 ;     and 2: the lamps hold, the sky glows gold and fades, and the next
@@ -88,10 +87,20 @@ AwayXW      = SC_W + 50 ; where each character in the other room stood,
 AwayXR      = SC_R + 50 ; and whether it stood (it waits at PARK_X)
 AwayGW      = SC_W + 54
 AwayGR      = SC_R + 54
-BandSW      = SC_W + 58 ; the room's BandStart and solids, copied here on
-BandSR      = SC_R + 58 ; entering it, so physics reads them as fast as
-SolidW      = SC_W + 91 ; prototype 3 read its one room's
-SolidR      = SC_R + 91
+SolidAtW    = SC_W + 58 ; where the room's solids begin in SolidsAll
+SolidAtR    = SC_R + 58
+JobW        = SC_W + 59 ; a room to set up, which bank 0 does when the
+JobR        = SC_R + 59 ; rules come back (RoomJob): JOB_FIRST, _NEXT, _GATE
+RndW        = SC_W + 60 ; an 8-bit LFSR for the static
+RndR        = SC_R + 60
+StackG0W    = SC_W + 61 ; whether the bottom of Flicker's stack stood,
+StackG0R    = SC_R + 61 ; before physics
+FlipW       = SC_W + 62 ; $1F with the world turned over, 0 the right
+FlipR       = SC_R + 62 ; way up: a band's number, turned over
+                        ; (63-99 are free. Until decision #74 a copy of
+                        ; the room's BandStart and solids was here, 42
+                        ; bytes: physics reads BandStart through BandP
+                        ; now, a cycle slower, and the solids in place)
 CastW       = SC_W + 100 ; a bit per character in the cast so far
 CastR       = SC_R + 100
 OpenW       = SC_W + 101 ; the opening: 1 holding on Game 2's picture,
@@ -116,8 +125,9 @@ CorLW       = SC_W + 122
 CorLR       = SC_R + 122
 CorRW       = SC_W + 123
 CorRR       = SC_R + 123
-PendW       = SC_W + 124 ; a gate was gone through last frame: the
-PendR       = SC_R + 124 ; room's homes and static are still to copy
+JOB_FIRST   = 1         ; the first frame: room 0, with Game 2's homes lit
+JOB_NEXT    = 2         ; the glow is over: the next room
+JOB_GATE    = 3         ; a gate was gone through: the room it leads to
 DrawBankW   = SC_W + 125 ; the bank the room's picture is in: 2 or 3
 DrawBankR   = SC_R + 125
 
@@ -176,12 +186,7 @@ BLINK       = $10       ; an open gate blinks at 1.9 Hz
 
 VS_TIM      = 23        ; VSYNC: 23 x 8 cycles from cycle 13 of its first
                         ; line ends in its third, with time for the wait
-VB_TIM      = 41        ; about 35 lines of vertical blank, 193 drawn,
-                        ; (42 until the drawing moved to the rooms'
-                        ; banks: the call there and the first band's
-                        ; setup now come after the wait, so it ends a
-                        ; tick sooner and the picture starts on the
-                        ; same line)
+VB_TIM      = 42        ; about 35 lines of vertical blank, 193 drawn,
 OS_TIM      = 35        ; about 29.5 of overscan. Prototype 2 had 48 and
                         ; 29: VSYNC now does the static and the room's
                         ; tables, and the lamps go one a frame, so six
@@ -253,7 +258,7 @@ OnHead      ds 4        ; whose head each stands on, $FF for none
 Fused       ds 1        ; a bit per character in Flicker's stack: they
                         ; phase, and move as one
 Static      ds 1        ; which version of the playfield: the static
-Rnd         ds 1        ; an 8-bit LFSR for the static
+BandP       ds 2        ; -> the room's BandStart, in the rules' bank
 BackN       ds 1        ; how many times the static has sent someone
                         ; back (for the harness)
 Moved       ds 1        ; a bit per character the stick moved this
@@ -263,7 +268,6 @@ HomeMask    ds 1        ; a bit per character standing home, one
 FRoot       ds 1        ; the bottom of Flicker's stack
 StackY0     ds 1        ; its y before physics: the carried move by
                         ; however far it moved
-StackG0     ds 1        ; and whether it stood
 Steps       = BotV      ; UpdatePhysics: frames' worth this update
 Mine        = NewFeet   ; BlockStep: the walker's own stack
 Other       = PrevFeet  ; BlockStep: the friend being tried
@@ -300,6 +304,9 @@ Cand        = PrevTop   ; a bit per character still to place
 Cnd         = BotV      ; the one being tried
 BandTop     = MoveDir   ; the room band at the top of the view
 P1XA        = BoxIdx    ; P1's first tenant's x
+BandPhase   = CYH       ; what HopAfter adds to a du to find where in
+                        ; its band it is: ViewY, or, the world turned
+                        ; over, -ViewY
 Pad         = PrevTop   ; ReadInput: SWCHA, read once
 
         IF RamEnd > $F6
@@ -423,7 +430,7 @@ Bank0Init:
         lda #FLICKER
         sta FRoot
         lda #$A5
-        sta Rnd
+        sta RndW
         lda #OPEN_HOLD
         sta PanT
         lda #VIEW_MAX           ; the view on the room's bottom screen:
@@ -471,7 +478,6 @@ MainLoop:
         beq .noGlow             ; brightest first (95-64, 63-32, 31-1)
         and #$60
         clc
-        adc BandTop
         adc #<GlowSky2          ; (the same place in both drawing banks)
         sta SkyPtr
         lda #>GlowSky2
@@ -479,20 +485,40 @@ MainLoop:
         sta SkyPtr+1
 .noGlow:
         jsr PrepSprites
-        ; how much of the view's first band shows (the band itself is
-        ; set up in the room's bank, where its tables are: DrawFrame)
-        ldy #0
-        sty KBand
+        ; The view's first band and how much of it shows (the band
+        ; itself is set up in the room's bank, where its tables are:
+        ; DrawFrame). KBand counts bands down the screen from here, and
+        ; the drawing turns it over with FlipR: the right way up it
+        ; starts at the band at the view's top; upside down, at 31 less
+        ; the band at the view's bottom, which FlipR turns into that
+        ; band, and the next one down the screen into the one above.
+        lda FlipR
+        bne .over
+        lda BandTop
+        sta KBand
         lda ViewY
         and #7
         eor #$FF
         clc
         adc #9                  ; 8 - (ViewY mod 8): the du left in the
-        sta BandLine            ; first band, which counts down to 0
+        bne .first              ; first band, which counts down to 0
+.over:
+        lda ViewY
+        clc
+        adc #SCREEN_DU-1        ; the view's last du, at the screen's top
+        tax
+        lsr
+        lsr
+        lsr
+        eor #$1F
+        sta KBand
+        txa
+        and #7
+        clc
+        adc #1                  ; and how much of its band is above it
+.first:
+        sta BandLine
         jsr UpdateCamera        ; the view moves for the next frame
-.wv:
-        bit TIMINT
-        bpl .wv
         ldx DrawBankR           ; the room's bank draws it: its tables
         jsr DrawTramp           ; and the drawing loop are there. It
                                 ; comes back with overscan begun: its
@@ -505,6 +531,9 @@ MainLoop:
         sta PF2
         sta ENABL
         jsr Overscan            ; the game's rules, in bank 1
+        lda JobR                ; and a room to set up, if they asked
+        beq .wo
+        jsr RoomJob
 .wo:
         bit TIMINT
         bpl .wo
@@ -617,6 +646,207 @@ UpdateCamera:
         sta CamStep
         rts
 
+; ---------------------------------------------------------------
+; RoomJob: A = a room to set up (JobR), which the rules asked for.
+; It runs in overscan when they come back, in the time physics would
+; have had: a frame that changes room does nothing else.
+;   JOB_FIRST  the first frame: every band grey, Game 2's homes lit in
+;              their owners' colours for the opening, room 0
+;   JOB_NEXT   the glow is over: the room left goes grey, and the cast
+;              stands at the next room's start with the view on its
+;              homes, to pan down to them as the opening does. After
+;              the last room comes the first again, without its opening
+;              (there is no ending yet)
+;   JOB_GATE   a gate was gone through (the rules' ChangeRoom has moved
+;              everyone): the room left goes grey
+; Then the room itself: its homes and static into the Superchip, its
+; tables' page and bank, where physics finds its BandStart and solids,
+; its static's colour, and the gate's ball moved to its edge.
+; The code and its tables were in the rules' bank until decision #74.
+; ---------------------------------------------------------------
+
+RoomJob:
+        SUBROUTINE
+        ldy #0
+        sty JobW
+        cmp #JOB_GATE
+        beq .gate
+        cmp #JOB_NEXT
+        beq .next
+        ldy #ROOM_BANDS-1       ; the first frame
+        lda #PFA_COLOR
+.g:
+        sta LampW,y
+        dey
+        bpl .g
+        ldx #2
+.old:
+        ldy OldBand,x
+        lda ColTbl,x
+        sta LampW,y
+        dex
+        bpl .old
+        ldx #0
+        stx RoomW
+        jmp .enter
+.gate:
+        ldx RoomR               ; the room come from
+        lda GateTo0,x
+        tax
+        jsr GreyRoom
+        ldx RoomR
+        jmp .enter
+.next:
+        ldx RoomR
+        jsr GreyRoom
+        ldx RoomR
+        inx
+        cpx #NUM_ROOMS
+        bcc .more
+        ldx #0                  ; after the last room, the first again
+.more:
+        stx RoomW
+        txa
+        asl
+        asl
+        tay                     ; the room's four spawns
+        lda RoomCast,x          ; and its cast: Flicker joins when a room
+        sta CastW               ; has a place for it
+        sta HereW
+        ldx #0
+.c:
+        lda CastR
+        and BitTbl,x
+        bne .in
+        lda #PARK_X             ; not in this room's cast: off the edge
+        sta CharX,x
+        bne .stand
+.in:
+        lda SpawnXs,y
+        sta CharX,x
+        sta CheckXW,x
+        lda SpawnYs,y
+        sta CharY,x
+        sta CheckYW,x
+        lda #0
+        sta CharYLo,x
+        sta CharVYHi,x
+        sta CharVYLo,x
+        sta SquashT,x
+.stand:
+        lda #1
+        sta OnGround,x
+        sta CharFace,x
+        lda #$FF
+        sta OnHead,x
+        sta HeadsW,x
+        iny
+        inx
+        cpx #NUM_CHARS
+        bne .c
+        lda #0
+        sta HomeMask
+        sta Active
+        sta Moved
+        sta InBW                ; a stage begins with everyone in its
+        sta OnSwW               ; first room
+        lda #1<<FLICKER         ; no stack but Flicker's own
+        sta Fused
+        lda #FLICKER
+        sta FRoot
+        ldx RoomR
+        lda PanTops,x           ; the view on the homes, held, then down
+        sta ViewY
+        lda #PAN_HOLD
+        sta PanT
+        lda #PAN_STEP
+        sta CamStep
+.enter:                         ; X = the room, already in RoomW
+        txa
+        asl
+        asl
+        tay
+        ldx #0
+.h:                             ; its homes, where AtHome and the lamps
+        lda HomeYs,y            ; read them
+        sta HomeYW,x
+        lda HomeLs,y
+        sta HomeLW,x
+        lda HomeRs,y
+        sta HomeRW,x
+        lda HomeBands,y
+        sta HomeBandW,x
+        iny
+        inx
+        cpx #NUM_CHARS
+        bne .h
+        ldx RoomR
+        lda CorTops,x           ; its static, where TouchOne reads it
+        sta CorTopW
+        lda CorBots,x
+        sta CorBotW
+        lda CorLs,x
+        sta CorLW
+        lda CorRs,x
+        sta CorRW
+        lda RoomHiTbl1,x
+        sta RoomHiW
+        lda RoomBank,x
+        sta DrawBankW
+        lda BandPLo,x
+        sta BandP
+        lda BandPHi,x
+        sta BandP+1
+        lda SolidsAt,x
+        sta SolidAtW
+        ldy CorBandsAt,x        ; which version of its block's playfield:
+        lda CorBands,y          ; a room with static shows all four in
+        bpl .hasStatic          ; turn ($FF); one without (its list is
+        lda OpenR               ; empty) shows its own, RoomSlot. The
+        cmp #1                  ; opening holds room 0's version 0, the
+        beq .k                  ; room before it grows, until it does
+        lda RoomSlot,x
+        bpl .plain
+.hasStatic:
+        lda #$FF
+.plain:
+        sta PlainW
+.k:                             ; the static's colour (Y is at its bands)
+        ldx CorBands,y
+        bmi .kd
+        lda #CORRUPT_COL
+        sta LampW,x
+        iny
+        bne .k
+.kd:
+        ldx RoomR               ; the ball to the gate's edge: object 4,
+        lda GateBallX,x         ; which the TIA places a pixel left of a
+        ldx #4                  ; player at the same time
+        jsr SetHorizPos
+        sta WSYNC
+        sta HMOVE
+        ldx #6                  ; HMCLR waits 24 cycles after HMOVE
+.hm:
+        dex
+        bne .hm
+        sta HMCLR
+        rts
+
+; GreyRoom: X = a room being left. Its coloured bands (static, switch,
+; homes) go grey again.
+GreyRoom:
+        SUBROUTINE
+        ldy SpecialAt,x
+.gr:
+        ldx SpecialBands,y
+        bmi .grd
+        lda #PFA_COLOR
+        sta LampW,x
+        iny
+        bne .gr
+.grd:
+        rts
+
 ; VsyncJobs: what VSYNC's three lines have time for, all of it the
 ; same length whatever the frame: the static's next version and the
 ; room's tables offset to the view. (The view
@@ -627,12 +857,12 @@ VsyncJobs:
         lda FrameCtr            ; the static moves 15 times a second:
         and #3                  ; every fourth frame it takes another
         bne .still              ; of the four versions, never the same
-        lda Rnd                 ; one twice running
+        lda RndR                ; one twice running
         asl
         bcc .lfsr
         eor #$1D
 .lfsr:
-        sta Rnd
+        sta RndW
         and #3
         cmp Static
         bne .take
@@ -644,10 +874,27 @@ VsyncJobs:
         bmi .static             ; is at (0 before it grows, then 1)
         sta Static
 .static:
+; THE WORLD TURNED OVER (decision #74). Only the picture turns: the
+; rules know nothing of it, so every room's proof holds either way up.
+; For now the console's colour switch does it (B&W is upside down),
+; until the game has an ending to do it.
+        ldx #>GfxPage2          ; the pictures, and upside down
+        ldy #0
+        lda SWCHB
+        and #%00001000
+        bne .upright
+        ldx #>GfxFlip2
+        ldy #$1F
+.upright:
+        sty FlipW
+        stx P0Gfx+1
+        stx P1Gfx+1
         jmp RoomPtrs
 
 
-; RoomPtrs: the room's tables, offset to the view's top band. Run in
+; RoomPtrs: the room's tables. The drawing indexes them by a band's
+; number in the room, which FlipR turns over (decision #74), so they
+; are no longer offset to the view's top band. Run in
 ; VSYNC, so it must stay short. A room's tables are a page-aligned
 ; block (tools/genroom.py): PF0, PF1 128 bytes on, PF2 a page on, the
 ; sky a page and a half on. So the room's page number finds them all,
@@ -659,8 +906,7 @@ RoomPtrs:
         lsr
         lsr
         sta BandTop
-        tay
-        ora #$80                ; (BandTop is at most 20)
+        lda #$80
         sta SkyPtr
         sta PFColPtr
         lda Static              ; the version's 32 bands: Static x 32
@@ -668,23 +914,16 @@ RoomPtrs:
         ror
         ror
         ror
-        sta Temp
-        tya
-        clc
-        adc Temp                ; (at most 96 + 20: no carry)
         sta PF0Ptr
         sta PF2Ptr
+        ora #$80                ; PF1, half a page on (96 + 128 + a
+        sta PF1Ptr              ; band's 31 never leaves the page)
         ldx RoomHiR
         stx PF0Ptr+1
+        stx PF1Ptr+1
         inx
         stx PF2Ptr+1
         stx SkyPtr+1
-        eor #$80                ; PF1, half a page on: a carry into the
-        sta PF1Ptr              ; high byte when the low byte wraps,
-        bpl .carry              ; which leaves bit 7 clear
-        dex
-.carry:
-        stx PF1Ptr+1
         rts
 
 ; ---------------------------------------------------------------
@@ -740,7 +979,18 @@ PrepSprites:
         sta LampW,y
 .noLamp:
 
-; ---- each character: top on screen, height, picture
+; ---- each character: top on screen, height, picture. Two copies of
+; the loop, from one macro: the right way up, and the world turned
+; over (decision #74), so that neither pays for the other. Vertical
+; blank has no time to test which, four times a frame.
+;
+; Turned over, a character's top is as far from the screen's bottom as
+; it was from the top, less one du: a sprite shows a line and a half
+; below its du, which stands it on a ledge the right way up and would
+; hang it two lines clear of one upside down. Its picture is the other
+; page's, whose rows run the other way: that page has a picture's
+; height + 1 rows, so one drawn shorter starts a row or two in.
+        MAC EACHCHAR            ; {1} = 1 for the world turned over
         ldx #NUM_CHARS-1
 .each:
         lda HeightTbl,x
@@ -764,8 +1014,16 @@ PrepSprites:
         lda Temp
         sta DrawH,x
         lda CY
+        IF {1}
+        clc                     ; (95 + ViewY) - (its top + its height)
+        adc Temp
+        eor #$FF
+        sec
+        adc RV
+        ELSE
         sec
         sbc ViewY
+        ENDIF
         sta DrawY,x
         lda FrameCtr            ; blink: 4 frames in every 128
         and #$7F
@@ -782,10 +1040,39 @@ PrepSprites:
         clc
         adc Mul5,x
         tay
+        IF {1}
+        lda HeightTbl,x         ; its height + 1 - the height drawn,
+        sec                     ; rows into its picture
+        sbc Temp
+        sec
+        adc GfxLoTbl,y
+        ELSE
         lda GfxLoTbl,y
+        ENDIF
         sta GfxLo,x
         dex
         bpl .each
+        ENDM
+
+        lda FlipR
+        bne PrepTurned
+        lda ViewY
+        sta BandPhase
+        EACHCHAR 0
+        jmp PrepSeen
+PrepTurned:
+        lda #0
+        sec
+        sbc ViewY
+        sta BandPhase
+        lda ViewY
+        clc
+        adc #SCREEN_DU-1
+        sta RV
+        SUBROUTINE              ; (the macro's labels, a second time)
+        EACHCHAR 1
+        SUBROUTINE
+PrepSeen:
 
 ; ---- who is in view this frame: a bit each in Cand
         lda #0
@@ -999,15 +1286,8 @@ PrepSprites:
         jsr SetHorizPos
         lda P1XA
         ldx #1
-        jsr SetHorizPos
-        sta WSYNC
-        sta HMOVE
-        ldx #6                  ; HMCLR waits 24 cycles after HMOVE
-.hm:
-        dex
-        bne .hm
-        sta HMCLR
-        rts
+        jmp SetHorizPos         ; (their fine shift, HMOVE, is on the
+                                ; picture's first line: DrawFrame)
 
 ; PickOldest: X = the character in Cand that has waited longest (the
 ; lowest index on a tie), or $FF if Cand is empty.
@@ -1082,10 +1362,13 @@ HopAfter:
         sec                     ; +1
         adc DrawH,x
         sta TopV
-        clc
-        adc ViewY               ; (du + ViewY) mod 8 = where in its band
-        and #7
-        tay
+        clc                     ; where in its band: (du + ViewY) mod 8,
+        adc BandPhase           ; or, the world turned over, where bands
+        and #7                  ; begin on other lines, (du - ViewY) mod 8:
+        tay                     ; PrepSprites sets BandPhase to either.
+                                ; (Decision #74: without the second, a
+                                ; hop fell on a band's line, and the
+                                ; drawing never fetched another band)
         lda TopV
         clc
         adc NudgeTbl,y
@@ -1228,25 +1511,11 @@ Overscan:
         jmp Bank0Init
 
 OverscanJobs:
-        lda RoomR               ; the first frame: room 0's colours, gate
-        bpl .on                 ; and solids (and nothing else)
-        ldy #ROOM_BANDS-1       ; every band grey, to start with
-        lda #PFA_COLOR
-.g:
-        sta LampW,y
-        dey
-        bpl .g
-        ldx #2                  ; Game 2's homes, each in its owner's
-.old:                           ; colour, for the opening
-        ldy OldBand1,x
-        lda ColTbl1,x
-        sta LampW,y
-        dex
-        bpl .old
-        ldx #0
-        stx RoomW
-        jsr CopyHomes
-        jmp EnterRoom
+        lda RoomR               ; the first frame: room 0 is still to set
+        bpl .on                 ; up, and nothing else happens
+        lda #JOB_FIRST
+        sta JobW
+        jmp OverscanBack
 .on:
         lda DoneR               ; the room is finished: nothing moves
         beq .play               ; while it glows, then the next room
@@ -1254,18 +1523,11 @@ OverscanJobs:
         sbc #1
         sta DoneW
         bne .glow
-        jmp NextRoom
+        lda #JOB_NEXT
+        sta JobW
 .glow:
         jmp OverscanBack
 .play:
-        lda PendR               ; the frame after a gate: the room's homes
-        beq .rules              ; and static, which the frame of the gate
-        lda #0                  ; had no time for. Nothing else moves
-        sta PendW
-        ldx RoomR
-        jsr CopyHomes
-        jmp OverscanBack
-.rules:
         jsr ReadInput           ; the stick, then physics: the same order
         jsr UpdatePhysics       ; as reading it at the top of the frame,
                                 ; and vertical blank needs the room
@@ -1407,9 +1669,9 @@ ReadInput:
         bcc .sw2
         beq .sw2
         sta CYH
-        ldy #0
+        ldy SolidAtR
 .sb:
-        lda SolidR,y
+        lda SolidsAll,y
         bmi .sw2
         sty BoxIdx
         tay
@@ -1744,9 +2006,9 @@ ClampBoxes:
         bcc .done
         beq .done
         sta CYH
-        ldy #0
+        ldy SolidAtR
 .loop:
-        lda SolidR,y
+        lda SolidsAll,y
         bmi .done
         sty BoxIdx
         tay
@@ -1820,7 +2082,7 @@ UpdatePhysics:
         lda CharY,x
         sta StackY0
         lda OnGround,x
-        sta StackG0
+        sta StackG0W
         ldx #NUM_CHARS-1
 .charLoop:
         lda Fused               ; carried in Flicker's stack: its base
@@ -1918,14 +2180,15 @@ UpdatePhysics:
         lsr
         lsr
         tay
-        lda BandSR+1,y
+        iny
+        lda (BandP),y
         sta BoxIdx              ; one past the last box to look at
         lda PrevFeet
         lsr
         lsr
         lsr
         tay
-        lda BandSR,y
+        lda (BandP),y
         tay
 .landLoop:
         cpy BoxIdx
@@ -2030,9 +2293,9 @@ UpdatePhysics:
         sec
         sbc HeightTbl1,x
         sta PrevTop
-        ldy #0
+        ldy SolidAtR
 .bumpLoop:
-        lda SolidR,y
+        lda SolidsAll,y
         bmi .nextChar
         sty BoxIdx
         tay
@@ -2085,7 +2348,7 @@ StackFollow:
         cmp StackY0
         bne .follow             ; the bottom moved up or down, or
         lda OnGround,x          ; took off or landed: follow it.
-        cmp StackG0             ; Otherwise (walking on the level,
+        cmp StackG0R            ; Otherwise (walking on the level,
         beq .done               ; standing) there is nothing to do
 .follow:
         lda Fused               ; the stack as it was, and anyone who
@@ -2577,238 +2840,13 @@ ChangeRoom:
         sta HereW
         and Moved               ; nobody away has a move to finish
         sta Moved
-        lda #$FF                ; this room's homes are copied next frame
-        sta HomeBandW           ; (PendW): until then it has none, so no
-        sta HomeBandW+1         ; lamp of the room left is lit in it
-        sta HomeBandW+2
-        sta HomeBandW+3
-        lda #1
-        sta PendW
         lda #0
         sta HomeMask
-        ldx CYH
-
-        ldy SpecialAt,x         ; the room left: its coloured bands grey
-.gr:                            ; again
-        lda SpecialBands,y
-        bmi .grd
-        tax
-        lda #PFA_COLOR
-        sta LampW,x
-        iny
-        bne .gr
-.grd:
-        ldx RoomR
-        jmp EnterRoom           ; (not a fall through: NextRoom is next)
-
-; NextRoom: the glow is over. The room left goes grey, and the cast
-; stands at the next room's start with the view on its homes, to pan
-; down to them as the opening does. After the last room comes the
-; first again, without its opening (there is no ending yet). Not a
-; cold start: clearing memory takes 49 lines, and the frame it fell in
-; was 288 lines long.
-NextRoom:
-        SUBROUTINE
-        ldx RoomR
-        ldy SpecialAt,x
-.gr:
-        lda SpecialBands,y
-        bmi .grd
-        tax
-        lda #PFA_COLOR
-        sta LampW,x
-        iny
-        bne .gr
-.grd:
-        ldx RoomR
-        inx
-        cpx #NUM_ROOMS
-        bcc .more
-        ldx #0                  ; after the last room, the first again
-.more:
-        stx RoomW
-        txa
-        asl
-        asl
-        tay                     ; the room's four spawns
-        lda RoomCast,x          ; and its cast: Flicker joins when a room
-        sta CastW               ; has a place for it
-        sta HereW
-        ldx #0
-.c:
-        lda CastR
-        and BitTbl1,x
-        bne .in
-        lda #PARK_X             ; not in this room's cast: off the edge
-        sta CharX,x
-        bne .stand
-.in:
-        lda SpawnXs,y
-        sta CharX,x
-        sta CheckXW,x
-        lda SpawnYs,y
-        sta CharY,x
-        sta CheckYW,x
-        lda #0
-        sta CharYLo,x
-        sta CharVYHi,x
-        sta CharVYLo,x
-        sta SquashT,x
-.stand:
-        lda #1
-        sta OnGround,x
-        sta CharFace,x
-        lda #$FF
-        sta OnHead,x
-        sta HeadsW,x
-        iny
-        inx
-        cpx #NUM_CHARS
-        bne .c
-        lda #0
-        sta HomeMask
-        sta Active
-        sta Moved
-        sta InBW                ; a stage begins with everyone in its
-        sta PendW               ; first room
-        sta OnSwW
-        lda #1<<FLICKER         ; no stack but Flicker's own
-        sta Fused
-        lda #FLICKER
-        sta FRoot
-        ldx RoomR
-        lda PanTops,x           ; the view on the homes, held, then down
-        sta ViewY
-        lda #PAN_HOLD
-        sta PanT
-        lda #PAN_STEP
-        sta CamStep
-        jsr CopyHomes
-        jmp EnterRoom
-
-; CopyHomes: X = the room. Its homes into the Superchip, where AtHome
-; and the lamps read them, and its static, where TouchOne does.
-; Keeps X.
-CopyHomes:
-        SUBROUTINE
-        txa
-        pha
-        asl
-        asl
-        tay
-        ldx #0
-.h:
-        lda HomeYs,y
-        sta HomeYW,x
-        lda HomeLs,y
-        sta HomeLW,x
-        lda HomeRs,y
-        sta HomeRW,x
-        lda HomeBands,y
-        sta HomeBandW,x
-        iny
-        inx
-        cpx #NUM_CHARS
-        bne .h
-        pla
-        tax
-        lda CorTops,x           ; and its static
-        sta CorTopW
-        lda CorBots,x
-        sta CorBotW
-        lda CorLs,x
-        sta CorLW
-        lda CorRs,x
-        sta CorRW
-        rts
-
-; EnterRoom: X = the room, already in RoomW, every band grey but its
-; own. Its tables' page, its BandStart and solids into the Superchip,
-; its static's colour, and the gate's ball moved to its edge. Then the
-; frame's rules are over. (Its switch and its homes take their colours
-; in the frames that follow.) The room's change has the whole of
-; overscan, less the walk that took it there: a tower of three walking
-; through leaves four timer ticks (decision #67).
-EnterRoom:
-        lda RoomHiTbl1,x
-        sta RoomHiW
-        lda RoomBank,x
-        sta DrawBankW
-        ldy CorBandsAt,x        ; which version of its block's playfield:
-        lda CorBands,y          ; a room with static shows all four in
-        bpl .hasStatic          ; turn ($FF); one without (its list is
-        lda OpenR               ; empty) shows its own, RoomSlot. The
-        cmp #1                  ; opening holds room 0's version 0, the
-        beq .plainDone          ; room before it grows, until it does
-        lda RoomSlot,x
-        bpl .plain
-.hasStatic:
-        lda #$FF
-.plain:
-        sta PlainW
-.plainDone:
-        lda BandAt,x            ; BandStart, from its last byte down
-        clc
-        adc #ROOM_BANDS
-        tay
-        ldx #ROOM_BANDS
-.b:
-        lda BandStarts,y
-        sta BandSW,x
-        dey
-        dex
-        bpl .b
-        ldx RoomR
-        ldy SolidsAt,x
-        ldx #0
-.s:
-        lda SolidsAll,y
-        sta SolidW,x
-        iny
-        inx
-        cmp #255
-        bne .s
-        ldx RoomR               ; the static's colour
-        ldy CorBandsAt,x
-.k:
-        ldx CorBands,y
-        bmi .kd
-        lda #CORRUPT_COL
-        sta LampW,x
-        iny
-        bne .k
-.kd:
-        ldx RoomR               ; the ball to the gate's edge
-        lda GateBallX,x
-        ldx #4                  ; as SetHorizPos, to the cycle: object 4
-        sta WSYNC               ; is the ball, which the TIA places a
-                                ; pixel left of a player at the same time
-        sec
-.div:
-        sbc #15
-        bcs .div
-        IF >* != >.div
-          ECHO "EnterRoom: the ball's loop crosses a page"
-          ERR
-        ENDIF
-        eor #7
-        asl
-        asl
-        asl
-        asl
-        sta HMP0,x
-        sta RESP0,x
-        sta WSYNC
-        sta HMOVE
-        ldx #6                  ; HMCLR waits 24 cycles after HMOVE
-.hm:
-        dex
-        bne .hm
-        sta HMCLR
+        lda #JOB_GATE           ; bank 0 sets the room up, this frame
+        sta JobW
         ldx #$FD                ; out of every call, back to bank 0: the
         txs                     ; stack as OverscanJobs began
         jmp OverscanBack
-
 ; ---------------------------------------------------------------
 ; Character data for the rules. HeightTbl and BitTbl are bank 0's
 ; tables again, for this bank's code.
@@ -2832,10 +2870,6 @@ JumpLoTbl:  .byte $20, $10, $80, $80    ; Alex -1.94 (10), Marcus -2.5
                                         ; (16); Flicker as Marcus for now
 
         include "worldp.inc"
-        IF SolidR - SC_R + MAX_SOLIDS + 1 > 128
-          ECHO "the Superchip: no room for the solids"
-          ERR
-        ENDIF
 
 Bank1End:
         ECHO "bank 1:", ($FFE0 - Bank1End), "bytes free"
@@ -2878,7 +2912,9 @@ OverscanBack:
 ; of vertical blank, a line before the first drawn line.
 DrawFrame{1}:
         SUBROUTINE
-        ldy #0
+        lda KBand
+        eor FlipR
+        tay
         lda (SkyPtr),y
         sta COLUBK
         lda (PFColPtr),y
@@ -2891,10 +2927,18 @@ DrawFrame{1}:
         sta PF1
         lda (PF2Ptr),y
         sta PF2
+.wv:                            ; vertical blank's wait is here, after
+        bit TIMINT              ; the way in and the first band, so what
+        bpl .wv                 ; they take is not waited for twice
         lda #0
         sta WSYNC
-        sta VBLANK
-        ldx #0
+        sta HMOVE               ; @3  the sprites' fine shift. It had a
+        sta VBLANK              ; @6  line of vertical blank to itself,
+        ldx #4                  ;     which vertical blank could not
+.hd:                            ;     spare (decision #74). This line
+        dex                     ;     draws nothing but the first band's
+        bne .hd                 ;     sky and playfield
+        sta HMCLR               ; @30 (24 cycles after HMOVE, or more)
 .kloop:
         sta WSYNC               ; ---- line 1
         dec BandLine
@@ -2932,7 +2976,9 @@ DrawFrame{1}:
 
 .prefetch:                      ; a band's last line 1: fetch the next
         inc KBand               ; band's sky, playfield and colour
-        ldy KBand
+        lda KBand
+        eor FlipR               ; (the world turned over: decision #74)
+        tay
         lda (SkyPtr),y
         sta KSky
         lda (PF0Ptr),y
@@ -3099,6 +3145,31 @@ GfxEnd{1}:
           ERR
         ENDIF
 
+; The same pictures with their rows the other way, for the world
+; turned over, in a page of their own.
+        ALIGN 256
+GfxFlip{1}:
+        .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,EYES_L,$FF
+        .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,EYES_R,$FF
+        .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,EYES_LSQ,$FF
+        .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,EYES_RSQ,$FF
+        .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
+        .byte $FF,$FF,EYES_L,$FF
+        .byte $FF,$FF,EYES_R,$FF
+        .byte $FF,$FF,EYES_LSQ,$FF
+        .byte $FF,$FF,EYES_RSQ,$FF
+        .byte $FF,$FF,$FF,$FF
+        .byte $FF,$FF,$FF,$FF,$FF,EYES_L,$FF
+        .byte $FF,$FF,$FF,$FF,$FF,EYES_R,$FF
+        .byte $FF,$FF,$FF,$FF,$FF,EYES_LSQ,$FF
+        .byte $FF,$FF,$FF,$FF,$FF,EYES_RSQ,$FF
+        .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF
+        .byte 0,FLICK_RIM,FLICK_BODY,FLICK_L,FLICK_RIM
+        .byte 0,FLICK_RIM,FLICK_BODY,FLICK_R,FLICK_RIM
+        .byte 0,FLICK_RIM,FLICK_BODY,FLICK_LSQ,FLICK_RIM
+        .byte 0,FLICK_RIM,FLICK_BODY,FLICK_RSQ,FLICK_RIM
+        .byte 0,FLICK_RIM,FLICK_BODY,FLICK_BODY,FLICK_RIM
+
 ; The glow's sky: three steps of gold, dimmest first, a room's 32 bands
 ; each (the glow fills the sky whatever the view).
 GlowSky{1}:
@@ -3132,7 +3203,7 @@ DrawEnd{1}:
         DRAWEND 3
 
 GfxPage = GfxPage2              ; (for the harness)
-        IF GfxPage2 != GfxPage3 || GlowSky2 != GlowSky3 || DrawFrame2 != DrawFrame3
+        IF GfxPage2 != GfxPage3 || GfxFlip2 != GfxFlip3 || GlowSky2 != GlowSky3 || DrawFrame2 != DrawFrame3
           ECHO "the two drawing banks are not laid out alike"
           ERR
         ENDIF
