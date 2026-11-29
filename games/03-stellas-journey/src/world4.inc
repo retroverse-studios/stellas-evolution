@@ -66,6 +66,7 @@ Room1PF2 = Block1PF2
 Room1Sky = Block1Sky
 RoomPF0 = Room0PF0
 RoomSky = Room0Sky
+ROOM0_BANK = 0
 HomeBand:   .byte 5,1,9,3
 SpawnX:     .byte 20,60,76,120
 SpawnY:     .byte 239,245,226,244

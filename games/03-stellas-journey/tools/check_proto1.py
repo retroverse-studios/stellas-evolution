@@ -119,7 +119,7 @@ class Proto:
             k = (du - top) & 0xFF
             if k >= h:
                 continue
-            g = self.rom[(page | lo) + k - 0xF000]
+            g = self.rom[(page | lo) + k - 0xF000 + 4096 * self.sym.get("GFX_BANK", 0)]
             for bit in range(8):
                 if g >> (7 - bit) & 1:
                     for s in range(scale):

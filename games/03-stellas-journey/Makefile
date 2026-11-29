@@ -9,11 +9,14 @@ WORLD := bigger second static gate_a gate_b
 all: $(GAME) checkgame $(ROM) check $(ROM2) check2 $(ROM3) check3 $(ROM4) check4
 
 # THE GAME (src/journey.asm), on the prototypes' engine. Its rooms'
-# drawing tables go to bank 0 and their physics tables to bank 1.
-src/world.inc src/worldp.inc: tools/genroom.py src/journey.asm
-	python3 tools/genroom.py src/journey.asm src/world.inc src/worldp.inc --world $(WORLD) --pack
+# pictures go to the drawing banks, 2 and 3 (world2.inc, world3.inc),
+# their physics tables to bank 1 (worldp.inc), and what bank 0 reads to
+# world.inc.
+WORLDINC := src/world.inc src/worldp.inc src/world2.inc src/world3.inc
+$(WORLDINC): tools/genroom.py src/journey.asm
+	python3 tools/genroom.py src/journey.asm src/world.inc src/worldp.inc --world $(WORLD) --pack --banks src/world2.inc src/world3.inc
 
-$(GAME): src/journey.asm src/world.inc src/worldp.inc src/vcs.h
+$(GAME): src/journey.asm $(WORLDINC) src/vcs.h
 	@mkdir -p build
 	cd src && dasm journey.asm -f3 -v0 -o../$(GAME) -l../build/journey.lst -s../build/journey.sym
 	@size=$$(wc -c < $(GAME)); \

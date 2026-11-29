@@ -86,9 +86,12 @@ of their own in it: whatever the game does, it does.
 | `make film ROOM=3` | Saves a room's route as `build/room3.gif`, to watch |
 | `make checksolver` | Builds a test cartridge with a pit nobody can climb out of, and checks the solver reports it |
 
-Not yet: a title, narration, an ending and sound. And both banks in
-use are nearly full (74 and 280 bytes free): rooms' pictures have to
-move to the two empty banks before many more rooms are added.
+**The four banks** (decision #72): bank 0 runs the frame, bank 1 the
+rules, and banks 2 and 3 each hold the drawing loop and five rooms'
+pictures, so the loop runs in the bank its room is in. Bank 0 has
+2,300 bytes free for a title, narration and sound.
+
+Not yet: a title, narration, an ending and sound.
 
 ## Prototype 4: a gate and a switch (done)
 
@@ -163,7 +166,7 @@ Flicker's head, and jump with Flicker from the rung's inner end.
 | `src/world4.inc`, `src/world4p.inc` | Its two rooms, split as prototype 3's room is |
 | `tools/check_proto4.py` | Prototype 4's own checks, and a soak across both rooms |
 | `src/journey.asm` | The game |
-| `src/world.inc`, `src/worldp.inc` | Its rooms, made by `tools/genroom.py` |
+| `src/world.inc`, `src/worldp.inc`, `src/world2.inc`, `src/world3.inc` | Its rooms, made by `tools/genroom.py`: what bank 0 reads, the rules' tables, and each drawing bank's pictures |
 | `tools/check_journey.py` | The game's checks, and each room's route played in the cartridge |
 | `tools/solve.py`, `tools/routes.json` | The solver, and the route it found for each room |
 | `tools/check_solver.py` | The solver's own check, against a room with a dead end |

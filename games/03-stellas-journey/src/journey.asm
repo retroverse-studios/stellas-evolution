@@ -5,9 +5,15 @@
 ;
 ; THE GAME. Its engine is the four prototypes' (decisions #61 to #67):
 ; rooms taller than the screen, four characters on two sprites, the
-; static, Flicker's stack, bodies that block, gates and switches, and
-; bank 0 drawing while bank 1 runs the rules. This file began as
-; src/proto4.asm, where each of those is explained where it happens.
+; static, Flicker's stack, bodies that block, gates and switches. This
+; file began as src/proto4.asm, where each of those is explained where
+; it happens.
+;
+; THE FOUR BANKS (decision #72):
+;   0  the frame: vertical sync and blank, who is drawn where, the view
+;   1  the rules, run in overscan, and the rooms' boxes
+;   2  the drawing loop, the characters' pictures, and five rooms'
+;   3  playfields each: the loop runs in the bank its room is in
 ;
 ; What is the game's own, so far:
 ;
@@ -45,6 +51,7 @@
 BANK0HOT    = $FFF6     ; F6: reading $1FF6-$1FF9 maps bank 0-3
 BANK1HOT    = $FFF7
 PHYS_BANK   = 1         ; for the harness: where the physics tables are
+GFX_BANK    = 2         ; ...and the characters' pictures
 
 ; THE SUPERCHIP (decision #62). 128 bytes of RAM on the cartridge, in
 ; the first 256 bytes of every bank: write at $F000-$F07F, read the
@@ -111,6 +118,8 @@ CorRW       = SC_W + 123
 CorRR       = SC_R + 123
 PendW       = SC_W + 124 ; a gate was gone through last frame: the
 PendR       = SC_R + 124 ; room's homes and static are still to copy
+DrawBankW   = SC_W + 125 ; the bank the room's picture is in: 2 or 3
+DrawBankR   = SC_R + 125
 
 ; vertical units are du, a double scanline, with 8.8 fixed point for
 ; speed, as in Games 1 and 2. A room's y runs 0-255, top to bottom.
@@ -167,7 +176,12 @@ BLINK       = $10       ; an open gate blinks at 1.9 Hz
 
 VS_TIM      = 23        ; VSYNC: 23 x 8 cycles from cycle 13 of its first
                         ; line ends in its third, with time for the wait
-VB_TIM      = 42        ; about 35 lines of vertical blank, 193 drawn,
+VB_TIM      = 41        ; about 35 lines of vertical blank, 193 drawn,
+                        ; (42 until the drawing moved to the rooms'
+                        ; banks: the call there and the first band's
+                        ; setup now come after the wait, so it ends a
+                        ; tick sooner and the picture starts on the
+                        ; same line)
 OS_TIM      = 35        ; about 29.5 of overscan. Prototype 2 had 48 and
                         ; 29: VSYNC now does the static and the room's
                         ; tables, and the lamps go one a frame, so six
@@ -353,7 +367,7 @@ Bank0Init:
         sta SC_W,x              ; (A = 0 from the clear above)
         dex
         bpl .clearSC
-        lda #>GfxPage
+        lda #>GfxPage2
         sta P0Gfx+1
         sta P1Gfx+1
         lda #>LampR             ; the room's colours, its switch, its
@@ -362,6 +376,8 @@ Bank0Init:
         sta RoomW
         lda #>Room0PF0
         sta RoomHiW
+        lda #ROOM0_BANK
+        sta DrawBankW
         lda #$07                ; the three start in room 0, and are the
         sta HereW               ; cast; Flicker waits in room 1
         sta CastW
@@ -456,28 +472,17 @@ MainLoop:
         and #$60
         clc
         adc BandTop
-        adc #<GlowSky
+        adc #<GlowSky2          ; (the same place in both drawing banks)
         sta SkyPtr
-        lda #>GlowSky
+        lda #>GlowSky2
         adc #0
         sta SkyPtr+1
 .noGlow:
         jsr PrepSprites
-        ; band 0 of the view, and how much of it shows
+        ; how much of the view's first band shows (the band itself is
+        ; set up in the room's bank, where its tables are: DrawFrame)
         ldy #0
         sty KBand
-        lda (SkyPtr),y
-        sta COLUBK
-        lda (PFColPtr),y
-        sta COLUPF
-        lda (PF0Ptr),y
-        sta PF0
-        and GateMR              ; the gate: bit 1 of PF0
-        sta ENABL
-        lda (PF1Ptr),y
-        sta PF1
-        lda (PF2Ptr),y
-        sta PF2
         lda ViewY
         and #7
         eor #$FF
@@ -488,16 +493,10 @@ MainLoop:
 .wv:
         bit TIMINT
         bpl .wv
-        lda #0
-        sta WSYNC
-        sta VBLANK
-        jsr GameKernel
-
-        sta WSYNC
-        lda #OS_TIM             ; the timer first: started six stores
-        sta TIM64T              ; earlier, it can run a tick longer and
-        lda #2                  ; still end mid-line (decision #64)
-        sta VBLANK
+        ldx DrawBankR           ; the room's bank draws it: its tables
+        jsr DrawTramp           ; and the drawing loop are there. It
+                                ; comes back with overscan begun: its
+                                ; first line, the timer and the blanking
         lda #0
         sta GRP0
         sta GRP1
@@ -1132,175 +1131,6 @@ OrderPair:
 ; gap. PrepSprites keeps a hop off the band lines.
 ; ---------------------------------------------------------------
 
-GameKernel:
-        SUBROUTINE
-        ldx #0
-.kloop:
-        sta WSYNC               ; ---- line 1
-        dec BandLine
-        beq .prefetch
-.line2:
-        sta WSYNC               ; ---- line 2
-        txa
-        sec
-        sbc P0Top
-        cmp P0Hgt
-        bcs .p0off
-        tay
-        lda (P0Gfx),y
-        .byte $2C               ; skip the lda #0 (a read of $00A9: RAM)
-.p0off:
-        lda #0
-        sta GRP0
-        txa
-        sec
-        sbc P1Top
-        cmp P1Hgt
-        bcs .p1off
-        tay
-        lda (P1Gfx),y
-        .byte $2C
-.p1off:
-        lda #0
-        sta GRP1
-        inx
-        cpx RepoDU
-        beq .hop
-        cpx #SCREEN_DU
-        bne .kloop
-        rts
-
-.prefetch:                      ; a band's last line 1: fetch the next
-        inc KBand               ; band's sky, playfield and colour
-        ldy KBand
-        lda (SkyPtr),y
-        sta KSky
-        lda (PF0Ptr),y
-        sta KPF0
-        and GateMR              ; the gate: bit 1 of PF0, the ball's
-        sta KEn                 ; enable
-        lda (PF1Ptr),y
-        sta KPF1
-        lda (PF2Ptr),y
-        sta KPF2
-        lda (PFColPtr),y
-        sta KCol
-        sta WSYNC               ; ---- its line 2, as .line2
-        txa
-        sec
-        sbc P0Top
-        cmp P0Hgt
-        bcs .q0off
-        tay
-        lda (P0Gfx),y
-        .byte $2C
-.q0off:
-        lda #0
-        sta GRP0
-        txa
-        sec
-        sbc P1Top
-        cmp P1Hgt
-        bcs .q1off
-        tay
-        lda (P1Gfx),y
-        .byte $2C
-.q1off:
-        lda #0
-        sta GRP1
-        inx                     ; (never a hop on the next du: HopAfter
-        cpx #SCREEN_DU          ; keeps hops off it)
-        beq .end
-        ldy KCol                ; two loaded before the line starts, so
-        lda KSky                ; that six stores each come before the
-        sta WSYNC               ; ---- the new band's line 1: first pixel
-        sta COLUBK              ; @3  it changes, and a change shows on
-        sty COLUPF              ; @6  the band's first line, whatever is
-        lda KPF0                ;     drawn at its left
-        sta PF0                 ; @12
-        lda KEn
-        sta ENABL               ; @18 (the gate at the left: pixel 0, @23)
-        lda KPF1
-        sta PF1                 ; @24 (pixel 16, @28)
-        lda KPF2
-        sta PF2                 ; @30 (pixel 32, @33)
-        lda #7
-        sta BandLine
-        jmp .line2
-.end:
-        rts
-
-.hop:                           ; (GRP1 is already 0: the du before
-        lda Q1Pos               ; a hop is past the tenant's bottom)
-        sta HMP1                ; the fine shift: the high nibble (the
-        and #$0F                ; TIA ignores the low one)
-        tay                     ; the coarse count
-        sta WSYNC               ; ---- hop line 1: move P1
-.hdly:
-        dey
-        bne .hdly
-        IF >* != >.hdly
-          ECHO "the hop's delay loop crosses a page"
-          ERR
-        ENDIF
-        sta RESP1               ; lands on cycle 5n+1: 71 at x 150
-        sta WSYNC               ; ---- hop line 2
-        sta HMOVE
-        dec BandLine            ; (line 1's count, skipped above)
-        txa
-        sec
-        sbc P0Top
-        cmp P0Hgt
-        bcs .h0off
-        tay
-        lda (P0Gfx),y
-        .byte $2C
-.h0off:
-        lda #0
-        sta GRP0
-        lda Q1Top               ; P1 becomes the next tenant
-        sta P1Top
-        lda Q1Hgt
-        sta P1Hgt
-        lda Q1Gfx
-        sta P1Gfx
-        lda Q1Col
-        sta COLUP1
-        lda Q1Nu
-        sta NUSIZ1
-        inx
-        sta WSYNC               ; ---- hop line 3: the next du's line 1
-        dec BandLine
-        sta HMCLR
-        lda Q2Pos               ; the queue moves up
-        sta Q1Pos
-        lda Q2Top
-        sta Q1Top
-        lda Q2Hgt
-        sta Q1Hgt
-        lda Q2Gfx
-        sta Q1Gfx
-        lda Q2Col
-        sta Q1Col
-        lda Q2Nu
-        sta Q1Nu
-        lda Hop2
-        sta RepoDU
-        sta WSYNC               ; ---- hop line 4
-        txa
-        sec
-        sbc P0Top
-        cmp P0Hgt
-        bcs .h1off
-        tay
-        lda (P0Gfx),y
-        .byte $2C
-.h1off:
-        lda #0
-        sta GRP0
-        inx
-        jmp .kloop              ; (a hop never ends on the last du)
-
 ; ---------------------------------------------------------------
 ; Character data: 0 Stella, 1 Alex, 2 Marcus, 3 Flicker
 ; ---------------------------------------------------------------
@@ -1344,64 +1174,26 @@ HX      SET HX + 1
         REPEND
 BitTbl:     .byte 1, 2, 4, 8
 
-; The glow's sky: three steps of gold, dimmest first, a room's 32 bands
-; each (the glow fills the sky whatever the view).
-GlowSky:
-        ds 32, $12
-        ds 32, $14
-        ds 32, $18
-
         include "world.inc"
-        IF <Room0PF0 != 0 || Room0PF1 != Room0PF0 + 128 || Room0PF2 != Room0PF0 + 256 || Room0Sky != Room0PF0 + 384
-          ECHO "RoomPtrs: room 0's tables are not laid out as it reads them"
-          ERR
-        ENDIF
-        IF <Room1PF0 != 0 || Room1PF1 != Room1PF0 + 128 || Room1PF2 != Room1PF0 + 256 || Room1Sky != Room1PF0 + 384
-          ECHO "RoomPtrs: room 1's tables are not laid out as it reads them"
-          ERR
-        ENDIF
 
-; ---------------------------------------------------------------
-; The pictures, one page so a pointer's high byte never changes. Each
-; is a character's height plus one row, for the stretch of a jump.
-; Five each: facing left, right, left narrowed, right narrowed, blink.
-; ---------------------------------------------------------------
-
-        ALIGN 256
-GfxPage:
-StellaL:    .byte $FF,EYES_L,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
-StellaR:    .byte $FF,EYES_R,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
-StellaLS:   .byte $FF,EYES_LSQ,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
-StellaRS:   .byte $FF,EYES_RSQ,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
-StellaB:    .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
-AlexL:      .byte $FF,EYES_L,$FF,$FF
-AlexR:      .byte $FF,EYES_R,$FF,$FF
-AlexLS:     .byte $FF,EYES_LSQ,$FF,$FF
-AlexRS:     .byte $FF,EYES_RSQ,$FF,$FF
-AlexB:      .byte $FF,$FF,$FF,$FF
-MarcusL:    .byte $FF,EYES_L,$FF,$FF,$FF,$FF,$FF
-MarcusR:    .byte $FF,EYES_R,$FF,$FF,$FF,$FF,$FF
-MarcusLS:   .byte $FF,EYES_LSQ,$FF,$FF,$FF,$FF,$FF
-MarcusRS:   .byte $FF,EYES_RSQ,$FF,$FF,$FF,$FF,$FF
-MarcusB:    .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF
-FlickL:     .byte FLICK_RIM,FLICK_L,FLICK_BODY,FLICK_RIM,0
-FlickR:     .byte FLICK_RIM,FLICK_R,FLICK_BODY,FLICK_RIM,0
-FlickLS:    .byte FLICK_RIM,FLICK_LSQ,FLICK_BODY,FLICK_RIM,0
-FlickRS:    .byte FLICK_RIM,FLICK_RSQ,FLICK_BODY,FLICK_RIM,0
-FlickB:     .byte FLICK_RIM,FLICK_BODY,FLICK_BODY,FLICK_RIM,0
-GfxEnd:
-        IF >GfxEnd != >GfxPage
-          ECHO "the pictures cross a page"
-          ERR
-        ENDIF
-
-GfxLoTbl:   .byte <StellaL,<StellaR,<StellaLS,<StellaRS,<StellaB
-            .byte <AlexL,<AlexR,<AlexLS,<AlexRS,<AlexB
-            .byte <MarcusL,<MarcusR,<MarcusLS,<MarcusRS,<MarcusB
-            .byte <FlickL,<FlickR,<FlickLS,<FlickRS,<FlickB
+GfxLoTbl:   .byte 0, 10, 20, 30, 40
+            .byte 50, 54, 58, 62, 66
+            .byte 70, 77, 84, 91, 98
+            .byte 105, 110, 115, 120, 125
 
 Bank0End:
-        ECHO "bank 0:", ($FFE0 - Bank0End), "bytes free"
+        ECHO "bank 0:", ($FFD0 - Bank0End), "bytes free"
+
+; DrawTramp: the call into the room's bank, X = 2 or 3. The read of
+; its hotspot switches banks, so the next fetch, at $FFD3, is that
+; bank's: a jsr to its DrawFrame, then a read of bank 0's hotspot, so
+; the fetch at $FFD9 is this rts.
+        ORG $0FD0
+        RORG $FFD0
+DrawTramp:
+        lda BANK0HOT,x
+        ds 6, $EA               ; the drawing bank's, never run from here
+        rts
 
 ; Overscan: the call into bank 1. The bit switches banks, so the next
 ; fetch, at $FFE3, is bank 1's: it jumps to the jobs, they jump back
@@ -2940,6 +2732,8 @@ CopyHomes:
 EnterRoom:
         lda RoomHiTbl1,x
         sta RoomHiW
+        lda RoomBank,x
+        sta DrawBankW
         ldy CorBandsAt,x        ; which version of its block's playfield:
         lda CorBands,y          ; a room with static shows all four in
         bpl .hasStatic          ; turn ($FF); one without (its list is
@@ -3062,10 +2856,15 @@ OverscanBack:
         .word ColdStart
 
 ; ===============================================================
-; BANKS 2-3: empty but for the reset stub and the vectors
+; BANKS 2 AND 3: the drawing. A room's playfield is read by the
+; drawing loop as the beam crosses the screen, so the loop has to be in
+; the bank the playfield is in. Each of these banks has the loop, the
+; characters' pictures, the glow's sky and five rooms' blocks. The two
+; copies are the same code at the same addresses (DRAWBANK, twice).
+; Bank 0 calls whichever holds the room in view (DrawTramp).
 ; ===============================================================
 
-        MAC EMPTYBANK
+        MAC DRAWBANK
         SEG BANK{1}
         ORG {1}*$1000
         RORG $F000
@@ -3074,6 +2873,249 @@ OverscanBack:
         cld
         lda BANK0HOT
         jmp Bank0Init
+
+; DrawFrame: band 0 of the view, then the picture. Called at the end
+; of vertical blank, a line before the first drawn line.
+DrawFrame{1}:
+        SUBROUTINE
+        ldy #0
+        lda (SkyPtr),y
+        sta COLUBK
+        lda (PFColPtr),y
+        sta COLUPF
+        lda (PF0Ptr),y
+        sta PF0
+        and GateMR              ; the gate: bit 1 of PF0
+        sta ENABL
+        lda (PF1Ptr),y
+        sta PF1
+        lda (PF2Ptr),y
+        sta PF2
+        lda #0
+        sta WSYNC
+        sta VBLANK
+        ldx #0
+.kloop:
+        sta WSYNC               ; ---- line 1
+        dec BandLine
+        beq .prefetch
+.line2:
+        sta WSYNC               ; ---- line 2
+        txa
+        sec
+        sbc P0Top
+        cmp P0Hgt
+        bcs .p0off
+        tay
+        lda (P0Gfx),y
+        .byte $2C               ; skip the lda #0 (a read of $00A9: RAM)
+.p0off:
+        lda #0
+        sta GRP0
+        txa
+        sec
+        sbc P1Top
+        cmp P1Hgt
+        bcs .p1off
+        tay
+        lda (P1Gfx),y
+        .byte $2C
+.p1off:
+        lda #0
+        sta GRP1
+        inx
+        cpx RepoDU
+        beq .hop
+        cpx #SCREEN_DU
+        bne .kloop
+        jmp .over
+
+.prefetch:                      ; a band's last line 1: fetch the next
+        inc KBand               ; band's sky, playfield and colour
+        ldy KBand
+        lda (SkyPtr),y
+        sta KSky
+        lda (PF0Ptr),y
+        sta KPF0
+        and GateMR              ; the gate: bit 1 of PF0, the ball's
+        sta KEn                 ; enable
+        lda (PF1Ptr),y
+        sta KPF1
+        lda (PF2Ptr),y
+        sta KPF2
+        lda (PFColPtr),y
+        sta KCol
+        sta WSYNC               ; ---- its line 2, as .line2
+        txa
+        sec
+        sbc P0Top
+        cmp P0Hgt
+        bcs .q0off
+        tay
+        lda (P0Gfx),y
+        .byte $2C
+.q0off:
+        lda #0
+        sta GRP0
+        txa
+        sec
+        sbc P1Top
+        cmp P1Hgt
+        bcs .q1off
+        tay
+        lda (P1Gfx),y
+        .byte $2C
+.q1off:
+        lda #0
+        sta GRP1
+        inx                     ; (never a hop on the next du: HopAfter
+        cpx #SCREEN_DU          ; keeps hops off it)
+        beq .end
+        ldy KCol                ; two loaded before the line starts, so
+        lda KSky                ; that six stores each come before the
+        sta WSYNC               ; ---- the new band's line 1: first pixel
+        sta COLUBK              ; @3  it changes, and a change shows on
+        sty COLUPF              ; @6  the band's first line, whatever is
+        lda KPF0                ;     drawn at its left
+        sta PF0                 ; @12
+        lda KEn
+        sta ENABL               ; @18 (the gate at the left: pixel 0, @23)
+        lda KPF1
+        sta PF1                 ; @24 (pixel 16, @28)
+        lda KPF2
+        sta PF2                 ; @30 (pixel 32, @33)
+        lda #7
+        sta BandLine
+        jmp .line2
+.end:
+.over:                          ; the picture is done. Overscan begins
+        sta WSYNC               ; here, in this bank: the way back to
+        lda #OS_TIM             ; bank 0 is 16 cycles, and after the
+        sta TIM64T              ; busiest last line it began a line late
+        lda #2                  ; (a frame of 263 lines). The timer
+        sta VBLANK              ; first: started six stores earlier, it
+        rts                     ; can run a tick longer and still end
+                                ; mid-line (decision #64)
+
+.hop:                           ; (GRP1 is already 0: the du before
+        lda Q1Pos               ; a hop is past the tenant's bottom)
+        sta HMP1                ; the fine shift: the high nibble (the
+        and #$0F                ; TIA ignores the low one)
+        tay                     ; the coarse count
+        sta WSYNC               ; ---- hop line 1: move P1
+.hdly:
+        dey
+        bne .hdly
+        IF >* != >.hdly
+          ECHO "the hop's delay loop crosses a page"
+          ERR
+        ENDIF
+        sta RESP1               ; lands on cycle 5n+1: 71 at x 150
+        sta WSYNC               ; ---- hop line 2
+        sta HMOVE
+        dec BandLine            ; (line 1's count, skipped above)
+        txa
+        sec
+        sbc P0Top
+        cmp P0Hgt
+        bcs .h0off
+        tay
+        lda (P0Gfx),y
+        .byte $2C
+.h0off:
+        lda #0
+        sta GRP0
+        lda Q1Top               ; P1 becomes the next tenant
+        sta P1Top
+        lda Q1Hgt
+        sta P1Hgt
+        lda Q1Gfx
+        sta P1Gfx
+        lda Q1Col
+        sta COLUP1
+        lda Q1Nu
+        sta NUSIZ1
+        inx
+        sta WSYNC               ; ---- hop line 3: the next du's line 1
+        dec BandLine
+        sta HMCLR
+        lda Q2Pos               ; the queue moves up
+        sta Q1Pos
+        lda Q2Top
+        sta Q1Top
+        lda Q2Hgt
+        sta Q1Hgt
+        lda Q2Gfx
+        sta Q1Gfx
+        lda Q2Col
+        sta Q1Col
+        lda Q2Nu
+        sta Q1Nu
+        lda Hop2
+        sta RepoDU
+        sta WSYNC               ; ---- hop line 4
+        txa
+        sec
+        sbc P0Top
+        cmp P0Hgt
+        bcs .h1off
+        tay
+        lda (P0Gfx),y
+        .byte $2C
+.h1off:
+        lda #0
+        sta GRP0
+        inx
+        jmp .kloop              ; (a hop never ends on the last du)
+
+; The pictures, one page so a pointer's high byte never changes. Each
+; is a character's height plus one row, for the stretch of a jump.
+; Five each: facing left, right, left narrowed, right narrowed, blink.
+        ALIGN 256
+GfxPage{1}:
+        .byte $FF,EYES_L,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
+        .byte $FF,EYES_R,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
+        .byte $FF,EYES_LSQ,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
+        .byte $FF,EYES_RSQ,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
+        .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
+        .byte $FF,EYES_L,$FF,$FF
+        .byte $FF,EYES_R,$FF,$FF
+        .byte $FF,EYES_LSQ,$FF,$FF
+        .byte $FF,EYES_RSQ,$FF,$FF
+        .byte $FF,$FF,$FF,$FF
+        .byte $FF,EYES_L,$FF,$FF,$FF,$FF,$FF
+        .byte $FF,EYES_R,$FF,$FF,$FF,$FF,$FF
+        .byte $FF,EYES_LSQ,$FF,$FF,$FF,$FF,$FF
+        .byte $FF,EYES_RSQ,$FF,$FF,$FF,$FF,$FF
+        .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF
+        .byte FLICK_RIM,FLICK_L,FLICK_BODY,FLICK_RIM,0
+        .byte FLICK_RIM,FLICK_R,FLICK_BODY,FLICK_RIM,0
+        .byte FLICK_RIM,FLICK_LSQ,FLICK_BODY,FLICK_RIM,0
+        .byte FLICK_RIM,FLICK_RSQ,FLICK_BODY,FLICK_RIM,0
+        .byte FLICK_RIM,FLICK_BODY,FLICK_BODY,FLICK_RIM,0
+GfxEnd{1}:
+        IF >GfxEnd{1} != >GfxPage{1}
+          ECHO "the pictures cross a page"
+          ERR
+        ENDIF
+
+; The glow's sky: three steps of gold, dimmest first, a room's 32 bands
+; each (the glow fills the sky whatever the view).
+GlowSky{1}:
+        ds 32, $12
+        ds 32, $14
+        ds 32, $18
+        ENDM
+
+        MAC DRAWEND
+DrawEnd{1}:
+        ECHO "bank", [{1}]d, ":", ($FFD0 - DrawEnd{1}), "bytes free"
+        ORG {1}*$1000+$0FD0
+        RORG $FFD0
+        ds 3, $EA               ; bank 0's read of this bank's hotspot
+        jsr DrawFrame{1}
+        lda BANK0HOT
+        ds 1, $EA               ; bank 0's rts
         ORG {1}*$1000+$0FF6
         RORG $FFF6
         .byte 0, 0, 0, 0
@@ -3082,5 +3124,15 @@ OverscanBack:
         .word ColdStart
         ENDM
 
-        EMPTYBANK 2
-        EMPTYBANK 3
+        DRAWBANK 2
+        include "world2.inc"
+        DRAWEND 2
+        DRAWBANK 3
+        include "world3.inc"
+        DRAWEND 3
+
+GfxPage = GfxPage2              ; (for the harness)
+        IF GfxPage2 != GfxPage3 || GlowSky2 != GlowSky3 || DrawFrame2 != DrawFrame3
+          ECHO "the two drawing banks are not laid out alike"
+          ERR
+        ENDIF

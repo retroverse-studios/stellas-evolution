@@ -83,3 +83,5 @@ GateTo:     .byte 1,0
 RoomHiTbl1: .byte >Room0PF0,>Room1PF0
 ; the version of its block a room without static shows ($FF: static)
 RoomSlot:   .byte 255,255
+; the bank a room's block is in
+RoomBank:   .byte 0,0

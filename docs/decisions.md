@@ -3737,3 +3737,53 @@ The Deep Six's page, which he prefers:
   Each is captioned as an impression, and Game 3's links to the
   solver's film of a real room.
 
+## 72. Game 3: How the Four Banks Are Used
+
+**Status:** DECIDED and DONE (2026-11-29). Settles the question #65
+left open. `games/03-stellas-journey/src/journey.asm`.
+
+**Question.** Five rooms left 74 bytes in the drawing bank and 280 in
+the rules' bank (#70), with banks 2 and 3 empty. Where do rooms go?
+
+**Decision.**
+
+| Bank | What is in it |
+| --- | --- |
+| 0 | The frame: vertical sync and blank, who is drawn where, the view |
+| 1 | The rules, run in overscan, and the rooms' boxes |
+| 2 and 3 | The drawing loop, the characters' pictures, the glow's sky, and five rooms' blocks each |
+
+The drawing loop reads a room's playfield as the beam crosses the
+screen, and a cartridge shows one bank at a time, so the loop has to
+be in the bank the playfield is in. Banks 2 and 3 each hold a copy of
+it: the same code at the same addresses, from one macro. Bank 0 calls
+the copy in the room's bank through six bytes at $FFD0, as it calls
+the rules through $FFE0 (#66). A stage's two rooms can be in
+different banks.
+
+That is ten blocks: ten rooms with static, or up to forty without.
+Bank 0 went from 74 bytes free to 2,327, which is where a title,
+narration and sound can go.
+
+**What moving it found.**
+
+- **The way back is 16 cycles longer** than a plain return, and after
+  the busiest last line of a picture the first line of overscan began
+  a line late: a frame of 263 lines, three times in a route of 900
+  frames. Overscan now begins inside the drawing bank, before the
+  return: its first line, its timer and the blanking.
+- **The way in is longer too.** The call and the first band's setup
+  come after the vertical blank's wait, so the wait is one timer tick
+  shorter (41) and the picture starts on the line it always did.
+  Gopher2600's picture of a frame is the same, pixel for pixel, as
+  before the move.
+
+**Checks.** The game's 38 checks pass. A test build with the rooms
+spread over both drawing banks passes them too, with the gate stage
+crossing from one bank to the other. Stella reports F6SC, and
+Gopher2600 and a second emulator count 262 lines.
+
+**Left.** The rules' bank has 266 bytes free. The rooms' boxes and
+tables are about 600 bytes of it for five rooms, so they will need to
+move, or the rules to be trimmed, at around eight rooms.
+
