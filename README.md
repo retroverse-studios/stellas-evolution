@@ -3,7 +3,7 @@
 > *Chase the beam.*
 
 **Landing page:** https://retroverse-studios.github.io/stellas-evolution/ ·
-**Download Stella Was Alone (RC2.1):** [`downloads/stella-was-alone-v1.0-rc2.1.bin`](downloads/stella-was-alone-v1.0-rc2.1.bin)
+**Download Stella Was Alone (RC3):** [`downloads/stella-was-alone-v1.0-rc3.bin`](downloads/stella-was-alone-v1.0-rc3.bin)
 
 A four-part puzzle-platformer series for the **Atari 2600**, inspired by Mike Bithell's
 *Thomas Was Alone*. Each game targets a real hardware tier of the 2600's lifespan —
@@ -17,9 +17,9 @@ awareness of their world.
 
 | # | Title | Tech | Theme | Status |
 |---|-------|------|-------|--------|
-| 1 | **Stella Was Alone** | 4K, no bankswitching | Existence & isolation | Release candidate ([v1.0-rc2.1](downloads/stella-was-alone-v1.0-rc2.1.bin), [manual](games/01-stella-was-alone/MANUAL.md)) |
+| 1 | **Stella Was Alone** | 4K, no bankswitching | Existence & isolation | Release candidate ([v1.0-rc3](downloads/stella-was-alone-v1.0-rc3.bin), [manual](games/01-stella-was-alone/MANUAL.md)) |
 | 2 | **Stella Was Together** | 8K, F8 bankswitching | Connection & difference | Release candidate ([v1.0-rc1](downloads/stella-was-together-v1.0-rc1.bin), [manual](games/02-stella-was-together/MANUAL.md)) |
-| 3 | **Stella's Journey** | 16K, F6 bankswitching, Superchip RAM | Purpose & complexity | Planned |
+| 3 | **Stella's Journey** | 16K, F6 bankswitching, Superchip RAM | Purpose & complexity | In development: the opening and three rooms play, from [source](games/03-stellas-journey/) |
 | 4 | **Stella Was Aware** | ARM coprocessor (Harmony/Melody-class) | Meta-awareness & transcendence | Planned |
 
 Games ship one at a time, starting with *Stella Was Alone* (see `docs/decisions.md`).

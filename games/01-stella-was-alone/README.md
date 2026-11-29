@@ -26,7 +26,11 @@ is the whole game.
 
 See [`../../docs/`](../../docs/) for the full design documents.
 
-## Status: v1.0-rc3-dev — homes set in, drawn true, 262 lines (2026-11-29)
+## Status: v1.0-rc3 — homes set in, drawn true, 262 lines (2026-11-29)
+
+**v1.0-rc3 is on the series page:**
+`downloads/stella-was-alone-v1.0-rc3.bin`, built from this source. It
+replaces rc2.1 there, whose frames were 263 to 265 lines.
 
 Three changes from decision #68, found while Game 3's prototypes were
 checked in other emulators.

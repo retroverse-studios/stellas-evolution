@@ -3,16 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Stella's Evolution — a four-part series for the Atari 2600</title>
-<meta name="description" content="Four games, one console, growing minds. A puzzle-platformer series for real Atari 2600 hardware, from a bare 4K cartridge to an ARM coprocessor. Download Stella Was Alone (release candidate) now.">
+<title>Stella's Evolution: a four-part series for the Atari 2600</title>
+<meta name="description" content="Four games for one 1977 console, from a bare 4K cartridge to an ARM coprocessor. A puzzle-platformer series for real Atari 2600 hardware. Download Stella Was Alone and Stella Was Together.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='6' y='8' width='7' height='18' fill='%23e0503c'/%3E%3Crect x='16' y='20' width='12' height='6' fill='%2358b858'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
 <style>
 :root{
   --bg:#08080e; --panel:#0e0e18; --line:#22223a;
-  --stella:#e0503c; --alex:#58b858; --marcus:#5878e0; --gold:#e8b84a;
-  --body:#c9c9d9; --dim:#8a8aa8;
+  --stella:#e0503c; --alex:#58b858; --marcus:#5878e0; --flicker:#a060d0; --gold:#e8b84a;
+  --body:#c9c9d9; --dim:#8a8aa8; --box:#0e0e0e; --cream:#f2ead8;
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html{scroll-behavior:smooth}
@@ -45,23 +45,28 @@ h1{font-family:'Press Start 2P',monospace;font-size:2.1rem;line-height:1.4;margi
 @keyframes blink{50%{opacity:0}}
 .sub{font-size:1.4rem;max-width:33rem}
 .sub em{font-style:normal}
-.sub .st{color:var(--stella)} .sub .al{color:var(--alex)} .sub .ma{color:var(--marcus)}
+.sub .st{color:var(--stella)} .sub .al{color:var(--alex)} .sub .ma{color:var(--marcus)} .sub .fl{color:var(--flicker)}
 .cta-row{display:flex;flex-wrap:wrap;gap:.9rem;margin:1.6rem 0 .8rem}
 .btn{display:inline-block;padding:.65rem 1.15rem;border:2px solid var(--stella);color:var(--stella);
      font-family:'VT323',monospace;font-size:1.25rem;letter-spacing:.03em}
 .btn:hover{background:var(--stella);color:#140505;text-decoration:none;box-shadow:0 0 18px rgba(224,80,60,.5)}
 .btn-ghost{border-color:var(--line);color:var(--body)}
 .btn-ghost:hover{background:var(--panel);color:var(--gold);border-color:var(--gold);box-shadow:none}
+.btn.b2{border-color:var(--marcus);color:var(--marcus)}
+.btn.b2:hover{background:var(--marcus);color:#05050f;box-shadow:0 0 18px rgba(88,120,224,.5)}
 .facts{color:var(--dim);font-size:1.1rem}
 .facts span{margin-right:1.2rem;white-space:nowrap}
 
-/* ---- the animated screen ---------------------------------- */
+/* ---- a television ------------------------------------------- */
 .crt-wrap{display:flex;justify-content:center}
 .crt{position:relative;width:min(380px,92%);aspect-ratio:4/3;background:#000;
      border:10px solid #1a1a26;border-radius:14px;overflow:hidden;
      box-shadow:0 12px 30px rgba(0,0,0,.7),inset 0 0 40px rgba(0,0,0,.8)}
 .crt::after{content:"";position:absolute;inset:0;pointer-events:none;
      background:repeating-linear-gradient(0deg,rgba(255,255,255,.03) 0 1px,transparent 1px 3px)}
+.crt img{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;display:block}
+.crt.blank{display:flex;align-items:center;justify-content:center;color:#33334a;
+     font-family:'Press Start 2P',monospace;font-size:.6rem;letter-spacing:.1em}
 .scene{position:absolute;inset:0;animation:worldflip 16s infinite}
 @keyframes worldflip{
   0%,46%{transform:scaleY(1)}
@@ -87,31 +92,38 @@ h1{font-family:'Press Start 2P',monospace;font-size:2.1rem;line-height:1.4;margi
 @keyframes aslide{
   0%,8%{left:56%} 40%{left:30%} 52%{left:30%} 88%{left:78%} 100%{left:56%}
 }
-.goal{position:absolute;width:5%;height:3.5%;animation:gblink .9s steps(1) infinite}
-.goal.gs{background:var(--stella);left:18.5%;bottom:37%}
-.goal.ga{background:var(--alex);right:8%;bottom:9%}
+/* a home is a block of its platform, in its owner's colour */
+.goal{position:absolute;width:5.5%;height:4%;animation:gblink .9s steps(1) infinite}
+.goal.gs{background:var(--stella);left:16%;bottom:33%}
+.goal.ga{background:var(--alex);right:8%;bottom:5%}
 @keyframes gblink{55%{opacity:.25}}
 .crt-caption{text-align:center;color:var(--dim);font-size:1.05rem;margin-top:.7rem}
 
-h2{font-family:'Press Start 2P',monospace;color:var(--gold);font-size:1rem;margin:0 0 1.4rem;line-height:1.6}
+h2{font-family:'Press Start 2P',monospace;color:var(--gold);font-size:1rem;margin:0 0 .6rem;line-height:1.6}
+.lede{color:var(--dim);max-width:44rem;margin-bottom:1.8rem}
 section{padding:2.8rem 0;border-top:1px solid var(--line)}
 
-/* ---- the four games ---------------------------------------- */
-.games{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1.1rem}
-.game{background:var(--panel);border:1px solid var(--line);border-top:4px solid var(--line);
-      padding:1.1rem 1.2rem;display:flex;flex-direction:column}
-.game.g1{border-top-color:var(--stella)}
-.game.g2{border-top-color:var(--marcus)}
-.game.g3{border-top-color:#dcdce4;animation:flicker 2.2s steps(1) infinite}
-@keyframes flicker{0%,64%{border-top-color:#dcdce4}70%,74%{border-top-color:var(--panel)}80%{border-top-color:#dcdce4}}
-.game.g4{border-image:linear-gradient(90deg,#e0503c,#e8b84a,#58b858,#5878e0) 1;border-top-width:4px}
-.game .num{font-family:'Press Start 2P',monospace;font-size:.65rem;color:var(--dim)}
-.game h3{font-family:'Press Start 2P',monospace;font-size:.8rem;line-height:1.5;margin:.5rem 0 .2rem;color:var(--body)}
-.game .tech{color:var(--dim);font-size:1.05rem;margin-bottom:.5rem}
-.game p{flex:1;font-size:1.2rem}
-.game .status{margin-top:.9rem;font-size:1.1rem}
-.game .status .dl{color:var(--stella);font-size:1.2rem}
-.game .status .soon{color:var(--dim);letter-spacing:.1em;text-transform:uppercase;font-size:1rem}
+/* ---- the shelf: a box, what the box says, and the cartridge ---- */
+.title{display:grid;grid-template-columns:200px 1fr 300px;gap:1.8rem;align-items:start;
+       padding:1.6rem 0;border-top:1px solid var(--line)}
+.title:first-of-type{border-top:0;padding-top:0}
+.box{display:block;width:200px;aspect-ratio:3/4;background:var(--box);border:1px solid #2a2a2a;
+     box-shadow:8px 10px 0 rgba(0,0,0,.55);transform:rotate(-1.5deg);transition:transform .15s}
+.box:hover{transform:rotate(0) scale(1.03)}
+.box img{width:100%;height:100%;display:block}
+.blurb .num{font-family:'Press Start 2P',monospace;font-size:.62rem;color:var(--dim);letter-spacing:.04em}
+.blurb h3{font-family:'Press Start 2P',monospace;font-size:.9rem;line-height:1.5;margin:.45rem 0 .15rem;color:var(--body)}
+.blurb .tech{color:var(--dim);font-size:1.05rem;margin-bottom:.7rem}
+.pitch{border-left:4px solid var(--gold);padding:.1rem 0 .1rem .9rem;margin-bottom:.8rem;
+       color:var(--cream);font-size:1.35rem;line-height:1.3}
+.pitch b{color:var(--gold);font-weight:normal;letter-spacing:.04em}
+.truth{font-size:1.2rem}
+.truth .tag,.pitch .tag{display:block;font-size:.95rem;color:var(--dim);letter-spacing:.14em;text-transform:uppercase;margin-bottom:.15rem}
+.status{margin-top:.8rem;font-size:1.15rem}
+.status .dl{color:var(--stella);font-size:1.25rem}
+.status .soon{color:var(--dim);letter-spacing:.1em;text-transform:uppercase;font-size:1rem}
+.title .crt{width:300px;border-width:8px}
+.title .crt-caption{font-size:1rem;margin-top:.5rem}
 
 /* ---- the beam ----------------------------------------------- */
 .beam-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1.1rem}
@@ -119,20 +131,29 @@ section{padding:2.8rem 0;border-top:1px solid var(--line)}
 .beam-card h3{color:var(--gold);font-size:1.4rem;margin-bottom:.4rem}
 .beam-card p{font-size:1.2rem}
 
-/* ---- features ------------------------------------------------ */
-.feat{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:1.1rem}
-.feat .f{background:var(--panel);border:1px solid var(--line);padding:1rem 1.1rem}
-.feat .f b{display:block;color:var(--body);font-size:1.3rem;margin-bottom:.25rem}
-.feat .f span{color:var(--dim);font-size:1.15rem}
+/* ---- the arc ------------------------------------------------- */
+table{width:100%;border-collapse:collapse;font-size:1.15rem}
+th,td{text-align:left;padding:.45rem .6rem;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--gold);font-weight:normal;letter-spacing:.06em}
+td:first-child{color:var(--dim);white-space:nowrap}
+.scroll{overflow-x:auto}
 
 .footer{border-top:1px solid var(--line);padding:1.6rem 0 2.4rem;color:var(--dim);font-size:1.1rem}
 .footer a{color:var(--dim);text-decoration:underline}
 .footer p{margin:.3rem 0}
 
-@media (max-width:820px){
+@media (max-width:900px){
   .hero-grid{grid-template-columns:1fr}
-  .crt-wrap{order:-1}
+  .hero .crt-wrap{order:-1}
   h1{font-size:1.5rem}
+  .title{grid-template-columns:140px 1fr}
+  .box{width:140px}
+  .title .screen{grid-column:1 / -1}
+  .title .crt{width:min(300px,100%)}
+}
+@media (max-width:560px){
+  .title{grid-template-columns:1fr}
+  .box{width:150px}
 }
 </style>
 </head>
@@ -143,6 +164,7 @@ section{padding:2.8rem 0;border-top:1px solid var(--line)}
     <a class="wordmark" href="#top">STELLA'S EVOLUTION</a>
     <div class="nav-links">
       <a href="#games">The Games</a>
+      <a href="#arc">The Arc</a>
       <a href="#beam">The Beam</a>
       <a href="https://github.com/retroverse-studios/stellas-evolution">GitHub</a>
     </div>
@@ -158,19 +180,19 @@ section{padding:2.8rem 0;border-top:1px solid var(--line)}
       <p class="sub">
         Four games. One 1977 console. Growing minds.
         A puzzle-platformer series where the hardware and the characters
-        wake up together — from a bare 4K cartridge where
-        <em class="st">Stella</em> is alone, to <em class="al">a friend</em>
-        who fits where she can't, to <em class="ma">someone new</em>
-        waiting quietly at the end&hellip; and beyond.
+        wake up together. It starts in a bare 4K cartridge where
+        <em class="st">Stella</em> is alone. She finds <em class="al">a friend</em>
+        who fits where she can't, then <em class="ma">someone new</em>,
+        then <em class="fl">a fourth</em> who is only ever half there.
       </p>
       <div class="cta-row">
-        <a class="btn" href="downloads/stella-was-alone-v1.0-rc2.1.bin" download>&#9660; Download STELLA WAS ALONE (RC2.1)</a>
-        <a class="btn btn-ghost" href="https://github.com/retroverse-studios/stellas-evolution/blob/main/games/01-stella-was-alone/MANUAL.md">Read the manual</a>
+        <a class="btn" href="downloads/stella-was-alone-v1.0-rc3.bin" download>&#9660; STELLA WAS ALONE (4K)</a>
+        <a class="btn b2" href="downloads/stella-was-together-v1.0-rc1.bin" download>&#9660; STELLA WAS TOGETHER (8K)</a>
       </div>
       <p class="facts">
-        <span>4,096 bytes</span>
+        <span>Two games to play now</span>
         <span>Real 2600 hardware &amp; emulators</span>
-        <span>Every level machine-verified</span>
+        <span>Every room proved finishable</span>
       </p>
     </div>
     <div>
@@ -187,58 +209,137 @@ section{padding:2.8rem 0;border-top:1px solid var(--line)}
           </div>
         </div>
       </div>
-      <p class="crt-caption">Wait for it — the world turns over.</p>
+      <p class="crt-caption">Wait for it: the world turns over.</p>
     </div>
   </div>
 </header>
 
 <section id="games">
   <div class="container">
-    <h2>THE FOUR GAMES</h2>
-    <div class="games">
-      <div class="game g1">
-        <span class="num">GAME 01 · RELEASE CANDIDATE</span>
+    <h2>ON THE BOX. IN THE CARTRIDGE.</h2>
+    <p class="lede">In 1980 the box showed a painted universe and the screen showed rectangles.
+       Nobody minded. The painting was what the rectangles felt like. So each game here
+       gets both: what the box says, and what is in the cartridge.</p>
+
+    <div class="title">
+      <a class="box" href="games/01-stella-was-alone/art/box-front.png" aria-label="The box of Stella Was Alone">
+        <img src="site/box-01-stella-was-alone.jpg" alt="Box front, in the style of a numbered 1980s Atari box: STELLA WAS ALONE, over a painting of a towering monolith, half red and half green, against a burning sky">
+      </a>
+      <div class="blurb">
+        <span class="num">GAME 01 · RELEASE CANDIDATE 3</span>
         <h3>STELLA WAS ALONE</h3>
-        <p class="tech">4K cartridge · no bankswitching · 1977 launch tech</p>
-        <p>Stella wakes alone in a small, constrained world. Twenty levels —
-           ten to learn the world, ten after it turns upside down — plus an
-           endless mode where the clock tightens with every room you survive.</p>
+        <p class="tech">4K cartridge · no bankswitching · 1977 launch technology</p>
+        <p class="pitch"><span class="tag">On the box</span>
+          <b>ALONE IN THE VOID!</b> You are STELLA, the last light in a world of
+          darkness. Leap impossible heights! Find a friend where no friend
+          should be! And when you have mastered the world, IT TURNS OVER!</p>
+        <p class="truth"><span class="tag">In the cartridge</span>
+          Two rectangles and ten rooms, in 4,096 bytes. Stella jumps high and
+          Alex fits low. A room is finished when each stands on its own light.
+          Then the same ten rooms upside down, and an endless game against a clock.</p>
         <p class="status">
-          <a class="dl" href="downloads/stella-was-alone-v1.0-rc2.1.bin" download>&#9660; Download ROM (v1.0-rc2.1)</a>
+          <a class="dl" href="downloads/stella-was-alone-v1.0-rc3.bin" download>&#9660; Download ROM (v1.0-rc3)</a>
           &nbsp;·&nbsp;<a href="https://github.com/retroverse-studios/stellas-evolution/blob/main/games/01-stella-was-alone/MANUAL.md">Manual</a>
         </p>
       </div>
-      <div class="game g2">
-        <span class="num">GAME 02 · RELEASE CANDIDATE</span>
+      <div class="screen">
+        <div class="crt"><img src="games/01-stella-was-alone/manual/pictures/room-04-connection.png" alt="Room 4 of Stella Was Alone: a red block and a flat green block on a grey floor, a pillar, and a home for each set into the platforms"></div>
+        <p class="crt-caption">Room 4, as the cartridge holds it</p>
+      </div>
+    </div>
+
+    <div class="title">
+      <a class="box" href="games/02-stella-was-together/art/box-front.png" aria-label="The box of Stella Was Together">
+        <img src="site/box-02-stella-was-together.jpg" alt="Box front, in the style of a numbered 1980s Atari box: STELLA WAS TOGETHER, over a painting of a great tower of green stone with smaller monoliths at its foot, under a dusk sky">
+      </a>
+      <div class="blurb">
+        <span class="num">GAME 02 · RELEASE CANDIDATE 1</span>
         <h3>STELLA WAS TOGETHER</h3>
         <p class="tech">8K cartridge · F8 bankswitching · the Asteroids era</p>
-        <p>The world has expanded, and someone new has woken up. Three shapes
-           climb an eleven-floor tower whose edges join, whose doors fold
-           space, and whose floors hold two truths at once. One or two
-           players, plus an endless mode.</p>
+        <p class="pitch"><span class="tag">On the box</span>
+          <b>THE TOWER AWAKENS!</b> Three heroes! Eleven floors! Walls that fold
+          space itself and floors that hold TWO TRUTHS AT ONCE! One or two
+          players dare the climb. Nobody reaches the top alone!</p>
+        <p class="truth"><span class="tag">In the cartridge</span>
+          Three rectangles, and they have eyes now. Eleven floors whose edges
+          join, with doors and rifts between two versions of a room. One or two
+          players, and an endless game.</p>
         <p class="status">
           <a class="dl" href="downloads/stella-was-together-v1.0-rc1.bin" download>&#9660; Download ROM (v1.0-rc1)</a>
           &nbsp;·&nbsp;<a href="https://github.com/retroverse-studios/stellas-evolution/blob/main/games/02-stella-was-together/MANUAL.md">Manual</a>
         </p>
       </div>
-      <div class="game g3">
-        <span class="num">GAME 03</span>
+      <div class="screen">
+        <div class="crt"><img src="games/02-stella-was-together/manual/pictures/floor-11-where-they-meet.png" alt="The last floor of Stella Was Together: a totem of three ledges, one in each character's colour, under a dusk sky"></div>
+        <p class="crt-caption">Floor 11, "Where They Meet"</p>
+      </div>
+    </div>
+
+    <div class="title">
+      <a class="box" href="games/03-stellas-journey/art/box-front.png" aria-label="The box of Stella's Journey">
+        <img src="site/box-03-stellas-journey.jpg" alt="Box front, in the style of a numbered 1980s Atari box: STELLA'S JOURNEY, over a painting of a violet orb hanging in a dark canyon, struck through by lightning">
+      </a>
+      <div class="blurb">
+        <span class="num">GAME 03 · IN DEVELOPMENT</span>
         <h3>STELLA'S JOURNEY</h3>
         <p class="tech">16K cartridge · F6 bankswitching · Superchip RAM · the platform's peak</p>
-        <p>The world grows richer — and begins to fail. Zones of flickering
-           corruption spread, and in them lives a fourth shape, only ever
-           half there. Bring tissues.</p>
-        <p class="status"><span class="soon">Coming soon</span></p>
+        <p class="pitch"><span class="tag">On the box</span>
+          <b>A WORLD COMING APART!</b> The rooms tower out of sight and a storm of
+          STATIC devours all it touches! Only FLICKER, the hero who is half
+          there, can carry your friends through. But at what price?</p>
+        <p class="truth"><span class="tag">In the cartridge</span>
+          Four rectangles, and one of them blinks. Rooms taller than the
+          screen, which scroll. Characters who bump into each other for the
+          first time. The opening and three rooms play today, from source.</p>
+        <p class="status"><span class="soon">In development</span>
+          &nbsp;·&nbsp;<a href="https://github.com/retroverse-studios/stellas-evolution/tree/main/games/03-stellas-journey">Follow the build</a></p>
       </div>
-      <div class="game g4">
-        <span class="num">GAME 04</span>
+      <div class="screen">
+        <div class="crt"><img src="site/journey-room3.gif" alt="Stella's Journey running: three shapes stack on a small blinking fourth, which jumps them up a climb of ledges and through a band of gold static to their homes"></div>
+        <p class="crt-caption">A room being solved by the build's own solver</p>
+      </div>
+    </div>
+
+    <div class="title">
+      <a class="box" href="games/04-stella-was-aware/art/box-front.png" aria-label="The box of Stella Was Aware">
+        <img src="site/box-04-stella-was-aware.jpg" alt="Box front, in the style of a numbered 1980s Atari box: STELLA WAS AWARE, over a painting of a prism at the foot of two great beams of rainbow light">
+      </a>
+      <div class="blurb">
+        <span class="num">GAME 04 · PLANNED</span>
         <h3>STELLA WAS AWARE</h3>
         <p class="tech">ARM coprocessor cartridge · the modern homebrew frontier</p>
-        <p>The structures at the edge of the world become legible.
-           The shapes learn what they are — and what they were made
-           to honor. The series ends where games begin.</p>
-        <p class="status"><span class="soon">Coming soon</span></p>
+        <p class="pitch"><span class="tag">On the box</span>
+          <b>BEYOND THE SCREEN!</b> The lights at the edge of the world are
+          WORDS, and they are about YOU! The final chapter, in more colours
+          than this console was ever supposed to have!</p>
+        <p class="truth"><span class="tag">In the cartridge</span>
+          Nothing yet. The plan: the world gains colour and turns fluid, the
+          shapes learn what they are, and the one they lost is found again,
+          changed.</p>
+        <p class="status"><span class="soon">Planned</span></p>
       </div>
+      <div class="screen">
+        <div class="crt blank">NO SIGNAL</div>
+        <p class="crt-caption">Not started</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="arc">
+  <div class="container">
+    <h2>ONE CONSOLE, FOUR CARTRIDGES</h2>
+    <p class="lede">The console never changes. Each cartridge is as big as its era allowed,
+       and the world inside grows by exactly that much.</p>
+    <div class="scroll">
+    <table>
+      <tr><th></th><th>Stella Was Alone</th><th>Stella Was Together</th><th>Stella's Journey</th><th>Stella Was Aware</th></tr>
+      <tr><td>Cartridge</td><td>4K</td><td>8K, two banks</td><td>16K, four banks, its own RAM</td><td>ARM coprocessor</td></tr>
+      <tr><td>Cast</td><td>Two</td><td>Three</td><td>Four</td><td>Four, and echoes</td></tr>
+      <tr><td>The world</td><td>One screen, a black void</td><td>One screen, a sky, edges that join</td><td>Tall rooms that scroll</td><td>Colour everywhere</td></tr>
+      <tr><td>What is new</td><td>Jumping, and a friend's head</td><td>Sight: they have eyes</td><td>Touch: bodies are solid</td><td>Knowing what they are</td></tr>
+      <tr><td>Home</td><td colspan="3">A piece of the world in your colour. Everyone home at once finishes the room.</td><td>To be decided</td></tr>
+    </table>
     </div>
   </div>
 </section>
@@ -248,39 +349,25 @@ section{padding:2.8rem 0;border-top:1px solid var(--line)}
     <h2>CHASE THE BEAM</h2>
     <div class="beam-grid">
       <div class="beam-card">
-        <h3>One console, four eras</h3>
-        <p>Every game targets the same 1977 machine. Only the cartridge grows:
-           4K, then 8K, then 16K with RAM of its own, then a modern ARM
-           coprocessor. The Atari 2600
-           was built so the intelligence lives in the cart — and in this series,
-           so do the characters' minds.</p>
-      </div>
-      <div class="beam-card">
         <h3>Hardware as story</h3>
-        <p>"Stella" was the 2600's internal codename. The TIA chip drew each
-           scanline in real time, racing the electron beam across the tube.
-           Each game's constraints aren't limitations to hide — they're the
-           world the characters live in, and feel.</p>
+        <p>"Stella" was the 2600's internal codename. Its TIA chip draws each
+           scanline as the electron beam crosses the tube, with two sprites
+           and no memory of the picture. Each game's limits are the world its
+           characters live in.</p>
       </div>
       <div class="beam-card">
-        <h3>Honestly made</h3>
-        <p>Hand-written 6502 assembly, cycle-counted against the beam. Every
-           level and goal variant is proven completable by a build-time solver
-           before the ROM will even assemble. An open homage to Mike Bithell's
-           <em>Thomas Was Alone</em>, told entirely with original characters.</p>
+        <h3>Proved, not hoped</h3>
+        <p>Hand-written 6502 assembly, counted cycle by cycle against the
+           beam. A solver proves every room can be finished before the
+           cartridge will build, and every frame is checked to be the 262
+           lines a television expects.</p>
       </div>
-    </div>
-  </div>
-</section>
-
-<section id="features">
-  <div class="container">
-    <h2>INSIDE GAME 01</h2>
-    <div class="feat">
-      <div class="f"><b>Two worlds, one cart</b><span>Finish the story and the whole world turns upside down for ten more levels.</span></div>
-      <div class="f"><b>Two shapes, one exit</b><span>Stella jumps high; Alex fits low. Some doors only open when someone waits.</span></div>
-      <div class="f"><b>The endless game</b><span>Press SELECT until the sky glows ember. Random rooms, tightening clock, one number to beat.</span></div>
-      <div class="f"><b>4,096 bytes, honest</b><span>No bankswitching, no tricks the launch-era hardware couldn't do. 80 bytes to spare.</span></div>
+      <div class="beam-card">
+        <h3>An open homage</h3>
+        <p>To Mike Bithell's <em>Thomas Was Alone</em>, told with original
+           characters, and to the people who painted galaxies on the boxes
+           of games made of squares.</p>
+      </div>
     </div>
   </div>
 </section>
@@ -289,7 +376,10 @@ section{padding:2.8rem 0;border-top:1px solid var(--line)}
   <div class="container">
     <p>A RetroVerse Studios project · <a href="https://github.com/retroverse-studios/stellas-evolution">Source on GitHub</a></p>
     <p>Engine code MIT-licensed. Story, characters and text CC BY-NC-SA 4.0.
-       An homage to Mike Bithell's <em>Thomas Was Alone</em> — inspired by, not affiliated with.</p>
+       An homage to Mike Bithell's <em>Thomas Was Alone</em>: inspired by, not affiliated with.</p>
+    <p>The story, the characters and the series are Michael Borck's. The code, the rooms, the box
+       paintings and much of the text were made with the help of generative AI models, under his
+       direction. He reviews, edits and approves all of it.</p>
     <p>Atari® is a trademark of Atari Interactive, Inc. This is an independent homebrew work, not affiliated with or endorsed by Atari.</p>
   </div>
 </footer>
