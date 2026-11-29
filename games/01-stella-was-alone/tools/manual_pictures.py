@@ -149,13 +149,14 @@ def room_picture(cart, rec, background=0x00, remix=False):
         row = mirrored(rec[band], rec[12 + band], rec[24 + band])
         for dy in range(16):                     # a band is eight double-lines
             put_row(s, row, band * 16 + dy, sky if band < 3 else world)
-    goal_h = cart.sym["GOAL_H"] * 2
+    goal_h = cart.sym["GOAL_H"] * 2              # a home's y is this far above its
+    goal_d = cart.sym["GOAL_D"] * 2              # surface; it is drawn set into it
     heights, widths = cart.at("HeightTbl", 2), cart.at("WidthTbl", 2)
     stella, alex = 0x38, 0xCC
     place = 1 if remix else 0                    # the remix is the second set
     for ci in range(rec[60]):
         x, y = rec[65 + place * 4 + ci * 2], rec[66 + place * 4 + ci * 2] * 2
-        s.rect(x, y, 8, goal_h, stella if ci == 0 else alex)
+        s.rect(x, y + goal_h, 8, goal_d, stella if ci == 0 else alex)
     for ci in range(rec[60]):                    # each shape where it wakes
         s.rect(rec[61 + ci * 2], rec[62 + ci * 2] * 2, widths[ci], heights[ci] * 2,
                stella if ci == 0 else alex)

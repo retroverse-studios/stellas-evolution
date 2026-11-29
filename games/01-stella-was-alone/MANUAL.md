@@ -113,8 +113,8 @@ one that is, and nothing else: the new shape does not jump.
 
 ## HOW A ROOM WORKS
 
-Guide each shape into the small marker of its **own light** and stay
-there. Alex's light is always the **brighter** one; Stella's the deeper.
+Guide each shape onto its **own light**, the block of floor in its
+colour, and stay there. Alex's light is always the **brighter** one; Stella's the deeper.
 The world moves on only when every shape is standing on its own light
 **at the same time**. Nobody goes on ahead, and nobody is left behind.
 When they are, the room glows gold for a moment, and the next one comes.
@@ -124,10 +124,10 @@ the one that belongs to the shape you're controlling now. When a light
 holds steady, its owner is home. If you need a friend's head first, they
 can always step off and help: no order is ever locked.
 
-<img src="manual/pictures/room-01-awakening.png" width="320" alt="Room 1: Stella, a red block, on a grey floor; a low step with a red light on it; a column rising from the step; hollow windows in the darker grey sky">
+<img src="manual/pictures/room-01-awakening.png" width="320" alt="Room 1: Stella, a red block, on a grey floor; a low step with a red block set into it, her light; a column rising from the step; hollow windows in the darker grey sky">
 
 *Room 1 as the cartridge holds it. The red block is Stella and the green
-one Alex, each where it wakes. The solid bar in a shape's colour is its
+one Alex, each where it wakes. The block of floor in a shape's colour is its
 light. The darker grey at the top is sky.*
 
 Three things a room will not tell you:

@@ -1,6 +1,6 @@
 ROM := build/stella-was-alone.bin
 
-all: $(ROM) check
+all: $(ROM) check frames
 
 $(ROM): src/main.asm src/vcs.h src/text.inc src/tune.inc
 	@mkdir -p build
@@ -25,6 +25,13 @@ src/text.inc: tools/gentext.py
 # not only when the ROM happens to be out of date.
 check: $(ROM)
 	python3 tools/check_levels.py $(ROM) build/main.sym src/main.asm
+
+# Frame length: every frame of the story game, both ways up, and of the
+# endless game must be 262 lines (decision #68). It plays the cartridge
+# through on Game 3's headless console, which counts lines; about a
+# minute.
+frames: $(ROM)
+	python3 tools/check_frames.py $(ROM) build/main.sym
 
 run: $(ROM)
 	stella $(ROM)
@@ -55,4 +62,4 @@ pictures: $(ROM)
 clean:
 	rm -rf build
 
-.PHONY: all check run clean preview headless pictures
+.PHONY: all check frames run clean preview headless pictures

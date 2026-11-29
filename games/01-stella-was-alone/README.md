@@ -26,6 +26,34 @@ is the whole game.
 
 See [`../../docs/`](../../docs/) for the full design documents.
 
+## Status: v1.0-rc3-dev — homes set in, drawn true, 262 lines (2026-11-29)
+
+Three changes from decision #68, found while Game 3's prototypes were
+checked in other emulators.
+
+- **A home is set into its platform.** It was a small pad sitting on
+  top. Now it is a block of the platform in its owner's colour, 8
+  pixels wide and one band deep, from the surface down. It blinks and
+  holds steady as before, the rule for standing on it is unchanged,
+  and no level record changed. It looks like Game 2's and Game 3's
+  homes, which was the reason.
+- **Everyone is drawn where they stand.** The shapes were drawn 3
+  pixels right of their bodies (Alex 4, the lights 2). The TIA places
+  a sprite that far right of where the positioning routine is asked.
+- **Every frame is 262 lines.** The title ran 264, the story screens
+  265, play 263 and the closing screen 264. `tools/headless.py` never
+  counted a frame's lines. `make` now runs `tools/check_frames.py`,
+  which plays the story game through both ways up and 9,000 frames of
+  the endless game, and fails on any frame that is not 262 lines.
+  Vertical blank also gained three timer ticks from overscan, which
+  only waits: the endless game's heaviest frame had none to spare.
+- **Room:** 13 bytes free. RAM unchanged at 87 of 128.
+- **Checked:** `make` (the level proofs and the frame check), `make
+  headless`, Gopher2600 (the title, 262 lines) and a second emulator
+  (Stella at x 20 drawn at 20, her home at 56 drawn at 56).
+- **The manual's pictures are redrawn,** and its two sentences about
+  the light's shape are reworded.
+
 ## Status: v1.0-rc3-dev — polish: a glow, the turn, and ALONE (2026-11-25)
 
 Three pieces of polish (decision #40), paid for by a byte hunt.

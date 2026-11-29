@@ -78,7 +78,13 @@
 SCREEN_DU   = 96
 STELLA_H    = 9         ; tall red rectangle: 8px wide, 18 scanlines
 ALEX_H      = 3         ; flat green rectangle: 16px wide, 6 scanlines
-GOAL_H      = 3         ; goal markers: 8px wide, 6 scanlines
+GOAL_H      = 3         ; a level record's home y is this far above
+                        ; the surface the character stands on (it
+                        ; was the top of a pad three du deep)
+GOAL_D      = 8         ; a home is drawn set INTO its platform: 8px
+                        ; wide, from the standing surface down one
+                        ; band. A piece of the world in your colour,
+                        ; as Games 2 and 3 have it (decision #68)
 
 GRAV_LO     = $30       ; gravity 0.1875 du/frame^2
 MAXFALL     = 3         ; terminal fall speed, du/frame
@@ -273,16 +279,19 @@ Restart:                        ; console RESET arrives here with Y =
 
 MainLoop:
         SUBROUTINE
-        lda #2
-        sta VBLANK
+        sta WSYNC       ; VSYNC from a line's start, so the frame is
+        lda #2          ; the same length wherever in its line the
+        sta VBLANK      ; overscan timer ran out
         sta VSYNC
         sta WSYNC
         sta WSYNC
         sta WSYNC
         lda #0
         sta VSYNC
-        lda #44
-        sta TIM64T      ; ~37 scanlines of vertical blank
+        lda #47         ; 40 lines of vertical blank. Three timer
+        sta TIM64T      ; ticks came from overscan, which only waits:
+                        ; the endless game's heaviest frame had none
+                        ; to spare (decision #68)
 
         inc FrameCtr
         lda SWCHB       ; console RESET switch restarts
@@ -385,8 +394,8 @@ Overscan:
         sta PF2         ; beam is already on for the ~40 cycles of
                         ; kernel setup before the first WSYNC, so it
                         ; printed across the top of the screen
-        lda #34         ; one unit shorter: the WSYNC above took a
-        sta TIM64T      ; line; the pre-kernel WSYNC re-aligns
+        lda #30         ; 26 lines with the WSYNC that opens the
+        sta TIM64T      ; frame: 3 + 40 + 193 + 26 = 262 (#68)
 .waitOS:
         bit TIMINT
         bpl .waitOS
@@ -912,14 +921,14 @@ FlipG:
         sta Temp
         lda Quest
         beq .out
-        lda #160+96-GOAL_H
+        lda #160+96-GOAL_H-GOAL_D
         sec
         sbc Temp
         rts
 .out:
         lda Temp
         clc
-        adc #160
+        adc #160+GOAL_H         ; the standing surface: the home's top
         rts
 
 ; FireEdge: one fire-button edge detector for the title, the story
@@ -1610,18 +1619,22 @@ PlayExtras:
 
 PositionSprites:
         SUBROUTINE
-        lda CharX
-        ldx #0
-        jsr SetHorizPos
-        lda CharX+1
+        lda CharX               ; The TIA draws a player 3 pixels right
+        sec                     ; of where SetHorizPos is asked, a
+        sbc #3                  ; double-width one 4, and a missile 2.
+        ldx #0                  ; Until decision #68 nothing allowed for
+        jsr SetHorizPos         ; it, and everyone was drawn that far
+        lda CharX+1             ; right of where they stood
+        sec
+        sbc #4
         ldx #1
         jsr SetHorizPos
         lda GoalX
         ldx #2
-        jsr SetHorizPos
+        jsr MisPos
         lda GoalX+1
         ldx #3
-        jsr SetHorizPos
+        jsr MisPos
         sta WSYNC
         sta HMOVE
         ldx #6                  ; HMCLR must wait 24+ cycles
@@ -1631,6 +1644,13 @@ PositionSprites:
         sta HMCLR
         rts
 
+; MisPos: a missile, 2 pixels left. A home at the left wall comes
+; round from the right edge. Falls into SetHorizPos.
+MisPos:
+        sec
+        sbc #2
+        bcs SetHorizPos
+        adc #160
 ; A = x pixel (0-159), X = object (0=P0 1=P1 2=M0 3=M1)
 SetHorizPos:
         SUBROUTINE
@@ -1744,7 +1764,7 @@ GameKernel:
         txa                     ; goal marker 1 (missile 1)
         sec
         sbc GoalDY+1
-        cmp #GOAL_H
+        cmp #GOAL_D
         bcs .nm1
         lda #2
         bne .sm1
@@ -1771,7 +1791,7 @@ GameKernel:
         txa                     ; goal marker 0 (missile 0)
         sec
         sbc GoalDY
-        cmp #GOAL_H
+        cmp #GOAL_D
         bcs .nm0
         lda #2
         bne .sm0
@@ -1800,8 +1820,8 @@ TitleKernel:
         sta PF0
         sta PF1
         sta PF2
-        ldx #40                 ; the void above the mark
-        jsr BlankLines
+        ldx #39                 ; the void above the mark (one line less
+        jsr BlankLines          ; than forty: a line below runs long)
         ldy #0                  ; seven logo rows, 8 du each
         lda #8
         sta BandLine
@@ -1926,8 +1946,8 @@ WinKernel:
         jsr BlankLines
         lda #0
         sta ENAM1
-        ldx #64
-        jsr BlankLines
+        ldx #63                 ; (a line less than the header's sum: the
+        jsr BlankLines          ; digits' block runs a line over)
         rts
 
 ; BlankLines: X = how many scanlines of nothing
@@ -2049,8 +2069,8 @@ StoryKernel:
         beq .hold               ; stay on the blank row
         iny
 .hold:
-        cpx #SCREEN_DU
-        bne .sloop
+        cpx #SCREEN_DU-1        ; one du less than the screen: two of
+        bne .sloop              ; its lines run long, each a line more
         rts
 
 ; Per-band playfield colour, in record order (band 0 at the top), so
