@@ -56,6 +56,10 @@ character never held and never moving, looking for everyone else
 home. If it finds a way, the lesson can be skipped, and that is a
 failure. If it finds none in its limit,
 that is evidence and not proof: the search is not exhaustive.
+A room can also name who must not be able to get home alone ("alone":
+["Alex"]). That one is a proof, as far as it goes: everywhere the
+character can get to with nobody else moving is explored, and its home
+must not be among them.
 
 A FILM (--film N): room N's route played in the whole cartridge and
 saved as build/roomN.gif, to watch what the solver found.
@@ -565,6 +569,19 @@ def main():
         import genroom
         bad, room = 0, 0
         while True:
+            for who in genroom.ROOMS[a.lessons[room]].get("alone", []):
+                c = NAMES.index(who)
+                print(f"room {room + 1}: can {who} get home alone?", flush=True)
+                start = p.snap()
+                found, _, _ = solo_places(p, c)
+                p.restore(start)
+                hy, hl, hr = p.sc("HomeYW", c), p.sc("HomeLW", c), p.sc("HomeRW", c)
+                home = [q for q in found if q[1] == hy and q[2] >= 4 and q[0] < hr and q[0] + p.width[c] > hl]
+                if home:
+                    bad += 1
+                    print(f"  YES, and it should not: {', '.join(found[home[0]][1])}")
+                else:
+                    print(f"  no: not from any of the {len(found):,} places it can get to with nobody else moving")
             for who in genroom.ROOMS[a.lessons[room]].get("needs", []):
                 print(f"room {room + 1}: looking for a way to finish without {who}", flush=True)
                 start = p.snap()

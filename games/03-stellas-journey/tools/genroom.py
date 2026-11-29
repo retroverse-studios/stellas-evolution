@@ -202,13 +202,46 @@ BIGGER = {
 }
 
 # ---------------------------------------------------------------------
-# Room 2, a DRAFT, until the solver can prove a room that needs
-# blocking. The three start side by side on the floor, Alex nearest
-# the way up, so the first step anyone takes finds that bodies are
-# solid now (#53). A stepped pyramid of 8 du ledges climbs to Alex's
+# Room 2, "In the Way". The three start side by side on the floor,
+# Alex nearest the way up, so the first step anyone takes finds that
+# bodies are solid now (#53). A stepped pyramid of 8 du ledges climbs to Alex's
 # home at its top, with Marcus's 16 du above that and Stella's 16 above
 # his: with Alex home, the others go up over his head.
 # ---------------------------------------------------------------------
+# ---------------------------------------------------------------------
+# Room 3, "Shoulders": Alex and Stella can't get home alone.
+#
+# Alex's home is a ledge 16 du above a step, and his jump is 10. With
+# Stella standing on the step, her head is the stair. (They can swap
+# places on the step: if Alex jumps with Stella on his head she drops
+# and he lands on hers. The solver found that.)
+# Marcus's home is a pair of ledges 8 du above Alex's. He gets there by
+# himself: the step, Alex's ledge, his own.
+# Stella's is a pair 24 du above Marcus's: from his ledge her jump is
+# 3 du short, and from his head, when he is home, it reaches.
+#
+# `make lessons` proves the two can't do it alone. (The first version
+# had Marcus's pair 16 du over the floor, and the solver walked Alex up
+# it by himself: step, Marcus's ledge, home, 8 du at a time.)
+# ---------------------------------------------------------------------
+THREE = {
+    "boxes": {
+        "ground": (0, 160, 248, 256),
+        "step": (72, 88, 240, None),
+        "home_a": (72, 88, 224, None),
+        "hm_l": (24, 40, 216, None), "hm_r": (120, 136, 216, None),
+        "hs_l": (24, 40, 192, None), "hs_r": (120, 136, 192, None),
+        "far": (40, 120, 8, None),
+    },
+    "homes": [("hs_l", "hs_r"), "home_a", ("hm_l", "hm_r")],
+    "spawns": [(104, "ground"), (72, "step"), (140, "ground")],   # Stella, Alex, Marcus
+    "sky": [0] * 16 + [2] * 16,
+    "walls": False,
+    "late_colour": False,
+    "corrupt": {},
+    "alone": ["Stella", "Alex"],                    # who must not be able to get home alone
+}
+
 SECOND = {
     "boxes": {
         "ground": (0, 160, 248, 256),
@@ -295,7 +328,7 @@ GATE_B = {
 }
 
 ROOMS = {"climb": CLIMB, "static": STATIC, "gated": GATED, "beyond": BEYOND, "bigger": BIGGER,
-         "second": SECOND, "trap": TRAP, "gate_a": GATE_A, "gate_b": GATE_B}
+         "second": SECOND, "three": THREE, "trap": TRAP, "gate_a": GATE_A, "gate_b": GATE_B}
 
 
 def consts(asm_path):
@@ -360,10 +393,25 @@ def build(room, c):
             for px in list(range(col * 4, col * 4 + 4)) + list(range(156 - col * 4, 160 - col * 4)):
                 assert px in covered, f"band {b}: pixel {px} is drawn but no box is solid there"
 
+    def home_box(name):
+        """A home is a ledge, or a pair of them at one height (the
+        playfield is mirrored, so a home off the centre has a twin).
+        Its box runs from the left of one to the right of the other:
+        nobody can stand in the gap between them."""
+        if isinstance(name, str):
+            return boxes[name]
+        (a0, a1, t, _), (b0, b1, tb, _) = boxes[name[0]], boxes[name[1]]
+        assert t == tb, f"{name}: a home's two ledges are not at one height"
+        return min(a0, b0), max(a1, b1), t, None
+
+    def home_cols(name):
+        names = [name] if isinstance(name, str) else name
+        return set().union(*(columns(boxes[n][0], boxes[n][1]) for n in names))
+
     for name in room["homes"]:
-        x0, x1, t, _ = boxes[name]
+        x0, x1, t, _ = home_box(name)
         hb = t // 8
-        if draw[hb] != columns(x0, x1):
+        if draw[hb] != home_cols(name):
             sys.exit(f"genroom: band {hb} is {name}'s lamp, and draws more than {name}")
         if static[hb]:
             sys.exit(f"genroom: band {hb} is both a lamp and corruption")
@@ -389,7 +437,7 @@ def build(room, c):
                 sys.exit(f"genroom: band {b} draws the screen's edge, where the gate is")
             if sw and b == boxes[sw[0]][2] // 8:
                 sys.exit(f"genroom: band {b} is the switch's colour, and the gate's")
-            if b in [boxes[h][2] // 8 for h in room["homes"]]:
+            if b in [home_box(h)[2] // 8 for h in room["homes"]]:
                 sys.exit(f"genroom: band {b} is a lamp, and the gate's")
 
     grown = set(room.get("grown", ()))
@@ -430,7 +478,7 @@ def build(room, c):
 
     homes = []
     for ci, name in enumerate(room["homes"]):
-        x0, x1, t, _ = boxes[name]
+        x0, x1, t, _ = home_box(name)
         homes.append((t - c[(NAMES[ci], "H")], x0, x1, t // 8))
     spawns = []
     for ci, (x, name) in enumerate(room["spawns"]):

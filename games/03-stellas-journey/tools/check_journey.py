@@ -179,60 +179,42 @@ def main():
     g.next_room()                                    # to the first frame the stick is live
     c.that("in frames of 262 lines, everyone drawn right", not g.timing and not g.bad, f"{g.timing[:3]} {g.bad[:2]}")
 
-    print("room 2 can be finished (a draft room)")
-    start = g.r.frame
-    home = g.play_route(routes.get("1", []))
-    mask = g.r.r("HomeMask")
-    c.that("the solver's route for room 2 ends with all three standing home", home and mask == 0b0111,
-           f"HomeMask {mask:04b}; feet {[g.feet(i) for i in range(3)]}: run `make routes`")
-    print(f"  ({len(routes.get('1', []))} moves, {(g.r.frame - start) / 60:.0f} seconds of play)")
-    g.next_room()
-
-    print("room 3 can be finished (a draft room): Flicker joins, and the static")
-    c.that("the cast is four: Flicker is here",
-           g.room() == 2 and g.cast() == [0, 1, 2, 3] and g.here() == 15 and g.x(FLICKER) == 120,
-           f"room {g.room()}, cast {g.cast()}, Here {g.here():04b}, Flicker x {g.x(FLICKER)}")
-    rows, srcs = g.picture()
-    start = g.r.frame
-    home = g.play_route(routes.get("2", []))
-    mask = g.r.r("HomeMask")
-    c.that("the solver's route for room 3 ends with all four standing home", home and mask == 0b1111,
-           f"HomeMask {mask:04b}; feet {[g.feet(i) for i in range(4)]}: run `make routes`")
-    c.that("and nobody touched the static on the way", g.r.r("BackN") == 0, f"sent back {g.r.r('BackN')} times")
-    print(f"  ({len(routes.get('2', []))} moves, {(g.r.frame - start) / 60:.0f} seconds of play)")
-    g.next_room()
-
-    print("rooms 4 and 5 can be finished (a draft stage): a gate and two switches")
-    c.that("the stage begins in its first room, the four on its floor, the gate shut",
-           g.room() == 3 and g.here() == 15 and g.sc("OnSwW") == 0
-           and [(g.x(i), g.feet(i)) for i in range(4)] == [(8, 248), (32, 248), (20, 248), (52, 248)],
-           f"room {g.room()}, {[(g.x(i), g.feet(i)) for i in range(4)]}")
-    start, seen = g.r.frame, []
-    for mv in routes.get("3", []):
-        if g.done():
-            break
-        g.play(mv)
-        at = (g.room(), g.here())
-        if not seen or seen[-1] != at:
-            seen.append(at)
-    g.settle()
-    mask = g.r.r("HomeMask")
-    c.that("the solver's route ends in the second room with all four standing home",
-           g.done() and g.room() == 4 and mask == 0b1111 and g.here() == 15,
-           f"room {g.room()}, HomeMask {mask:04b}, Here {g.here():04b}: run `make routes`")
-    through = [h for rm, h in seen if rm == 4]
-    c.that("they went through the gate one at a time, the view going back for each",
-           len(seen) >= 7 and through and through[-1] == 15 and all(bin(b_).count("1") > bin(a_).count("1")
-                                                                    for a_, b_ in zip(through, through[1:])),
-           f"{[(rm, format(h, '04b')) for rm, h in seen]}")
-    c.that("every frame 262 lines, the frames of the gate too", not g.timing, f"{g.timing[:3]}")
-    print(f"  ({len(routes.get('3', []))} moves, {(g.r.frame - start) / 60:.0f} seconds of play)")
-    g.next_room()
+    # the rest, room after room: each route replayed, each ending with everyone home
+    while g.room() != 0:
+        room, cast = g.room(), g.cast()
+        gated = g.gate_to(room) != 255
+        static = g.sc("PlainW") == 0xFF
+        what = "two rooms joined by a gate" if gated else "the static" if static else ""
+        print(f"room {room + 1} can be finished" + (f": {what}" if what else ""))
+        start, back0, seen = g.r.frame, g.r.r("BackN"), []
+        for mv in routes.get(str(room), []):
+            if g.done():
+                break
+            g.play(mv)
+            at = (g.room(), g.here())
+            if not seen or seen[-1] != at:
+                seen.append(at)
+        g.settle()
+        mask, want = g.r.r("HomeMask"), sum(1 << ci for ci in cast)
+        c.that(f"the solver's route ends with all {len(cast)} standing home",
+               g.done() and mask == want and g.here() == want,
+               f"room {g.room() + 1}, HomeMask {mask:04b}, Here {g.here():04b}: run `make routes`")
+        if gated:
+            through = [h for rm, h in seen if rm != room]
+            c.that("they went through the gate one at a time, the view going back for each",
+                   g.room() == g.gate_to(room) and len(seen) >= 7 and through and through[-1] == want
+                   and all(bin(y_).count("1") > bin(x_).count("1") for x_, y_ in zip(through, through[1:])),
+                   f"{[(rm, format(h, '04b')) for rm, h in seen]}")
+        if static:
+            c.that("and nobody touched the static on the way", g.r.r("BackN") == back0,
+                   f"sent back {g.r.r('BackN') - back0} times")
+        c.that("in frames of 262 lines, the frames of a gate too", not g.timing, f"{g.timing[:3]}")
+        print(f"  ({len(routes.get(str(room), []))} moves, {(g.r.frame - start) / 60:.0f} seconds of play)")
+        g.next_room()
     c.that("after the last room's glow, room 1 again: the three on the totem, Flicker gone",
-           g.room() == 0 and [(g.x(i), g.feet(i)) for i in range(3)] == [(76, 184), (72, 216), (76, 200)]
+           [(g.x(i), g.feet(i)) for i in range(3)] == [(76, 184), (72, 216), (76, 200)]
            and g.cast() == [0, 1, 2] and g.x(FLICKER) == 200,
-           f"room {g.room()}, {[(g.x(i), g.feet(i)) for i in range(4)]}")
-    c.that("in frames of 262 lines", not g.timing, f"{g.timing[:3]}")
+           f"room {g.room() + 1}, {[(g.x(i), g.feet(i)) for i in range(4)]}")
 
     print("bodies are solid")
     g = Game(rom, sym)

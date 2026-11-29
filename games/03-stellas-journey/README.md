@@ -56,17 +56,12 @@ decision #69.
 - **The finish,** as in Games 1 and 2. When everyone is home at once
   the lamps hold, the sky glows gold and fades, and the next room
   loads with the cast at its start.
-- **Room 2 is a draft.** The three start side by side on the floor,
-  so the first step finds that bodies are solid. A stepped pyramid
-  climbs to the homes.
-- **Room 3 is a draft too:** prototype 2's static room. Flicker joins
-  the cast here, and the only way up is through the static, riding
-  Flicker.
-- **Rooms 4 and 5 are a draft stage:** two rooms joined by a gate.
-  The four start in the first and the homes are in the second. One
-  holds the first room's switch while the others go through, Flicker
-  holds the second room's, and the one left behind follows. After it,
-  room 1 comes round again.
+- **The rooms** are planned in `ROOMS.md`: ten, easy first. Three are
+  built: "A Bigger World", "In the Way" (the three start in a row, and
+  the first step bumps a friend) and "Shoulders" (Alex and Stella
+  can't get home alone). The static room, where Flicker joins, and a
+  stage of two rooms joined by a gate are drafts, standing in for
+  rooms 5 and 7. After the last, room 1 comes round again.
 
 Play `build/journey.bin` in Stella (`make run`). `make` builds it and
 runs `tools/check_journey.py`: the opening, the cast, a route for

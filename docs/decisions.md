@@ -3787,3 +3787,51 @@ Gopher2600 and a second emulator count 262 lines.
 tables are about 600 bytes of it for five rooms, so they will need to
 move, or the rules to be trimmed, at around eight rooms.
 
+## 73. Game 3: the Room List, and Room 3
+
+**Status:** DECIDED (2026-11-29) as a plan the author can change:
+`games/03-stellas-journey/ROOMS.md`. Rooms 1 to 3 are built.
+
+**The list.** Ten rooms, following the creative brief's beats, each
+teaching one thing before a later room combines it (#69): the tall
+world, touch, heads, the static, Flicker, the stack, a gate and a
+switch, Flicker's switch and the edges, everything together, and the
+last gate, which only Flicker can hold open. Then an epilogue with
+three and the closing screen. `ROOMS.md` also lists the narration
+before each room, as drafts for the author to rewrite.
+
+**A room goes in when** the solver's route replays in the whole
+cartridge, it has no obvious dead end, and, if it teaches a move, it
+can't be finished without it.
+
+**Room 3, "Shoulders,"** is the first room designed against the tools.
+Alex and Stella must not be able to get home alone.
+
+- The first version failed that. Alex's home was meant to need a
+  tower of two. The solver walked him up by himself: the step,
+  Marcus's home ledge, his own, 8 du at a time. Nobody had noticed
+  the three ledges made a stair.
+- So `make lessons` gained a second kind of lesson: a room names who
+  must not get home alone, and everywhere that character can get to
+  with nobody else moving is explored. Its home must not be there.
+  Unlike the search for a way to finish without Flicker, this one is
+  a proof, as far as it goes.
+- The second version passes: 184 places for Stella and 76 for Alex,
+  and neither's home among them. No dead ends.
+- The solver also showed the tower of two was never needed: Stella
+  can stand on the step for Alex. And it found a move nobody
+  designed: if Alex jumps with Stella on his head she drops, and he
+  lands on hers. The room is named for what it turned out to teach.
+
+**A home can be a pair of ledges.** The playfield is mirrored, so a
+home off the centre has a twin. Both light, and standing on either
+counts. It needed no change to the game: the home's box runs from
+the left of one to the right of the other, and nobody can stand in
+the gap.
+
+**The rules' bank is the next limit.** Six rooms leave it 150 bytes.
+About 75 bytes a room are tables that are only copied when a room is
+entered (its BandStart, homes, spawns), and those can move to bank 0
+with the code that copies them. That is the next engine job, before
+room 4.
+

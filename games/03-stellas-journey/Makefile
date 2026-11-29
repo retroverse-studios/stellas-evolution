@@ -4,7 +4,7 @@ ROM3 := build/proto3.bin
 ROM4 := build/proto4.bin
 GAME := build/journey.bin
 # the game's rooms, in order (tools/genroom.py has what each one is)
-WORLD := bigger second static gate_a gate_b
+WORLD := bigger second three static gate_a gate_b
 
 all: $(GAME) checkgame $(ROM) check $(ROM2) check2 $(ROM3) check3 $(ROM4) check4
 
