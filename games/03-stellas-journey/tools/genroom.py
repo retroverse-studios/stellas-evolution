@@ -144,7 +144,89 @@ BEYOND = {
     "gate": ("left", GATE_TOP),
 }
 
-ROOMS = {"climb": CLIMB, "static": STATIC, "gated": GATED, "beyond": BEYOND}
+# ---------------------------------------------------------------------
+# The game's rooms (src/journey.asm).
+#
+# Room 1, "A Bigger World". Its bottom screen is Game 2's last floor,
+# "Where They Meet": the totem, with the three standing home on it,
+# which is the picture Game 2 closed on (#15: a game opens where the
+# last one closed). "old_homes" are the totem's three ledges, lit in
+# their owners' colours while the opening holds. Then the room grows:
+# every box in "grown" is left out of the playfield's first version,
+# which the opening shows, and drawn in the other three. They are solid
+# all along; nobody moves until they are drawn.
+#
+# What grows is a ladder of 8 du steps, centre and arms by turns, from
+# the floor through the totem and on up to a landing and the new homes,
+# stacked as a second totem near the top: Alex's, then Marcus's 16 du
+# above it, then Stella's 16 above that. Anyone climbs the ladder
+# alone; Alex, whose jump is 10 du, can go no higher than his own home.
+# Far above, out of reach, are structures nobody can read yet.
+# ---------------------------------------------------------------------
+def _ladder(bands, skip=()):
+    out = {}
+    for b in bands:
+        if b in skip:
+            continue
+        if b % 2:                                   # odd bands: the centre
+            out[f"l{b}"] = (72, 88, b * 8, None)
+        else:                                       # even bands: the arms
+            out[f"l{b}a"] = (56, 72, b * 8, None)
+            out[f"l{b}b"] = (88, 104, b * 8, None)
+    return out
+
+
+_GROWN = _ladder(range(14, 31), skip=(18, 23, 25, 27))
+_GROWN.update({"land_a": (32, 72, 144, None), "land_b": (88, 128, 144, None),   # band 18, a landing
+               "home_m": (76, 84, 88, None), "home_s": (76, 84, 72, None),
+               "far_a": (16, 64, 24, None), "far_b": (96, 144, 24, None), "far_c": (40, 120, 8, None)})
+BIGGER = {
+    "boxes": dict({
+        "ground": (0, 160, 248, 256),
+        "totem_s": (48, 112, 184, None),            # Stella's ledge in Game 2
+        "totem_m": (72, 88, 200, None),             # Marcus's
+        "totem_a": (72, 88, 216, None),             # Alex's
+        "stone_a": (0, 8, 192, None), "stone_b": (152, 160, 192, None),
+        "home_a": (72, 88, 104, None),              # band 13: the ladder's top step
+    }, **_GROWN),
+    "grown": sorted(_GROWN) + ["home_a"],
+    "old_homes": ["totem_s", "totem_a", "totem_m"],  # Stella, Alex, Marcus
+    "homes": ["home_s", "home_a", "home_m"],
+    # the three wake where Game 2 left them: standing home on the totem
+    "spawns": [(76, "totem_s"), (72, "totem_a"), (76, "totem_m")],
+    "sky": [0] * 16 + [2] * 16,
+    "walls": False,
+    "late_colour": False,
+    "corrupt": {},
+}
+
+# ---------------------------------------------------------------------
+# Room 2, a DRAFT, until the solver can prove a room that needs
+# blocking. The three start side by side on the floor, Alex nearest
+# the way up, so the first step anyone takes finds that bodies are
+# solid now (#53). A stepped pyramid of 8 du ledges climbs to Alex's
+# home at its top, with Marcus's 16 du above that and Stella's 16 above
+# his: with Alex home, the others go up over his head.
+# ---------------------------------------------------------------------
+SECOND = {
+    "boxes": {
+        "ground": (0, 160, 248, 256),
+        "p30": (48, 112, 240, None), "p29": (56, 104, 232, None), "p28": (64, 96, 224, None),
+        "home_a": (72, 88, 216, None),
+        "home_m": (76, 84, 200, None),
+        "home_s": (76, 84, 184, None),
+        "far": (40, 120, 8, None),
+    },
+    "homes": ["home_s", "home_a", "home_m"],
+    "spawns": [(8, "ground"), (32, "ground"), (20, "ground")],   # Stella, Alex, Marcus
+    "sky": [0] * 16 + [2] * 16,
+    "walls": False,
+    "late_colour": False,
+    "corrupt": {},
+}
+
+ROOMS = {"climb": CLIMB, "static": STATIC, "gated": GATED, "beyond": BEYOND, "bigger": BIGGER,
+         "second": SECOND}
 
 
 def consts(asm_path):
@@ -241,11 +323,21 @@ def build(room, c):
             if b in [boxes[h][2] // 8 for h in room["homes"]]:
                 sys.exit(f"genroom: band {b} is a lamp, and the gate's")
 
-    variants = 4 if (cor or room.get("four")) else 1
+    grown = set(room.get("grown", ()))
+    before = [set() for _ in range(BANDS)]         # the playfield before the room grows
+    for name, (x0, x1, top, bot) in boxes.items():
+        if name not in grown:
+            for b in ([top // 8] if bot is None else range(top // 8, bot // 8)):
+                before[b] |= columns(x0, x1)
+    for name in room.get("old_homes", ()):
+        x0, x1, t, _ = boxes[name]
+        if before[t // 8] != columns(x0, x1):
+            sys.exit(f"genroom: band {t // 8} is {name}'s lamp in the opening, and draws more")
+    variants = 4 if (cor or grown or room.get("four")) else 1
     pf0, pf1, pf2 = [], [], []
     for v in range(variants):
         for b in range(BANDS):
-            cols = set(draw[b])
+            cols = set(before[b] if grown and v == 0 else draw[b])
             if static[b]:                         # half the static's columns lit
                 lit = sorted(static[b])
                 cols |= set(random.Random(b * 4 + v).sample(lit, len(lit) // 2))
@@ -287,7 +379,8 @@ def build(room, c):
                 right=right, band_start=band_start, solids=solids, homes=homes,
                 spawns=spawns, draw=draw, static=static, variants=variants,
                 corrupt=corrupt, cor_bands=cor_bands, switch=swt, gate=gate,
-                gate_bands=gate_bands)
+                gate_bands=gate_bands,
+                old_bands=[boxes[n][2] // 8 for n in room.get("old_homes", ())])
 
 
 def row(label, vals, fmt="{:d}"):
@@ -398,14 +491,31 @@ def emit_world(rs, kpath, ppath):
           f"SOLID_BOT = {max((b for _, b in solids), default=0)}",
           f"MAX_SOLIDS = {max(len(r['solids']) for r in rs)}"]
     r0 = rs[0]
+    pad = lambda v: (list(v) + [0, 0, 0, 0])[:4]   # a cast of fewer than four
     p += ["; homes, in room 0: the CharY a character stands at, the ledge's x extent, its band",
-          row("HomeY:", [hm[0] for hm in r0["homes"]]),
-          row("HomeL:", [hm[1] for hm in r0["homes"]]),
-          row("HomeR:", [hm[2] for hm in r0["homes"]])]
-    k += [row("HomeBand:", [hm[3] for hm in r0["homes"]]),
-          row("SpawnX:", [s_[0] for s_ in r0["spawns"]]),
-          row("SpawnY:", [s_[1] for s_ in r0["spawns"]])]
-    cz = r0["corrupt"]
+          row("HomeY:", pad(hm[0] for hm in r0["homes"])),
+          row("HomeL:", pad(hm[1] for hm in r0["homes"])),
+          row("HomeR:", pad(hm[2] for hm in r0["homes"]))]
+    k += [row("HomeBand:", pad(hm[3] for hm in r0["homes"])),
+          row("SpawnX:", pad(s_[0] for s_ in r0["spawns"])),
+          row("SpawnY:", pad(s_[1] for s_ in r0["spawns"]))]
+    if r0["old_bands"]:
+        k += ["; the opening: Game 2's homes, lit until the room grows",
+              row("OldBand:", r0["old_bands"])]
+        p += [row("OldBand1:", r0["old_bands"])]
+    # every room's homes, spawns and where its opening pan starts (the
+    # game copies a room's homes into the Superchip when it loads it)
+    pad255 = lambda v: (list(v) + [255] * 4)[:4]   # no home: band 255, which is skipped
+    hs = lambda k_, f=pad: [v for r in rs for v in f(hm[k_] for hm in r["homes"])]
+    p += ["; every room's homes and spawns, four to a room, and the view its",
+          "; opening pan starts from (its homes, or as near as the room lets it)",
+          row("HomeYs:", hs(0)), row("HomeLs:", hs(1)), row("HomeRs:", hs(2)),
+          row("HomeBands:", hs(3, pad255)),
+          row("SpawnXs:", [v for r in rs for v in pad(s_[0] for s_ in r["spawns"])]),
+          row("SpawnYs:", [v for r in rs for v in pad(s_[1] for s_ in r["spawns"])]),
+          row("PanTops:", [max(0, min(160, min([hm[3] * 8 for hm in r["homes"]] or [0]) - 40)) for r in rs]),
+          row("BandAt:", band_at)]
+    cz = r0["corrupt"] or [(0, 0, 255, 0)]         # no static: a box nothing touches
     p += ["; the corruption, in room 0: boxes nobody stands on",
           f"COR_N = {len(cz)}",
           f"COR_TOP = {min(b[2] for b in cz)}",
@@ -416,7 +526,9 @@ def emit_world(rs, kpath, ppath):
     sp_at = []
     for i, r in enumerate(rs):
         sp_at.append(len(sp))
-        own = set(r["cor_bands"]) | {r["switch"][3]} | ({hm[3] for hm in r["homes"]} if i == 0 else set())
+        own = set(r["cor_bands"]) | {hm[3] for hm in r["homes"]}
+        if r["switch"]:
+            own.add(r["switch"][3])
         sp += sorted(own) + [255]
     p += ["; each room's coloured bands (static, switch, homes), then 255: what",
           "; turns grey again when the room is left",
@@ -426,21 +538,23 @@ def emit_world(rs, kpath, ppath):
           "CorBands:   .byte " + ",".join(str(v) for r in rs for v in r["cor_bands"] + [255]),
           "CorBandsAt: .byte " + ",".join(str(sum(len(q["cor_bands"]) + 1 for q in rs[:i]))
                                           for i in range(len(rs)))]
-    for r in rs:
-        assert r["switch"] and r["gate"], "prototype 4: every room has a switch and a gate"
+    nosw = (0, 0, 0, 255, 0)                       # no switch: nobody's feet are at y 0
+    sws = [r["switch"] or nosw for r in rs]
+    gates = [r["gate"] for r in rs]
     p += ["; each room's switch: the feet's y on it, its x extent, its band,",
           "; and 1 if only Flicker holds it",
-          row("SwTop:", [r["switch"][0] for r in rs]), row("SwL:", [r["switch"][1] for r in rs]),
-          row("SwR:", [r["switch"][2] for r in rs]), row("SwBand:", [r["switch"][3] for r in rs]),
-          row("SwFlick:", [r["switch"][4] for r in rs]),
+          "; (a room without one: band 255, which the game skips)",
+          row("SwTop:", [w[0] for w in sws]), row("SwL:", [w[1] for w in sws]),
+          row("SwR:", [w[2] for w in sws]), row("SwBand:", [w[3] for w in sws]),
+          row("SwFlick:", [w[4] for w in sws]),
           "; each room's gate: 1 on the right, 0 on the left, and the ball's x",
-          row("GateSide:", [1 if r["gate"][0] == "right" else 0 for r in rs]),
+          row("GateSide:", [1 if g and g[0] == "right" else 0 for g in gates]),
           "; (SetHorizPos's x for the ball, which the TIA draws two pixels right",
           "; of it: 154 is pixel 156, and 158 is pixel 0)",
-          row("GateBallX:", [154 if r["gate"][0] == "right" else 158 for r in rs]),
-          f"GATE_TOP = {rs[0]['gate'][1]}",
+          row("GateBallX:", [154 if g and g[0] == "right" else 158 for g in gates]),
+          f"GATE_TOP = {next((g[1] for g in gates if g), 224)}",
           "RoomHiTbl1: .byte " + ",".join(f">Room{i}PF0" for i in range(len(rs)))]
-    assert len({r["gate"][1] for r in rs}) == 1, "prototype 4: every gate the same height"
+    assert len({g[1] for g in gates if g}) <= 1, "every gate the same height"
     k.append("")
     p.append("")
     open(kpath, "w").write("\n".join(k))

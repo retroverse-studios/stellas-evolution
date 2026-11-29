@@ -30,6 +30,16 @@ MAX_SOLIDS = 1
 HomeY:      .byte 31,5,66,20
 HomeL:      .byte 48,48,64,72
 HomeR:      .byte 112,112,96,88
+; every room's homes and spawns, four to a room, and the view its
+; opening pan starts from (its homes, or as near as the room lets it)
+HomeYs:     .byte 31,5,66,20,0,0,0,0
+HomeLs:     .byte 48,48,64,72,0,0,0,0
+HomeRs:     .byte 112,112,96,88,0,0,0,0
+HomeBands:  .byte 5,1,9,3,255,255,255,255
+SpawnXs:    .byte 20,60,76,120,0,0,0,0
+SpawnYs:    .byte 239,245,226,244,0,0,0,0
+PanTops:    .byte 0,0
+BandAt:     .byte 0,33
 ; the corruption, in room 0: boxes nobody stands on
 COR_N = 1
 COR_TOP = 112
@@ -47,6 +57,7 @@ CorBands:   .byte 14,255,255
 CorBandsAt: .byte 0,2
 ; each room's switch: the feet's y on it, its x extent, its band,
 ; and 1 if only Flicker holds it
+; (a room without one: band 255, which the game skips)
 SwTop:      .byte 200,216
 SwL:        .byte 64,56
 SwR:        .byte 96,104

@@ -38,6 +38,43 @@ on the homes at the top, then pans down to the cast; fire skips the
 hold. There is no goal yet: the homes light up, and nothing happens
 when everyone is home.
 
+## The game: the opening and room 1 (2026-11-29)
+
+`src/journey.asm` is the game itself, on the prototypes' engine. See
+decision #69.
+
+- **The opening** holds on Game 2's last picture: the totem, with the
+  three standing home on it. Then the totem's lamps go out, the room
+  grows a ladder, and the view climbs to the new homes, the first
+  scroll in the series. It comes back down and the stick is live.
+  Fire skips it.
+- **Room 1, "A Bigger World."** The totem is the bottom screen of a
+  taller room. A ladder of small steps climbs through it to three new
+  homes, stacked near the top.
+- **A cast of three.** Flicker isn't met yet, and down and fire
+  passes over it.
+- **The finish,** as in Games 1 and 2. When everyone is home at once
+  the lamps hold, the sky glows gold and fades, and the next room
+  loads with the cast at its start.
+- **Room 2 is a draft.** The three start side by side on the floor,
+  so the first step finds that bodies are solid. A stepped pyramid
+  climbs to the homes. After it, room 1 comes round again.
+
+Play `build/journey.bin` in Stella (`make run`). `make` builds it and
+runs `tools/check_journey.py`: the opening, the cast, a route for
+each room played in the cartridge, the finish, and a soak.
+
+**The solver** (`tools/solve.py`, `make routes`) finds a way to finish
+each room by playing the cartridge's own rules, without drawing, so
+it has no model of the physics to drift from the game's. Its routes
+are kept in `tools/routes.json`, and `make` replays them in the whole
+cartridge: that replay is the proof a room can be finished. It knows
+walking, jumping, heads and blocking so far.
+
+Not yet: a title, narration, an ending, sound, and in the solver
+Flicker, the static, switches, and proofs that something can't be
+done.
+
 ## Prototype 4: a gate and a switch (done)
 
 Prototype 3 in two rooms. Room 0 is the static room. Room 1, "beyond",
@@ -110,3 +147,7 @@ Flicker's head, and jump with Flicker from the rung's inner end.
 | `src/proto4.asm` | Prototype 4: two rooms, a gate and a switch |
 | `src/world4.inc`, `src/world4p.inc` | Its two rooms, split as prototype 3's room is |
 | `tools/check_proto4.py` | Prototype 4's own checks, and a soak across both rooms |
+| `src/journey.asm` | The game |
+| `src/world.inc`, `src/worldp.inc` | Its rooms, made by `tools/genroom.py` |
+| `tools/check_journey.py` | The game's checks, and each room's route played in the cartridge |
+| `tools/solve.py`, `tools/routes.json` | The solver, and the route it found for each room |

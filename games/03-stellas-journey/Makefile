@@ -2,8 +2,38 @@ ROM := build/proto1.bin
 ROM2 := build/proto2.bin
 ROM3 := build/proto3.bin
 ROM4 := build/proto4.bin
+GAME := build/journey.bin
 
-all: $(ROM) check $(ROM2) check2 $(ROM3) check3 $(ROM4) check4
+all: $(GAME) checkgame $(ROM) check $(ROM2) check2 $(ROM3) check3 $(ROM4) check4
+
+# THE GAME (src/journey.asm), on the prototypes' engine. Its rooms'
+# drawing tables go to bank 0 and their physics tables to bank 1.
+src/world.inc src/worldp.inc: tools/genroom.py src/journey.asm
+	python3 tools/genroom.py src/journey.asm src/world.inc src/worldp.inc --world bigger second
+
+$(GAME): src/journey.asm src/world.inc src/worldp.inc src/vcs.h
+	@mkdir -p build
+	cd src && dasm journey.asm -f3 -v0 -o../$(GAME) -l../build/journey.lst -s../build/journey.sym
+	@size=$$(wc -c < $(GAME)); \
+	if [ $$size -ne 16384 ]; then \
+		echo "ERROR: ROM is $$size bytes, expected 16384 (F6 = 4 x 4K)"; \
+		rm -f $(GAME); exit 1; \
+	fi
+
+# The game's checks: the opening, the cast, a route that finishes
+# every room played in the cartridge, and a soak. The build fails if a
+# room's route does not end with everyone home.
+checkgame: $(GAME)
+	python3 tools/check_journey.py $(GAME) build/journey.sym
+
+# Find a route through every room again (tools/solve.py), and keep
+# them in tools/routes.json for `checkgame` to play. Needed after a
+# room or the rules change; not part of `make`, which only replays.
+routes: $(GAME)
+	python3 tools/solve.py $(GAME) build/journey.sym
+
+run: $(GAME)
+	stella $(GAME)
 
 # Prototype 1, the tall room (decision #61). The room's playfield and
 # boxes are generated from one list of boxes (tools/genroom.py), which
@@ -107,4 +137,4 @@ room:
 	python3 tools/genroom.py src/proto2.asm src/room2.inc static --show
 	python3 tools/genroom.py src/proto4.asm src/world4.inc src/world4p.inc --world gated beyond --show
 
-.PHONY: all check check2 check3 check4 pictures room
+.PHONY: all checkgame routes run check check2 check3 check4 pictures room

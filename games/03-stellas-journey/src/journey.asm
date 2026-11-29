@@ -1,0 +1,3051 @@
+; ---------------------------------------------------------------
+; Stella's Journey
+; Game 3 of 4, Stella's Evolution. Atari 2600, 16K, F6 (4 x 4K banks)
+; with the Superchip: 128 bytes more RAM on the cartridge (F6SC)
+;
+; THE GAME. Its engine is the four prototypes' (decisions #61 to #67):
+; rooms taller than the screen, four characters on two sprites, the
+; static, Flicker's stack, bodies that block, gates and switches, and
+; bank 0 drawing while bank 1 runs the rules. This file began as
+; src/proto4.asm, where each of those is explained where it happens.
+;
+; What is the game's own, so far:
+;
+;   * THE OPENING (#15: a game opens where the last one closed). Game 2
+;     closed on its last floor, the totem, with all three standing
+;     home. This opens on that picture, held. Then the totem's lamps go
+;     out, the room grows a ladder and new homes, and the view climbs
+;     to show them: the first scroll in the series, and the story's
+;     first beat, "A Bigger World". It comes back down to the cast and
+;     the stick is live. Fire skips it.
+;   * A CAST OF THREE, until Flicker is met. Flicker waits in room 1,
+;     and down and fire passes over anyone not yet in the cast.
+;   * ROOMS IN ORDER (tools/genroom.py). A room is finished when
+;     everyone in the cast stands home at once (#26), as in Games 1
+;     and 2: the lamps hold, the sky glows gold and fades, and the next
+;     room loads with the cast at its start. After the last room the
+;     first comes round again, until there is an ending.
+;
+; Not yet: a title, narration, sound, two players.
+;
+; Controls: left and right walk, fire jumps, down and fire changes
+; character, console RESET starts again.
+;
+; Engine code: MIT (see repository LICENSE).
+; Story/characters: CC BY-NC-SA 4.0 (see repository LICENSE-DOCS).
+; ---------------------------------------------------------------
+
+        processor 6502
+        include "vcs.h"
+
+BANK0HOT    = $FFF6     ; F6: reading $1FF6-$1FF9 maps bank 0-3
+BANK1HOT    = $FFF7
+PHYS_BANK   = 1         ; for the harness: where the physics tables are
+
+; THE SUPERCHIP (decision #62). 128 bytes of RAM on the cartridge, in
+; the first 256 bytes of every bank: write at $F000-$F07F, read the
+; same byte back at $F080-$F0FF. Reading the write half writes
+; whatever is on the bus, so nothing ever does. Code starts at $F100.
+SC_W        = $F000
+SC_R        = $F080
+LampW       = SC_W + 0  ; COLUPF for each of the room's 32 bands: grey,
+LampR       = SC_R + 0  ; the static's colour, or a home's lamp. Made
+                        ; once at power-on; each frame rewrites only
+                        ; the four homes' bands. The kernel reads it
+                        ; through PFColPtr, offset to the view like
+                        ; the playfield. (Prototype 1 rebuilt the 13
+                        ; bands in view every frame, in zero page.)
+CheckXW     = SC_W + 32 ; each character's last lamp: where the static
+CheckXR     = SC_R + 32 ; sends it back to
+CheckYW     = SC_W + 36
+CheckYR     = SC_R + 36
+HeadsW      = SC_W + 40 ; OnHead as FindStacks last saw it: when nobody's
+HeadsR      = SC_R + 40 ; footing has changed, there's nothing to find
+GateMW      = SC_W + 44 ; the ball's enable mask: 2 shows the gate, 0
+GateMR      = SC_R + 44 ; hides it (an open gate blinks)
+RoomW       = SC_W + 45 ; the room in view; $FF until the first overscan
+RoomR       = SC_R + 45 ; has set room 0 up
+RoomHiW     = SC_W + 46 ; the page of the room's tables
+RoomHiR     = SC_R + 46
+HereW       = SC_W + 47 ; a bit per character in the room in view
+HereR       = SC_R + 47
+InBW        = SC_W + 48 ; a bit per character in room 1
+InBR        = SC_R + 48
+OnSwW       = SC_W + 49 ; a bit per character standing on its room's
+OnSwR       = SC_R + 49 ; switch: any held holds the gate open
+AwayXW      = SC_W + 50 ; where each character in the other room stood,
+AwayXR      = SC_R + 50 ; and whether it stood (it waits at PARK_X)
+AwayGW      = SC_W + 54
+AwayGR      = SC_R + 54
+BandSW      = SC_W + 58 ; the room's BandStart and solids, copied here on
+BandSR      = SC_R + 58 ; entering it, so physics reads them as fast as
+SolidW      = SC_W + 91 ; prototype 3 read its one room's
+SolidR      = SC_R + 91
+CastW       = SC_W + 100 ; a bit per character in the cast so far
+CastR       = SC_R + 100
+OpenW       = SC_W + 101 ; the opening: 1 holding on Game 2's picture,
+OpenR       = SC_R + 101 ; 2 the view climbing, 3 skipped, 0 over
+PlainW      = SC_W + 102 ; which version of the playfield a room
+PlainR      = SC_R + 102 ; without static shows; $FF in a room with it
+HomeYW      = SC_W + 103 ; the room's homes, copied here when it loads:
+HomeYR      = SC_R + 103 ; the CharY each stands at, the ledge's left
+HomeLW      = SC_W + 107 ; and right, and its band (255: no home)
+HomeLR      = SC_R + 107
+HomeRW      = SC_W + 111
+HomeRR      = SC_R + 111
+HomeBandW   = SC_W + 115
+HomeBandR   = SC_R + 115
+DoneW       = SC_W + 119 ; the room is finished: frames of glow left
+DoneR       = SC_R + 119
+
+; vertical units are du, a double scanline, with 8.8 fixed point for
+; speed, as in Games 1 and 2. A room's y runs 0-255, top to bottom.
+SCREEN_DU   = 96
+ROOM_BANDS  = 32
+VIEW_MAX    = ROOM_BANDS*8 - SCREEN_DU     ; 160: the view's lowest top
+
+NUM_CHARS   = 4         ; 0 Stella, 1 Alex, 2 Marcus, 3 Flicker
+FLICKER     = 3
+STELLA_H    = 9         ; heights in du, widths in pixels. tools/
+ALEX_H      = 3         ; genroom.py reads these, so the room's homes
+MARCUS_H    = 6         ; agree with the characters standing on them
+FLICKER_H   = 4
+STELLA_W    = 8
+ALEX_W      = 16
+MARCUS_W    = 8
+FLICKER_W   = 6
+
+EYES_L      = %10101111 ; Games 1 and 2: two dark pixels each way,
+EYES_R      = %11110101 ; one when the character is not held
+EYES_LSQ    = %10111111
+EYES_RSQ    = %11111101
+FLICK_BODY  = %11111100 ; Flicker: 6 px wide, rounded top and bottom
+FLICK_RIM   = %01111000
+FLICK_L     = %10101100
+FLICK_R     = %11010100
+FLICK_LSQ   = %10111100
+FLICK_RSQ   = %11110100
+
+GRAV_LO     = $30       ; gravity 0.1875 du/frame^2
+MAXFALL     = 3         ; du/frame
+MIN_X       = 4         ; the walls are 4 px, and x is clamped to them
+
+CAM_DEAD    = 12        ; the held character can drift this far from
+CAM_STEP    = 3         ; the middle before the view moves, at most 3
+PAN_STEP    = 2         ; du a frame (the fastest fall); 2 for the pan
+PAN_HOLD    = 90        ; frames on the homes before the pan
+DONE_T      = 95        ; frames of glow when everyone is home: gold,
+                        ; fading in three steps (Game 1's glow, #40)
+OPEN_HOLD   = 150       ; frames on Game 2's last picture
+PAN_TOP     = 16        ; where the opening's climb stops: the new
+                        ; homes, and what is out of reach above them
+
+PFA_COLOR   = $0A       ; platforms: the luma no character owns (#27)
+CORRUPT_COL = $1C       ; the static: gold, luma C. The first colour that
+                        ; is nobody's (#27), and a brightness no
+                        ; character has, so Flicker shows inside it
+LAMP_OFF    = $02
+SW_FLICK    = $62       ; Flicker's switch, held by nobody: Flicker's hue,
+                        ; dark
+PARK_X      = 200       ; where a character in the other room waits: off
+                        ; the right edge, past every box, home and head
+BLINK       = $10       ; an open gate blinks at 1.9 Hz
+
+VS_TIM      = 23        ; VSYNC: 23 x 8 cycles from cycle 13 of its first
+                        ; line ends in its third, with time for the wait
+VB_TIM      = 42        ; about 35 lines of vertical blank, 193 drawn,
+OS_TIM      = 35        ; about 29.5 of overscan. Prototype 2 had 48 and
+                        ; 29: VSYNC now does the static and the room's
+                        ; tables, and the lamps go one a frame, so six
+                        ; ticks moved to overscan for bodies that block.
+                        ; Both waits end near the middle of a line (at
+                        ; cycles 28 and 36), far from either end: a
+                        ; wait ending near a line's end gave frames of
+                        ; 263 lines
+
+; ---------------------------------------------------------------
+; RAM
+; ---------------------------------------------------------------
+
+        SEG.U VARS
+        ORG $80
+
+CharX       ds 4        ; left edge, pixels
+CharY       ds 4        ; top edge, room du
+CharYLo     ds 4
+CharVYHi    ds 4        ; signed du/frame
+CharVYLo    ds 4
+OnGround    ds 4
+CharFace    ds 4        ; 0 left, 1 right
+SquashT     ds 4        ; landing squash, frames left
+
+Active      ds 1        ; the held character
+FirePrev    ds 1        ; bit 7: fire released since the last press
+FrameCtr    ds 1
+ViewY       ds 1        ; the room du at the top of the screen
+PanT        ds 1        ; frames left holding on the homes
+CamStep     ds 1        ; how far the view may move this frame
+
+PF0Ptr      ds 2        ; the room's tables, each offset to the band
+PF1Ptr      ds 2        ; at the top of the view, so the kernel
+PF2Ptr      ds 2        ; counts bands from 0 whatever the scroll
+SkyPtr      ds 2
+PFColPtr    ds 2        ; -> LampR, in the Superchip
+
+; --- the kernel's inputs, rebuilt each vertical blank
+BandLine    ds 1        ; du left in this band
+KBand       ds 1        ; band index within the view
+P0Top       ds 1        ; P0: top on screen (mod 256), height, and a
+P0Hgt       ds 1        ; pointer to this frame's picture
+P0Gfx       ds 2
+P1Top       ds 1        ; P1's current tenant, the same
+P1Hgt       ds 1
+P1Gfx       ds 2
+RepoDU      ds 1        ; the du P1 moves to its next tenant ($FF never)
+Hop2        ds 1        ; ...and the du after that
+Q1Pos       ds 1        ; P1's second tenant: where (HopPosTbl), top,
+Q1Top       ds 1        ; height, picture, colour, size
+Q1Hgt       ds 1
+Q1Gfx       ds 1
+Q1Col       ds 1
+Q1Nu        ds 1
+Q2Pos       ds 1        ; ...and its third
+Q2Top       ds 1
+Q2Hgt       ds 1
+Q2Gfx       ds 1
+Q2Col       ds 1
+Q2Nu        ds 1
+DrawY       ds 4        ; each character's top on screen, mod 256: a
+                        ; little above the view is 250-255
+DrawH       ds 4        ; drawn height (squash and stretch)
+GfxLo       ds 4        ; this frame's picture (facing, eyes, blink)
+Age         ds 4        ; frames since each was last drawn
+Chain       ds 3        ; P1's tenants this frame, top to bottom
+OnHead      ds 4        ; whose head each stands on, $FF for none
+Fused       ds 1        ; a bit per character in Flicker's stack: they
+                        ; phase, and move as one
+Static      ds 1        ; which version of the playfield: the static
+Rnd         ds 1        ; an 8-bit LFSR for the static
+BackN       ds 1        ; how many times the static has sent someone
+                        ; back (for the harness)
+Moved       ds 1        ; a bit per character the stick moved this
+                        ; frame: physics skips one standing still
+HomeMask    ds 1        ; a bit per character standing home, one
+                        ; character a frame (MarkLamps)
+FRoot       ds 1        ; the bottom of Flicker's stack
+StackY0     ds 1        ; its y before physics: the carried move by
+                        ; however far it moved
+StackG0     ds 1        ; and whether it stood
+Steps       = BotV      ; UpdatePhysics: frames' worth this update
+Mine        = NewFeet   ; BlockStep: the walker's own stack
+Other       = PrevFeet  ; BlockStep: the friend being tried
+Defer       ds 1        ; UpdatePhysics: who waits for its turn
+
+; --- scratch
+PrevFeet    ds 1
+NewFeet     ds 1
+PrevTop     ds 1
+TopV        ds 1
+BotV        ds 1
+LV          ds 1
+RV          ds 1
+BoxIdx      ds 1
+CY          ds 1
+CYH         ds 1
+NewX        ds 1
+MoveDir     ds 1
+Temp        ds 1
+RamEnd
+
+; The kernel's band prefetch slots are physics scratch: physics runs
+; in overscan, the kernel after vertical blank, and they never meet.
+KSky        = PrevFeet
+KPF0        = NewFeet
+KPF1        = PrevTop
+KPF2        = TopV
+KCol        = BotV
+KEn         = LV        ; the next band's ball enable: the gate
+; PrepSprites' working bytes, physics scratch too
+Own0        = PrevFeet  ; P0's character this frame, $FF for none
+ChN         = NewFeet   ; how many tenants P1 has
+Cand        = PrevTop   ; a bit per character still to place
+Cnd         = BotV      ; the one being tried
+BandTop     = MoveDir   ; the room band at the top of the view
+P1XA        = BoxIdx    ; P1's first tenant's x
+Pad         = PrevTop   ; ReadInput: SWCHA, read once
+
+        IF RamEnd > $F6
+          ECHO "RAM: variables end at ", RamEnd, ", leaving too little stack"
+          ERR
+        ENDIF
+
+; ===============================================================
+; BANK 0
+; ===============================================================
+
+        SEG BANK0
+        ORG $0000
+        RORG $F000
+        ds 256, 0               ; the Superchip's window. Zeros: a bank
+                                ; whose first 128 bytes repeat as its
+                                ; next 128 is how Stella and Gopher2600
+                                ; recognise a Superchip cartridge
+
+; The reset stub. Banks 1-3 carry the same bytes at the same address,
+; so whichever bank the console powers up in, the switch to bank 0
+; happens inside this stub and the jmp is fetched from bank 0.
+ColdStart:
+        sei
+        cld
+        lda BANK0HOT
+        jmp Bank0Init
+
+; A = x pixel (0-159), X = object (0 P0, 1 P1). Its loop is timed to
+; the cycle, so it must not cross a page: a branch that does takes a
+; cycle more each time round. (Prototype 2 found this the hard way:
+; code added elsewhere pushed the loop over a page, and P0 drew 9 px
+; right.) The assembly fails if it ever crosses again.
+SetHorizPos:
+        SUBROUTINE
+        sta WSYNC
+        sec
+.div:
+        sbc #15
+        bcs .div
+        IF >* != >.div
+          ECHO "SetHorizPos: the loop crosses a page"
+          ERR
+        ENDIF
+        eor #7
+        asl
+        asl
+        asl
+        asl
+        sta HMP0,x
+        sta RESP0,x
+        rts
+
+Bank0Init:
+        SUBROUTINE
+        ldx #0
+        txa
+.clear:
+        dex
+        txs
+        pha
+        bne .clear              ; TIA and RAM to 0, SP = $FF
+        ldx #127                ; the Superchip powers up with noise
+.clearSC:
+        sta SC_W,x              ; (A = 0 from the clear above)
+        dex
+        bpl .clearSC
+        lda #>GfxPage
+        sta P0Gfx+1
+        sta P1Gfx+1
+        lda #>LampR             ; the room's colours, its switch, its
+        sta PFColPtr+1          ; gate and its solids are set up by the
+        lda #$FF                ; first overscan, in bank 1 (EnterRoom)
+        sta RoomW
+        lda #>Room0PF0
+        sta RoomHiW
+        lda #$07                ; the three start in room 0, and are the
+        sta HereW               ; cast; Flicker waits in room 1
+        sta CastW
+        lda #1<<FLICKER
+        sta InBW
+        lda #1                  ; the opening, holding on Game 2's
+        sta OpenW               ; picture: the playfield's version 0
+        lda #2                  ; (A = 2 from here)
+        sta GateMW
+        ldx #NUM_CHARS-1
+.spawn:
+        lda SpawnX,x
+        sta CharX,x
+        lda SpawnY,x
+        sta CharY,x
+        lda SpawnX,x            ; the first lamp is where it starts
+        sta CheckXW,x
+        lda SpawnY,x
+        sta CheckYW,x
+        lda #$FF
+        sta OnHead,x
+        lda #1
+        sta OnGround,x
+        sta CharFace,x
+        dex
+        bpl .spawn
+        ldx #NUM_CHARS-1
+.heads:
+        lda #$FF
+        sta HeadsW,x
+        dex
+        bpl .heads
+        lda #PARK_X             ; Flicker, on room 1's floor
+        sta CharX+FLICKER
+        lda #248-FLICKER_H
+        sta CharY+FLICKER
+        lda #76
+        sta AwayXW+FLICKER
+        lda #1
+        sta AwayGW+FLICKER
+        lda #1<<FLICKER         ; Flicker, alone, is its own stack
+        sta Fused
+        lda #FLICKER
+        sta FRoot
+        lda #$A5
+        sta Rnd
+        lda #OPEN_HOLD
+        sta PanT
+        lda #VIEW_MAX           ; the view on the room's bottom screen:
+        sta ViewY               ; Game 2's last floor
+        lda #PAN_STEP
+        sta CamStep
+        lda #$80
+        sta FirePrev
+        sta WSYNC
+
+; ---------------------------------------------------------------
+; The frame: 3 lines of VSYNC, vertical blank (the view, the sprites),
+; 192 drawn, overscan (the stick, physics).
+; ---------------------------------------------------------------
+
+MainLoop:
+        SUBROUTINE
+        sta WSYNC               ; VSYNC from a line's start: otherwise the
+        lda #2                  ; frame's length depends on where in its
+        sta VBLANK              ; line the overscan timer ran out, and
+        sta VSYNC               ; moving a tick between the two halves
+                                ; gave frames of 261 and 263 lines
+        lda #VS_TIM             ; VSYNC's three lines do work:
+        sta TIM8T               ; the static, and the room's tables.
+        inc FrameCtr            ; A timer ends them, so their length
+        lda #$21                ; never depends on the work
+        sta CTRLPF              ; mirrored playfield and a 4-pixel ball
+                                ; (every frame, so a picture of any one
+                                ; frame knows it)
+        lda SWCHB               ; console RESET: the room again
+        lsr
+        bcs .noReset
+        jmp ColdStart
+.noReset:
+        jsr VsyncJobs
+.vs:
+        bit TIMINT
+        bpl .vs
+        sta WSYNC
+        lda #0
+        sta VSYNC
+        lda #VB_TIM
+        sta TIM64T
+        lda DoneR               ; the room finished: the sky is the glow,
+        beq .noGlow             ; brightest first (95-64, 63-32, 31-1)
+        and #$60
+        clc
+        adc BandTop
+        adc #<GlowSky
+        sta SkyPtr
+        lda #>GlowSky
+        adc #0
+        sta SkyPtr+1
+.noGlow:
+        jsr PrepSprites
+        ; band 0 of the view, and how much of it shows
+        ldy #0
+        sty KBand
+        lda (SkyPtr),y
+        sta COLUBK
+        lda (PFColPtr),y
+        sta COLUPF
+        lda (PF0Ptr),y
+        sta PF0
+        and GateMR              ; the gate: bit 1 of PF0
+        sta ENABL
+        lda (PF1Ptr),y
+        sta PF1
+        lda (PF2Ptr),y
+        sta PF2
+        lda ViewY
+        and #7
+        eor #$FF
+        clc
+        adc #9                  ; 8 - (ViewY mod 8): the du left in the
+        sta BandLine            ; first band, which counts down to 0
+        jsr UpdateCamera        ; the view moves for the next frame
+.wv:
+        bit TIMINT
+        bpl .wv
+        lda #0
+        sta WSYNC
+        sta VBLANK
+        jsr GameKernel
+
+        sta WSYNC
+        lda #OS_TIM             ; the timer first: started six stores
+        sta TIM64T              ; earlier, it can run a tick longer and
+        lda #2                  ; still end mid-line (decision #64)
+        sta VBLANK
+        lda #0
+        sta GRP0
+        sta GRP1
+        sta PF0
+        sta PF1
+        sta PF2
+        sta ENABL
+        jsr Overscan            ; the game's rules, in bank 1
+.wo:
+        bit TIMINT
+        bpl .wo
+        jmp MainLoop
+
+; ---------------------------------------------------------------
+; UpdateCamera: the view follows the held character. It moves only
+; when the character drifts more than CAM_DEAD du from the middle,
+; and never past the top or bottom of the room.
+; ---------------------------------------------------------------
+
+UpdateCamera:
+        SUBROUTINE
+        lda OpenR
+        beq .play
+        cmp #2
+        beq .climb
+        bcs .grow               ; 3: skipped
+        dec PanT                ; 1: holding on Game 2's picture
+        bne .held
+        lda #2                  ; ...then the room grows, and the view
+        .byte $2C               ; climbs to see it
+.grow:
+        lda #0
+        sta OpenW
+        ldx #2                  ; Game 2's homes are homes no longer
+.old:
+        ldy OldBand,x
+        lda #PFA_COLOR
+        sta LampW,y
+        dex
+        bpl .old
+        lda #1                  ; the room as it is now
+        sta PlainW
+.held:
+        rts
+.climb:
+        dec ViewY               ; a du a frame
+        lda ViewY
+        cmp #PAN_TOP
+        bne .held
+        lda #0                  ; there: hold on the new homes, then the
+        sta OpenW               ; pan down to the cast, as prototype 1
+        lda #PAN_HOLD
+        sta PanT
+        rts
+.play:
+        lda PanT
+        beq .follow
+        dec PanT
+        rts
+.follow:
+        ldy #CAM_DEAD           ; the dead zone, unless the view is up
+        ldx Active              ; against the top or bottom of the room:
+        lda CharY,x             ; there it goes all the way, so the
+        clc                     ; floor and the ceiling come into view
+        adc HalfHTbl,x
+        sec
+        sbc #SCREEN_DU/2
+        bcs .c1
+        lda #0
+.c1:
+        cmp #VIEW_MAX
+        bcc .c2
+        lda #VIEW_MAX
+.c2:
+        cmp #0
+        beq .edge
+        cmp #VIEW_MAX
+        bne .mid
+.edge:
+        ldy #0
+.mid:
+        sty Temp
+        sec
+        sbc ViewY               ; where the view wants to be, from here
+        beq .settled
+        bcc .up
+        cmp Temp
+        beq .settled
+        bcc .settled
+        sbc Temp                ; (carry set) the distance past the dead
+        cmp CamStep             ; zone, at most a step
+        bcc .down
+        lda CamStep
+.down:
+        clc
+        adc ViewY
+        sta ViewY
+        rts
+.up:
+        eor #$FF                ; (carry clear) negate
+        adc #1
+        cmp Temp
+        beq .settled
+        bcc .settled
+        sbc Temp
+        cmp CamStep
+        bcc .up2
+        lda CamStep
+.up2:
+        sta Temp
+        lda ViewY
+        sec
+        sbc Temp
+        sta ViewY
+        rts
+.settled:
+        lda #CAM_STEP           ; the pan is over: full speed from now
+        sta CamStep
+        rts
+
+; VsyncJobs: what VSYNC's three lines have time for, all of it the
+; same length whatever the frame: the static's next version and the
+; room's tables offset to the view. (The view
+; moves at the end of vertical blank, so this frame is drawn where
+; the view was when the frame began.)
+VsyncJobs:
+        SUBROUTINE
+        lda FrameCtr            ; the static moves 15 times a second:
+        and #3                  ; every fourth frame it takes another
+        bne .still              ; of the four versions, never the same
+        lda Rnd                 ; one twice running
+        asl
+        bcc .lfsr
+        eor #$1D
+.lfsr:
+        sta Rnd
+        and #3
+        cmp Static
+        bne .take
+        eor #1
+.take:
+        sta Static
+.still:
+        lda PlainR              ; no static here: the version the room
+        bmi .static             ; is at (0 before it grows, then 1)
+        sta Static
+.static:
+        jmp RoomPtrs
+
+
+; RoomPtrs: the room's tables, offset to the view's top band. Run in
+; VSYNC, so it must stay short. A room's tables are a page-aligned
+; block (tools/genroom.py): PF0, PF1 128 bytes on, PF2 a page on, the
+; sky a page and a half on. So the room's page number finds them all,
+; and the sky and the colours (LampR, $F080) share a low byte.
+RoomPtrs:
+        SUBROUTINE
+        lda ViewY
+        lsr
+        lsr
+        lsr
+        sta BandTop
+        tay
+        ora #$80                ; (BandTop is at most 20)
+        sta SkyPtr
+        sta PFColPtr
+        lda Static              ; the version's 32 bands: Static x 32
+        lsr
+        ror
+        ror
+        ror
+        sta Temp
+        tya
+        clc
+        adc Temp                ; (at most 96 + 20: no carry)
+        sta PF0Ptr
+        sta PF2Ptr
+        ldx RoomHiR
+        stx PF0Ptr+1
+        inx
+        stx PF2Ptr+1
+        stx SkyPtr+1
+        eor #$80                ; PF1, half a page on: a carry into the
+        sta PF1Ptr              ; high byte when the low byte wraps,
+        bpl .carry              ; which leaves bit 7 clear
+        dex
+.carry:
+        stx PF1Ptr+1
+        rts
+
+; ---------------------------------------------------------------
+; PrepSprites: everything the kernel needs, rebuilt each vertical
+; blank.
+;   1. The room's tables, offset to the view's top band.
+;   2. The lamps of the homes in view.
+;   3. Each character's top on screen, height and picture.
+;   4. Who is drawn: P0 is the held character if it is in view this
+;      frame. P1 takes up to three more, top to bottom, wherever one
+;      ends at least two du (plus a nudge off the band lines) before
+;      the next begins. A character that fits nowhere waits; the one
+;      that has waited longest is placed first.
+;   5. P0 and P1's first tenant are positioned.
+; ---------------------------------------------------------------
+
+PrepSprites:
+        SUBROUTINE
+; ---- the lamps. A home's band in its owner's colour: steady with its
+; owner on it, blinking without, fast for the held character's own.
+        lda OpenR               ; Not while the opening holds on
+        cmp #1                  ; Game 2's
+        beq .noLamp
+        lda FrameCtr            ; one a frame, so each is redone every
+        and #3                  ; fourth frame: the blinks' edges fall
+        tax                     ; on multiples of 16 frames, so each
+        lda CastR               ; lamp's lag is the same every time
+        and BitTbl,x
+        beq .noLamp             ; (not in the cast yet: no home)
+        ldy HomeBandR,x
+        bmi .noLamp             ; (no home in this room)
+        lda HomeMask
+        and BitTbl,x
+        bne .lit
+        cpx Active
+        beq .fast
+        lda FrameCtr
+        and #$40                ; slow, 0.47 Hz: still to do
+        jmp .test
+.fast:
+        lda FrameCtr
+        and #$10                ; fast, 1.88 Hz: this one is yours
+.test:
+        bne .lit
+        lda PanT                ; while the view shows the homes off,
+        ora OpenR               ; climbing to them or holding on them,
+        bne .lit                ; they are all lit
+        lda #LAMP_OFF
+        bne .put
+.lit:
+        lda ColTbl,x
+.put:
+        sta LampW,y
+.noLamp:
+
+; ---- each character: top on screen, height, picture
+        ldx #NUM_CHARS-1
+.each:
+        lda HeightTbl,x
+        sta Temp
+        lda CharY,x
+        sta CY
+        lda SquashT,x
+        beq .noSquash
+        dec SquashT,x
+        inc CY                  ; landing: 1 du shorter, feet planted
+        dec Temp
+        jmp .eyes
+.noSquash:
+        lda CharVYHi,x
+        bpl .eyes
+        lda CY                  ; rising: 1 du taller
+        beq .eyes
+        dec CY
+        inc Temp
+.eyes:
+        lda Temp
+        sta DrawH,x
+        lda CY
+        sec
+        sbc ViewY
+        sta DrawY,x
+        lda FrameCtr            ; blink: 4 frames in every 128
+        and #$7F
+        cmp #4
+        bcc .blink
+        lda CharFace,x
+        cpx Active
+        beq .pick
+        ora #2                  ; not held: narrowed eyes
+        bne .pick
+.blink:
+        lda #4
+.pick:
+        clc
+        adc Mul5,x
+        tay
+        lda GfxLoTbl,y
+        sta GfxLo,x
+        dex
+        bpl .each
+
+; ---- who is in view this frame: a bit each in Cand
+        lda #0
+        sta Cand
+        ldx #NUM_CHARS-1
+.vis:
+        cpx #FLICKER
+        bne .there
+        lda FrameCtr            ; Flicker is there on even frames only
+        lsr
+        bcs .hidden
+.there:
+        lda DrawY,x
+        cmp #SCREEN_DU
+        bcc .seen
+        clc                     ; below the view, or above it: seen
+        adc DrawH,x             ; only if it pokes down past the top
+        bcc .hidden
+        beq .hidden
+.seen:
+        sec
+        bcs .roll
+.hidden:
+        clc
+.roll:
+        rol Cand
+        dex
+        bpl .vis
+        lda Cand                ; and only who is in this room
+        and HereR
+        sta Cand
+
+; ---- P0: the held character if it is there; otherwise whoever has
+; waited longest (Flicker's off frames, or a pan away from the held)
+        ldx Active
+        lda Cand
+        and BitTbl,x
+        bne .own
+        jsr PickOldest
+.own:
+        stx Own0
+        txa
+        bmi .p1
+        lda BitTbl,x
+        eor #$FF
+        and Cand
+        sta Cand
+
+; ---- P1's tenants: oldest first, each kept if P1 can reach it
+.p1:
+        lda #0
+        sta ChN
+.try:
+        jsr PickOldest
+        txa
+        bmi .chained
+        lda BitTbl,x
+        eor #$FF
+        and Cand
+        sta Cand
+        stx Cnd
+        lda ChN
+        beq .keep
+        lda Chain
+        jsr Separable
+        bcc .try
+        lda ChN
+        cmp #2
+        bcc .keep
+        lda Chain+1
+        jsr Separable
+        bcc .try
+.keep:
+        ldy ChN
+        lda Cnd
+        sta Chain,y
+        inc ChN
+        bne .try
+.chained:
+        lda ChN                 ; top to bottom
+        cmp #2
+        bcc .sorted
+        ldy #0
+        jsr OrderPair
+        lda ChN
+        cmp #3
+        bcc .sorted
+        ldy #1
+        jsr OrderPair
+        ldy #0
+        jsr OrderPair
+.sorted:
+
+; ---- ages: everyone waits a frame longer, except who is drawn
+        ldx #NUM_CHARS-1
+.age:
+        lda Age,x
+        cmp #$FF
+        beq .old
+        inc Age,x
+.old:
+        dex
+        bpl .age
+        lda #0
+        ldx Own0
+        bmi .z1
+        sta Age,x
+.z1:
+        ldy ChN
+.z2:
+        dey
+        bmi .z3
+        ldx Chain,y
+        sta Age,x
+        jmp .z2
+.z3:
+
+; ---- fill P1's slots
+        lda #$FF
+        sta RepoDU
+        sta Hop2
+        lda #0
+        sta P1Hgt
+        sta P1XA
+        lda ChN
+        beq .p1done
+        ldx Chain
+        lda DrawY,x
+        sta P1Top
+        lda DrawH,x
+        sta P1Hgt
+        lda GfxLo,x
+        sta P1Gfx
+        lda ColTbl,x
+        sta COLUP1
+        lda NusizTbl,x
+        sta NUSIZ1
+        lda CharX,x
+        sec
+        sbc PosFixTbl,x
+        sta P1XA
+        lda ChN
+        cmp #2
+        bcc .p1done
+        jsr HopAfter
+        sta RepoDU
+        ldx Chain+1
+        lda CharX,x             ; (Alex, drawn double, a pixel less)
+        sec
+        sbc WideTbl,x
+        tay
+        lda HopPosTbl,y
+        sta Q1Pos
+        lda DrawY,x
+        sta Q1Top
+        lda DrawH,x
+        sta Q1Hgt
+        lda GfxLo,x
+        sta Q1Gfx
+        lda ColTbl,x
+        sta Q1Col
+        lda NusizTbl,x
+        sta Q1Nu
+        lda ChN
+        cmp #3
+        bcc .p1done
+        jsr HopAfter
+        sta Hop2
+        ldx Chain+2
+        lda CharX,x
+        sec
+        sbc WideTbl,x
+        tay
+        lda HopPosTbl,y
+        sta Q2Pos
+        lda DrawY,x
+        sta Q2Top
+        lda DrawH,x
+        sta Q2Hgt
+        lda GfxLo,x
+        sta Q2Gfx
+        lda ColTbl,x
+        sta Q2Col
+        lda NusizTbl,x
+        sta Q2Nu
+.p1done:
+
+; ---- P0
+        lda #0
+        sta P0Hgt
+        ldx Own0
+        bmi .p0none
+        lda DrawY,x
+        sta P0Top
+        lda DrawH,x
+        sta P0Hgt
+        lda GfxLo,x
+        sta P0Gfx
+        lda ColTbl,x
+        sta COLUP0
+        lda NusizTbl,x
+        sta NUSIZ0
+        lda CharX,x
+        sec
+        sbc PosFixTbl,x
+        jmp .p0at               ; (not bpl: x is 128 or more on the right)
+.p0none:
+        lda #0
+.p0at:
+        ldx #0
+        jsr SetHorizPos
+        lda P1XA
+        ldx #1
+        jsr SetHorizPos
+        sta WSYNC
+        sta HMOVE
+        ldx #6                  ; HMCLR waits 24 cycles after HMOVE
+.hm:
+        dex
+        bne .hm
+        sta HMCLR
+        rts
+
+; PickOldest: X = the character in Cand that has waited longest (the
+; lowest index on a tie), or $FF if Cand is empty.
+PickOldest:
+        SUBROUTINE
+        ldx #$FF
+        lda Cand
+        beq .none
+        ldy #NUM_CHARS-1
+.l:
+        lda Cand
+        and BitTbl,y
+        beq .n
+        cpx #$FF
+        beq .take
+        lda Age,y
+        cmp Age,x
+        bcc .n
+.take:
+        tya
+        tax
+.n:
+        dey
+        bpl .l
+.none:
+        rts
+
+; Separable: A = a tenant already kept, Cnd = a candidate. Carry set
+; if P1 can draw both in one frame: the upper one's hop, nudged off the
+; band lines, plus the two du a hop takes, ends at or before the lower
+; one's top. Compared with every top shifted 16 down, so a character
+; poking in from above the view (top 250-255) sorts first.
+Separable:
+        SUBROUTINE
+        tax                     ; X = kept
+        ldy Cnd                 ; Y = candidate
+        lda DrawY,x
+        clc
+        adc #16
+        sta LV
+        lda DrawY,y
+        clc
+        adc #16
+        cmp LV
+        bcs .keptUpper
+        tya                     ; the candidate is the upper one; LV
+        tax                     ; already holds the lower one's top
+        jmp .test
+.keptUpper:
+        sta LV                  ; the candidate is the lower one
+.test:
+        jsr HopAfter            ; X = the upper one
+        clc
+        adc #16+2
+        cmp LV
+        beq .yes
+        bcc .yes
+        clc
+        rts
+.yes:
+        sec
+        rts
+
+; HopAfter: X = a tenant. A = the du P1 can move away from it: one
+; past its bottom on screen, nudged so that neither du of the hop is a
+; band's prefetch line or boundary line, which the hop has no time
+; for. The du past the bottom is there because the hop's first line
+; still shows the du before it: a hop right at the bottom would move
+; P1 while the last row was on screen and cut its second line.
+HopAfter:
+        lda DrawY,x
+        sec                     ; +1
+        adc DrawH,x
+        sta TopV
+        clc
+        adc ViewY               ; (du + ViewY) mod 8 = where in its band
+        and #7
+        tay
+        lda TopV
+        clc
+        adc NudgeTbl,y
+        rts
+NudgeTbl:   .byte 1, 0, 0, 0, 0, 0, 3, 2
+
+; OrderPair: Y = i. Puts Chain[i] and Chain[i+1] top to bottom.
+OrderPair:
+        SUBROUTINE
+        ldx Chain,y
+        lda DrawY,x
+        clc
+        adc #16
+        sta LV
+        ldx Chain+1,y
+        lda DrawY,x
+        clc
+        adc #16
+        cmp LV
+        bcs .ok
+        lda Chain,y
+        stx Chain,y
+        sta Chain+1,y
+.ok:
+        rts
+
+
+; ---------------------------------------------------------------
+; GameKernel: 96 du, two lines each.
+;
+; Line 1 of a du keeps the bands. On a band's last line 1 it fetches
+; the next band's sky, playfield and colour (indexed loads); that du's
+; line 2 draws, and runs straight into the new band's first line,
+; which stores all five inside horizontal blank. (Prototype 1 found out
+; whether a du was a band's first by counting at the top of line 1,
+; and its colour store fell at pixel 46.) Line 2 draws P0 and P1 from
+; their pictures.
+;
+; Where P1 hops to its next tenant, the hop takes two du: line 1
+; moves P1, line 2 draws P0 and gives P1 the new tenant's top, height,
+; picture, colour and size, line 3 moves the queue up, line 4 draws
+; P0. P1 draws nothing for those two du, which is why tenants need a
+; gap. PrepSprites keeps a hop off the band lines.
+; ---------------------------------------------------------------
+
+GameKernel:
+        SUBROUTINE
+        ldx #0
+.kloop:
+        sta WSYNC               ; ---- line 1
+        dec BandLine
+        beq .prefetch
+.line2:
+        sta WSYNC               ; ---- line 2
+        txa
+        sec
+        sbc P0Top
+        cmp P0Hgt
+        bcs .p0off
+        tay
+        lda (P0Gfx),y
+        .byte $2C               ; skip the lda #0 (a read of $00A9: RAM)
+.p0off:
+        lda #0
+        sta GRP0
+        txa
+        sec
+        sbc P1Top
+        cmp P1Hgt
+        bcs .p1off
+        tay
+        lda (P1Gfx),y
+        .byte $2C
+.p1off:
+        lda #0
+        sta GRP1
+        inx
+        cpx RepoDU
+        beq .hop
+        cpx #SCREEN_DU
+        bne .kloop
+        rts
+
+.prefetch:                      ; a band's last line 1: fetch the next
+        inc KBand               ; band's sky, playfield and colour
+        ldy KBand
+        lda (SkyPtr),y
+        sta KSky
+        lda (PF0Ptr),y
+        sta KPF0
+        and GateMR              ; the gate: bit 1 of PF0, the ball's
+        sta KEn                 ; enable
+        lda (PF1Ptr),y
+        sta KPF1
+        lda (PF2Ptr),y
+        sta KPF2
+        lda (PFColPtr),y
+        sta KCol
+        sta WSYNC               ; ---- its line 2, as .line2
+        txa
+        sec
+        sbc P0Top
+        cmp P0Hgt
+        bcs .q0off
+        tay
+        lda (P0Gfx),y
+        .byte $2C
+.q0off:
+        lda #0
+        sta GRP0
+        txa
+        sec
+        sbc P1Top
+        cmp P1Hgt
+        bcs .q1off
+        tay
+        lda (P1Gfx),y
+        .byte $2C
+.q1off:
+        lda #0
+        sta GRP1
+        inx                     ; (never a hop on the next du: HopAfter
+        cpx #SCREEN_DU          ; keeps hops off it)
+        beq .end
+        ldy KCol                ; two loaded before the line starts, so
+        lda KSky                ; that six stores each come before the
+        sta WSYNC               ; ---- the new band's line 1: first pixel
+        sta COLUBK              ; @3  it changes, and a change shows on
+        sty COLUPF              ; @6  the band's first line, whatever is
+        lda KPF0                ;     drawn at its left
+        sta PF0                 ; @12
+        lda KEn
+        sta ENABL               ; @18 (the gate at the left: pixel 0, @23)
+        lda KPF1
+        sta PF1                 ; @24 (pixel 16, @28)
+        lda KPF2
+        sta PF2                 ; @30 (pixel 32, @33)
+        lda #7
+        sta BandLine
+        jmp .line2
+.end:
+        rts
+
+.hop:                           ; (GRP1 is already 0: the du before
+        lda Q1Pos               ; a hop is past the tenant's bottom)
+        sta HMP1                ; the fine shift: the high nibble (the
+        and #$0F                ; TIA ignores the low one)
+        tay                     ; the coarse count
+        sta WSYNC               ; ---- hop line 1: move P1
+.hdly:
+        dey
+        bne .hdly
+        IF >* != >.hdly
+          ECHO "the hop's delay loop crosses a page"
+          ERR
+        ENDIF
+        sta RESP1               ; lands on cycle 5n+1: 71 at x 150
+        sta WSYNC               ; ---- hop line 2
+        sta HMOVE
+        dec BandLine            ; (line 1's count, skipped above)
+        txa
+        sec
+        sbc P0Top
+        cmp P0Hgt
+        bcs .h0off
+        tay
+        lda (P0Gfx),y
+        .byte $2C
+.h0off:
+        lda #0
+        sta GRP0
+        lda Q1Top               ; P1 becomes the next tenant
+        sta P1Top
+        lda Q1Hgt
+        sta P1Hgt
+        lda Q1Gfx
+        sta P1Gfx
+        lda Q1Col
+        sta COLUP1
+        lda Q1Nu
+        sta NUSIZ1
+        inx
+        sta WSYNC               ; ---- hop line 3: the next du's line 1
+        dec BandLine
+        sta HMCLR
+        lda Q2Pos               ; the queue moves up
+        sta Q1Pos
+        lda Q2Top
+        sta Q1Top
+        lda Q2Hgt
+        sta Q1Hgt
+        lda Q2Gfx
+        sta Q1Gfx
+        lda Q2Col
+        sta Q1Col
+        lda Q2Nu
+        sta Q1Nu
+        lda Hop2
+        sta RepoDU
+        sta WSYNC               ; ---- hop line 4
+        txa
+        sec
+        sbc P0Top
+        cmp P0Hgt
+        bcs .h1off
+        tay
+        lda (P0Gfx),y
+        .byte $2C
+.h1off:
+        lda #0
+        sta GRP0
+        inx
+        jmp .kloop              ; (a hop never ends on the last du)
+
+; ---------------------------------------------------------------
+; Character data: 0 Stella, 1 Alex, 2 Marcus, 3 Flicker
+; ---------------------------------------------------------------
+
+HeightTbl:  .byte STELLA_H, ALEX_H, MARCUS_H, FLICKER_H
+HalfHTbl:   .byte STELLA_H/2, ALEX_H/2, MARCUS_H/2, FLICKER_H/2
+ColTbl:     .byte $38, $CE, $84, $66    ; luma 8, E, 4 and 6: four steps
+                                        ; of brightness, none of them the
+                                        ; platforms' A (#27)
+NusizTbl:   .byte $00, $05, $00, $00    ; Alex is drawn double width
+Mul5:       .byte 0, 5, 10, 15
+; Where SetHorizPos is asked to put each character: three pixels left
+; of where it stands, four for Alex. The TIA draws a player three
+; pixels right of the place the routine was written for, and a
+; double-width player a pixel further. Prototypes 1 to 3 left this out,
+; and drew everyone three pixels right of their bodies; Gopher2600 and
+; a second emulator showed it, and the harness's picture model had the
+; same error, so it never disagreed (decision #67).
+POS_FIX     = 3
+PosFixTbl:  .byte POS_FIX, POS_FIX+1, POS_FIX, POS_FIX
+WideTbl:    .byte 0, 1, 0, 0
+
+; HopPosTbl[x]: how a hop puts P1 at x. The low nibble is a count n:
+; the hop counts it down in a five-cycle loop and strikes RESP1 on
+; cycle 5n+1, which puts P1 at 15n-57, or at 3 when that cycle is still
+; in horizontal blank (n = 4). (15n-60 in prototypes 1 to 3, whose
+; characters are drawn three pixels right of where they stand: see
+; PosFixTbl.) The high nibble is HMP1's shift for the
+; rest of the way, -7 to +7. A table, because the hop's line has no
+; time to divide, and vertical blank has little more: SetHorizPos
+; strikes RESP1 at cycle 74 for x 150, and the hop's next WSYNC would
+; land on the line after.
+HopPosTbl:
+HX      SET 0
+        REPEAT 160
+HN      SET (HX + 64) / 15
+HT      SET HX + 64 - HN * 15
+HV      SET 7 - HT
+        .byte ((HV & $0F) << 4) | HN
+HX      SET HX + 1
+        REPEND
+BitTbl:     .byte 1, 2, 4, 8
+
+; The glow's sky: three steps of gold, dimmest first, a room's 32 bands
+; each (the glow fills the sky whatever the view).
+GlowSky:
+        ds 32, $12
+        ds 32, $14
+        ds 32, $18
+
+        include "world.inc"
+        IF <Room0PF0 != 0 || Room0PF1 != Room0PF0 + 128 || Room0PF2 != Room0PF0 + 256 || Room0Sky != Room0PF0 + 384
+          ECHO "RoomPtrs: room 0's tables are not laid out as it reads them"
+          ERR
+        ENDIF
+        IF <Room1PF0 != 0 || Room1PF1 != Room1PF0 + 128 || Room1PF2 != Room1PF0 + 256 || Room1Sky != Room1PF0 + 384
+          ECHO "RoomPtrs: room 1's tables are not laid out as it reads them"
+          ERR
+        ENDIF
+
+; ---------------------------------------------------------------
+; The pictures, one page so a pointer's high byte never changes. Each
+; is a character's height plus one row, for the stretch of a jump.
+; Five each: facing left, right, left narrowed, right narrowed, blink.
+; ---------------------------------------------------------------
+
+        ALIGN 256
+GfxPage:
+StellaL:    .byte $FF,EYES_L,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
+StellaR:    .byte $FF,EYES_R,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
+StellaLS:   .byte $FF,EYES_LSQ,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
+StellaRS:   .byte $FF,EYES_RSQ,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
+StellaB:    .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
+AlexL:      .byte $FF,EYES_L,$FF,$FF
+AlexR:      .byte $FF,EYES_R,$FF,$FF
+AlexLS:     .byte $FF,EYES_LSQ,$FF,$FF
+AlexRS:     .byte $FF,EYES_RSQ,$FF,$FF
+AlexB:      .byte $FF,$FF,$FF,$FF
+MarcusL:    .byte $FF,EYES_L,$FF,$FF,$FF,$FF,$FF
+MarcusR:    .byte $FF,EYES_R,$FF,$FF,$FF,$FF,$FF
+MarcusLS:   .byte $FF,EYES_LSQ,$FF,$FF,$FF,$FF,$FF
+MarcusRS:   .byte $FF,EYES_RSQ,$FF,$FF,$FF,$FF,$FF
+MarcusB:    .byte $FF,$FF,$FF,$FF,$FF,$FF,$FF
+FlickL:     .byte FLICK_RIM,FLICK_L,FLICK_BODY,FLICK_RIM,0
+FlickR:     .byte FLICK_RIM,FLICK_R,FLICK_BODY,FLICK_RIM,0
+FlickLS:    .byte FLICK_RIM,FLICK_LSQ,FLICK_BODY,FLICK_RIM,0
+FlickRS:    .byte FLICK_RIM,FLICK_RSQ,FLICK_BODY,FLICK_RIM,0
+FlickB:     .byte FLICK_RIM,FLICK_BODY,FLICK_BODY,FLICK_RIM,0
+GfxEnd:
+        IF >GfxEnd != >GfxPage
+          ECHO "the pictures cross a page"
+          ERR
+        ENDIF
+
+GfxLoTbl:   .byte <StellaL,<StellaR,<StellaLS,<StellaRS,<StellaB
+            .byte <AlexL,<AlexR,<AlexLS,<AlexRS,<AlexB
+            .byte <MarcusL,<MarcusR,<MarcusLS,<MarcusRS,<MarcusB
+            .byte <FlickL,<FlickR,<FlickLS,<FlickRS,<FlickB
+
+Bank0End:
+        ECHO "bank 0:", ($FFE0 - Bank0End), "bytes free"
+
+; Overscan: the call into bank 1. The bit switches banks, so the next
+; fetch, at $FFE3, is bank 1's: it jumps to the jobs, they jump back
+; to its own bit, which switches back, so the fetch at $FFE9 is this
+; rts.
+        ORG $0FE0
+        RORG $FFE0
+Overscan:
+        bit BANK1HOT
+        ds 6, $EA               ; bank 1's, never run from here
+        rts
+
+        ORG $0FF6
+        RORG $FFF6
+        .byte 0, 0, 0, 0        ; the hotspots: never code, never data
+        .word 0
+        .word ColdStart         ; RESET
+        .word ColdStart         ; IRQ/BRK
+
+; ===============================================================
+; BANK 1: the rules. Everything overscan does: the stick, physics,
+; Flicker's stack, the static, the lamps. Bank 0 draws.
+; ===============================================================
+
+        SEG BANK1
+        ORG $1000
+        RORG $F000
+        ds 256, 0               ; the Superchip's window, as bank 0
+        sei                     ; ColdStart's bytes, at its address
+        cld
+        lda BANK0HOT
+        jmp Bank0Init
+
+OverscanJobs:
+        lda RoomR               ; the first frame: room 0's colours, gate
+        bpl .on                 ; and solids (and nothing else)
+        ldy #ROOM_BANDS-1       ; every band grey, to start with
+        lda #PFA_COLOR
+.g:
+        sta LampW,y
+        dey
+        bpl .g
+        ldx #2                  ; Game 2's homes, each in its owner's
+.old:                           ; colour, for the opening
+        ldy OldBand1,x
+        lda ColTbl1,x
+        sta LampW,y
+        dex
+        bpl .old
+        ldx #0
+        stx RoomW
+        jsr CopyHomes
+        jmp EnterRoom
+.on:
+        lda DoneR               ; the room is finished: nothing moves
+        beq .play               ; while it glows, then the next room
+        sec
+        sbc #1
+        sta DoneW
+        bne .glow
+        jmp NextRoom
+.glow:
+        jmp OverscanBack
+.play:
+        jsr ReadInput           ; the stick, then physics: the same order
+        jsr UpdatePhysics       ; as reading it at the top of the frame,
+                                ; and vertical blank needs the room
+        jsr StackFollow         ; the carried sit on whoever carries them
+        jsr NewStacks           ; who is in Flicker's stack now
+        jsr TouchStatic         ; anyone else in the static goes back
+        jsr MarkLamps           ; and a home stood on is the new lamp,
+                                ; and a switch stood on holds the gate
+        jmp OverscanBack        ; (a jmp each way, not a jsr: the stack
+                                ; has no two bytes to spare)
+
+
+; ---------------------------------------------------------------
+; ReadInput: the held character walks, jumps, or hands over.
+; ---------------------------------------------------------------
+
+ReadInput:
+        SUBROUTINE
+        lda PanT
+        ora OpenR
+        beq .live
+        lda INPT4               ; fire cuts the opening, or a hold, short
+        bmi .wait
+        lda #0
+        sta PanT
+        sta FirePrev            ; and is not also a jump
+        lda OpenR
+        beq .wait
+        lda #3                  ; the camera ends the opening next frame
+        sta OpenW
+.wait:
+        rts
+.live:
+        lda SWCHA
+        sta Pad
+        ldx Active              ; about to jump with Flicker's stack, or
+        lda INPT4               ; off it? Then no walk this frame: a jump
+        bmi .walk               ; off has a stack to re-find and the
+        bit FirePrev            ; static to check, a jump lifts the whole
+        bpl .walk               ; stack, and the walk would move all of
+        lda Pad                 ; it first. A stack's heaviest frames
+        and #%00100000          ; were a walk and a jump together
+        beq .walk               ; (decisions #63, #66)
+        lda Fused
+        and BitTbl1,x
+        beq .walk
+        jmp .noMove
+.walk:
+        lda Fused               ; the walker: the held character, or the
+        and BitTbl1,x            ; base of Flicker's stack if it is in it
+        beq .walker
+        ldx FRoot
+.walker:
+        lda #0
+        sta Temp                ; the step, signed
+        lda Pad
+        and #%01000000          ; left (active low)
+        bne .noLeft
+        jsr WalkSpeed
+        eor #$FF
+        clc
+        adc #1
+        sta Temp
+        ldy Active
+        lda #0
+        sta CharFace,y
+.noLeft:
+        lda Pad
+        and #%10000000          ; right
+        bne .noRight
+        jsr WalkSpeed
+        sta Temp
+        ldy Active
+        lda #1
+        sta CharFace,y
+.noRight:
+        lda Temp
+        bne .stepping
+        jmp .noMove
+.stepping:
+        ldx Active
+        lda Fused
+        and BitTbl1,x
+        bne .stackWalk
+        jsr TryStep             ; alone: as far as it can go
+        sta Temp
+        lda BitTbl1,x
+        sta Mine
+        jsr BlockStep           ; and no further than a friend's edge
+        ldx Active
+        lda Temp
+        clc
+        adc CharX,x
+        sta CharX,x
+        lda Moved
+        ora BitTbl1,x
+        sta Moved
+        lda OnSwR               ; the gate open: through it?
+        beq .shut
+        lda BitTbl1,x
+        sta Mine
+        jsr GateCheck
+.shut:
+        jmp .noMove
+.stackWalk:                     ; together: as far as every one of
+        ldx #NUM_CHARS-1        ; them can go. Its own test, not TryStep:
+.sw1:                           ; a stack moves 2 px at most, so all
+        lda Fused               ; that matters is the gap to the
+        and BitTbl1,x            ; nearest edge ahead, and TryStep for
+        bne .member             ; each member was the costliest thing
+        jmp .sw2                ; in a frame (decision #63)
+.member:
+        lda Temp                ; the screen's edges
+        bmi .eL
+        lda MaxXTbl,x           ; room on the right: MaxX - x, never < 0
+        sec
+        sbc CharX,x
+        cmp Temp
+        bcs .solids
+        sta Temp
+        jmp .solids
+.eL:
+        lda #MIN_X              ; room on the left: MIN_X - x, never > 0
+        sec
+        sbc CharX,x
+        beq .stuck
+        cmp Temp                ; both below 0: the larger is the nearer
+        bcc .solids
+        sta Temp
+        jmp .solids
+.solids:
+        lda CharY,x             ; beside no solid: done with this one
+        cmp #SOLID_BOT
+        bcs .sw2
+        sta CY
+        clc
+        adc HeightTbl1,x
+        cmp #SOLID_TOP
+        bcc .sw2
+        beq .sw2
+        sta CYH
+        ldy #0
+.sb:
+        lda SolidR,y
+        bmi .sw2
+        sty BoxIdx
+        tay
+        lda BoxTop,y
+        cmp CYH
+        bcs .sn                 ; top at or below the feet
+        lda BoxBot,y
+        cmp CY
+        bcc .sn                 ; bottom at or above the head
+        beq .sn
+        lda Temp
+        bmi .sL
+        lda CharX,x             ; walking right: the box's left edge,
+        clc                     ; if it is to the right
+        adc WidthTbl,x
+        sta RV
+        lda BoxL,y
+        sec
+        sbc RV
+        bcc .sn
+        cmp Temp
+        bcs .sn
+        sta Temp
+        jmp .sn
+.sL:
+        lda CharX,x             ; walking left: the box's right edge, if
+        sec                     ; it is to the left
+        sbc BoxR,y
+        bcc .sn
+        sta LV                  ; the gap
+        lda #0
+        sec
+        sbc Temp                ; the step's size
+        cmp LV
+        bcc .sn
+        beq .sn
+        lda #0
+        sec
+        sbc LV
+        sta Temp
+.sn:
+        ldy BoxIdx
+        iny
+        bne .sb
+.sw2:
+        dex
+        bmi .sw2done
+        jmp .sw1
+.stuck:
+        jmp .gate
+.sw2done:
+        lda Fused               ; friends outside the stack stop it too.
+        cmp #$0F                ; (All four in it: nobody is outside.)
+        beq .sw2b
+        sta Mine
+        ldx FRoot
+        jsr BlockStep
+.sw2b:
+        lda Temp
+        beq .gate
+        ldx #NUM_CHARS-1
+.sw3:
+        lda Fused
+        and BitTbl1,x
+        beq .sw4
+        lda CharX,x
+        clc
+        adc Temp
+        sta CharX,x
+.sw4:
+        dex
+        bpl .sw3
+        lda Moved
+        ora Fused
+        sta Moved
+.gate:
+        lda OnSwR               ; the gate open: through it?
+        beq .noMove
+        lda Fused
+        sta Mine
+        ldx FRoot
+        jsr GateCheck
+.noMove:
+        ldx Active
+        lda INPT4
+        bmi .release
+        bit FirePrev
+        bpl .done               ; still held from the last press
+        lda #0
+        sta FirePrev
+        lda Pad
+        and #%00100000          ; down and fire: the next character
+        beq .switch
+        lda OnGround,x
+        beq .done
+        lda Fused               ; in Flicker's stack, the stack is one
+        and BitTbl1,x            ; body: fire jumps it, from its bottom,
+        beq .jump               ; whoever pressed it. Only the top can
+        ldy #NUM_CHARS-1        ; leave: it jumps off alone
+.onMe:
+        txa
+        cmp OnHead,y
+        beq .whole              ; someone stands on it: not the top
+        dey
+        bpl .onMe
+        lda OnHead,x
+        bmi .whole              ; the bottom
+        lda #$FF                ; the top, jumping off
+        sta OnHead,x
+        jsr FindStacks          ; at once: the stack without it. And off
+        ldx Active              ; the stack it no longer phases: if it
+        lda PlainR              ; (a room without static)
+        bpl .jump
+        lda BackN               ; is in the static, it goes back now,
+        pha                     ; before its jump can carry it clear
+        jsr TouchOne
+        pla
+        cmp BackN
+        bne .done
+        beq .jump
+.whole:
+        ldx FRoot
+.jump:
+        lda JumpHiTbl,x
+        sta CharVYHi,x
+        lda JumpLoTbl,x
+        sta CharVYLo,x
+        lda #0
+        sta OnGround,x
+        rts
+.switch:                        ; the next one, wherever it is, as in
+        inx                     ; Game 2 (#47). The view follows the held
+        txa                     ; character, so one in the other room
+        and #NUM_CHARS-1        ; takes the view there: nobody goes
+        tax                     ; through, and the room changes. Anyone
+        lda CastR               ; not yet in the cast is passed over
+        and BitTbl1,x
+        beq .switch
+        stx Active
+        lda HereR
+        and BitTbl1,x
+        bne .here
+        lda #0
+        sta Mine
+        jmp ChangeRoom
+.here:
+        rts
+.release:
+        lda #$80
+        sta FirePrev
+.done:
+        rts
+
+; TryStep: X = char, Temp = a step (signed). A = how much of it X can
+; take: walls and solid boxes stop it, and the answer is never past
+; the step or behind it.
+TryStep:
+        SUBROUTINE
+        lda CharX,x
+        clc
+        adc Temp
+        sta NewX
+        ldy #1
+        lda Temp
+        bpl .dir
+        ldy #0
+.dir:
+        sty MoveDir
+        jsr ClampBoxes
+        lda NewX
+        cmp #MIN_X
+        bcs .a
+        lda #MIN_X
+.a:
+        cmp MaxXTbl,x
+        bcc .b
+        lda MaxXTbl,x
+.b:
+        sec
+        sbc CharX,x
+        sta LV
+        lda Temp
+        bmi .neg
+        lda LV
+        bmi .zero
+        cmp Temp
+        bcc .ok
+        lda Temp
+.ok:
+        rts
+.neg:
+        lda LV
+        bpl .zero
+        cmp Temp
+        bcs .ok
+        lda Temp
+        rts
+.zero:
+        lda #0
+        rts
+
+; BlockStep: X = the walker, or the bottom of a stack; Mine = the
+; bits of the walker or its stack; Temp = the step (signed). A friend
+; outside it, beside it and overlapping it up and down, takes the step
+; down to the gap between them. One it already overlaps doesn't: two
+; who overlap can walk apart. Nobody pushes (#53).
+BlockStep:
+        SUBROUTINE
+        lda Mine
+        cmp BitTbl1,x
+        bne .stack
+        ldy #NUM_CHARS-1        ; alone: each friend, once
+.a:
+        lda Mine
+        and BitTbl1,y
+        bne .an
+        jsr Pair
+.an:
+        dey
+        bpl .a
+        rts
+.stack:                         ; a stack: first the whole of its
+        lda CharY,x             ; height, its bottom's feet up by the
+        clc                     ; sum of its heights, so a friend above
+        adc HeightTbl1,x        ; or below all of it costs one test
+        sta CYH
+        ldy Mine
+        sec
+        sbc StackHTbl,y
+        sta CY
+        ldy #NUM_CHARS-1
+.o:
+        lda Mine
+        and BitTbl1,y
+        bne .no
+        lda CharY,y
+        cmp CYH
+        bcs .no                 ; its top at or below the feet
+        adc HeightTbl1,y        ; (carry clear) its feet
+        cmp CY
+        bcc .no
+        beq .no                 ; its feet at or above the top
+        ldx #NUM_CHARS-1        ; level with the stack: each member
+.i:
+        lda Mine
+        and BitTbl1,x
+        beq .ni
+        jsr Pair
+.ni:
+        dex
+        bpl .i
+.no:
+        dey
+        bpl .o
+        rts
+
+; Pair: X = a walker, Y = a friend, Temp = the step; X and Y kept.
+; The friend ahead and closer than the step, and level with the
+; walker: the step goes no further than the gap. Sideways first: a
+; step is two pixels at most, so nearly every friend is out at once.
+Pair:
+        lda Temp
+        bmi .l
+        lda CharX,x             ; walking right: its left edge, at or
+        clc                     ; past our right edge, by less than
+        adc WidthTbl,x          ; the step
+        sta RV
+        lda CharX,y
+        sec
+        sbc RV
+        bcc .r
+        cmp Temp
+        bcs .r
+        sta LV                  ; the step it leaves
+        bcc .level
+.l:
+        lda CharX,y             ; walking left: its right edge, at or
+        clc                     ; before our left edge, by less than
+        adc WidthTbl,y          ; the step
+        sta RV
+        lda CharX,x
+        sec
+        sbc RV
+        bcc .r
+        sta LV
+        clc
+        adc Temp                ; gap + step, under 0: too close
+        bcs .r                  ; (a carry: gap + step >= 0)
+        lda #0
+        sec
+        sbc LV
+        sta LV                  ; the step it leaves, negative
+.level:
+        lda CharY,x             ; and level with us?
+        clc
+        adc HeightTbl1,x
+        sta RV                  ; our feet
+        lda CharY,y
+        cmp RV
+        bcs .r                  ; its top at or below them
+        adc HeightTbl1,y        ; (carry clear) its feet
+        cmp CharY,x
+        bcc .r
+        beq .r                  ; at or above our top
+        lda LV
+        sta Temp
+.r:
+        rts
+
+; WalkSpeed: X = char. A = this frame's step. Marcus and Flicker walk
+; 1.5 px a frame: an extra pixel every other frame. A stack walks at
+; its base's pace.
+WalkSpeed:
+        lda FrameCtr
+        and SpeedHalfTbl,x
+        and #1
+        clc
+        adc SpeedTbl,x
+        rts
+
+; ClampBoxes: X = char, NewX = where it would walk, MoveDir = 0 left,
+; 1 right. A solid box in the way stops it at the box's edge.
+ClampBoxes:
+        SUBROUTINE
+        lda CharY,x
+        cmp #SOLID_BOT          ; above or below every solid: nothing to
+        bcs .done               ; walk into
+        sta CY
+        clc
+        adc HeightTbl1,x
+        cmp #SOLID_TOP
+        bcc .done
+        beq .done
+        sta CYH
+        ldy #0
+.loop:
+        lda SolidR,y
+        bmi .done
+        sty BoxIdx
+        tay
+        lda BoxTop,y
+        cmp CYH
+        bcs .next               ; top at or below the feet
+        lda BoxBot,y
+        cmp CY
+        bcc .next               ; bottom at or above the head
+        beq .next
+        lda NewX
+        cmp BoxR,y
+        bcs .next
+        clc
+        adc WidthTbl,x
+        cmp BoxL,y
+        bcc .next
+        beq .next
+        lda MoveDir
+        beq .fromRight
+        lda BoxL,y
+        sec
+        sbc WidthTbl,x
+        sta NewX
+        jmp .next
+.fromRight:
+        lda BoxR,y
+        sta NewX
+.next:
+        ldy BoxIdx
+        iny
+        bne .loop
+.done:
+        rts
+
+; AtHome: X = char. Carry set if it stands on its home.
+AtHome:
+        SUBROUTINE
+        lda OnGround,x
+        beq .no
+        lda CharY,x
+        cmp HomeYR,x
+        bne .no
+        lda CharX,x
+        cmp HomeRR,x
+        bcs .no
+        clc
+        adc WidthTbl,x
+        cmp HomeLR,x
+        bcc .no
+        beq .no
+        sec
+        rts
+.no:
+        clc
+        rts
+
+; ---------------------------------------------------------------
+; UpdatePhysics: gravity, then a swept landing on box tops or a
+; friend's head while falling, or a bump on a solid box's underside
+; while rising. As Game 2, with four characters and a taller room:
+; the landing only looks at boxes whose tops are in the bands the
+; feet passed through (BandStart), and the bump only at solids.
+; ---------------------------------------------------------------
+
+UpdatePhysics:
+        SUBROUTINE
+        lda #0
+        sta Defer
+        ldx FRoot
+        lda CharY,x
+        sta StackY0
+        lda OnGround,x
+        sta StackG0
+        ldx #NUM_CHARS-1
+.charLoop:
+        lda Fused               ; carried in Flicker's stack: its base
+        and BitTbl1,x            ; moves it (StackFollow)
+        beq .free
+        lda OnHead,x
+        bmi .free
+        jmp .nextChar
+.free:
+        lda OnGround,x          ; standing still, on a box or on a friend
+        beq .phys               ; who is standing still: nothing can
+        lda Moved               ; have changed, so nothing to work out.
+        and BitTbl1,x           ; (A friend who walked, fell, jumped or
+        bne .phys               ; was sent back: then it can.)
+        ldy OnHead,x
+        bmi .idle
+        lda Moved
+        and BitTbl1,y
+        bne .phys
+        lda OnGround,y
+        beq .phys
+.idle:
+        jmp .nextChar
+.phys:
+        cpx Active              ; held, or in Flicker's stack (which the
+        beq .one                ; player drives): every frame
+        lda Fused
+        and BitTbl1,x
+        bne .one
+        txa                     ; nobody holds it: every other frame,
+        eor FrameCtr            ; two frames' worth at once (decision
+        lsr                     ; #64). It only falls, or finishes a
+        bcc .two                ; jump: no stick moves it, so it lands
+        lda Defer               ; where it would have, and the landing
+        ora BitTbl1,x            ; sweeps the whole way. Its turn waits:
+        sta Defer               ; next frame it must not look like one
+        jmp .nextChar           ; standing still on a box
+.two:
+        lda #2
+        bne .steps
+.one:
+        lda #1
+.steps:
+        sta Steps
+        lda #$FF                ; on nobody, until it lands on someone
+        sta OnHead,x
+        lda CharY,x
+        clc
+        adc HeightTbl1,x
+        sta PrevFeet
+.step:
+        lda CharVYLo,x          ; vy += gravity
+        clc
+        adc #GRAV_LO
+        sta CharVYLo,x
+        lda CharVYHi,x
+        adc #0
+        sta CharVYHi,x
+        bmi .apply
+        cmp #MAXFALL
+        bcc .apply
+        lda #MAXFALL
+        sta CharVYHi,x
+        lda #0
+        sta CharVYLo,x
+.apply:
+        lda CharYLo,x           ; y += vy
+        clc
+        adc CharVYLo,x
+        sta CharYLo,x
+        lda CharY,x
+        adc CharVYHi,x
+        ldy CharVYHi,x
+        bpl .store              ; falling
+        bcs .store              ; rising, still in the room
+        lda #0                  ; rose past the room's top: stop there
+        sta CharYLo,x
+        sta CharVYHi,x
+        sta CharVYLo,x
+.store:
+        sta CharY,x
+        dec Steps
+        bne .step
+        lda CharVYHi,x
+        bpl .land
+        jmp .bump
+
+; --- falling: the first box top the feet reached
+.land:
+        lda CharY,x
+        clc
+        adc HeightTbl1,x
+        sta NewFeet
+        lsr
+        lsr
+        lsr
+        tay
+        lda BandSR+1,y
+        sta BoxIdx              ; one past the last box to look at
+        lda PrevFeet
+        lsr
+        lsr
+        lsr
+        tay
+        lda BandSR,y
+        tay
+.landLoop:
+        cpy BoxIdx
+        bcs .heads
+        lda BoxTop,y
+        cmp PrevFeet
+        bcc .landNext           ; above where the feet started
+        cmp NewFeet
+        beq .reach
+        bcs .heads              ; past the feet, and so is every later box
+.reach:
+        sta TopV
+        lda CharX,x
+        cmp BoxR,y
+        bcs .landNext
+        clc
+        adc WidthTbl,x
+        cmp BoxL,y
+        bcc .landNext
+        beq .landNext
+        lda TopV                ; a box: the first the feet reached. A
+        sta NewFeet             ; head above it still wins, so look for
+        lda #1                  ; one between where the feet were and
+        bne .scan               ; the box
+.landNext:
+        iny
+        bne .landLoop
+.heads:                         ; no box: maybe a friend's head
+        lda #0
+.scan:
+        sta PrevTop             ; 1: a box at TopV
+        lda #$FF
+        sta NewX                ; the highest head reached, if any
+        stx CYH
+        ldy #NUM_CHARS-1
+.head:                          ; (HeadTest, inline: called three
+        cpy CYH                 ; times for every character in the
+        beq .headNext           ; air, its jsr and rts were worth
+        lda CharY,y             ; saving)
+        cmp PrevFeet
+        bcc .headNext           ; the head is above where the feet were
+        cmp NewFeet
+        beq .hHit
+        bcs .headNext           ; the feet haven't reached it
+.hHit:
+        sta BotV
+        lda OnGround,y          ; only on a friend who stands: one in the
+        beq .headNext           ; air may still move this frame, and a
+        lda CharX,y             ; landing on it would land on where it was
+        clc
+        adc WidthTbl,y
+        sta RV
+        lda CharX,x
+        cmp RV
+        bcs .headNext
+        clc
+        adc WidthTbl,x
+        cmp CharX,y
+        bcc .headNext
+        beq .headNext
+        lda BotV                ; under the feet: the highest so far,
+        sta TopV                ; and only a higher one can beat it
+        sta NewFeet
+        sty NewX
+.headNext:
+        dey
+        bpl .head
+        ldy NewX
+        bpl .onHead
+        lda PrevTop
+        bne .doLand             ; no head: the box
+        lda #0
+        sta OnGround,x
+        jmp .nextChar
+.onHead:
+        tya
+        sta OnHead,x
+.doLand:
+        lda OnGround,x
+        bne .quiet
+        lda CharVYHi,x
+        cmp #1
+        bcc .quiet
+        lda #4
+        sta SquashT,x
+.quiet:
+        lda TopV
+        sec
+        sbc HeightTbl1,x
+        sta CharY,x
+        lda #0
+        sta CharYLo,x
+        sta CharVYHi,x
+        sta CharVYLo,x
+        lda #1
+        sta OnGround,x
+        jmp .nextChar
+
+; --- rising: bump the head on a solid box's underside
+.bump:
+        lda PrevFeet
+        sec
+        sbc HeightTbl1,x
+        sta PrevTop
+        ldy #0
+.bumpLoop:
+        lda SolidR,y
+        bmi .nextChar
+        sty BoxIdx
+        tay
+        lda BoxBot,y
+        sta BotV
+        lda PrevTop
+        cmp BotV
+        bcc .bumpNext           ; the head was already above it
+        lda CharY,x
+        cmp BotV
+        bcs .bumpNext           ; not up to it yet
+        lda CharX,x
+        cmp BoxR,y
+        bcs .bumpNext
+        clc
+        adc WidthTbl,x
+        cmp BoxL,y
+        bcc .bumpNext
+        beq .bumpNext
+        lda BotV
+        sta CharY,x
+        lda #0
+        sta CharYLo,x
+        sta CharVYHi,x
+        sta CharVYLo,x
+        jmp .nextChar
+.bumpNext:
+        ldy BoxIdx
+        iny
+        bne .bumpLoop
+
+.nextChar:
+        dex
+        bmi .done
+        jmp .charLoop
+.done:
+        lda Defer               ; who waits for its turn stays "moved"
+        sta Moved
+        rts
+
+; StackFollow: the carried in Flicker's stack move up or down by as
+; much as its bottom did, and stand when it stands. They move as one
+; body, so one pass does it. Standing only when the bottom stands is
+; the rule of Games 1 and 2, where nobody jumps in mid-air: a rider
+; can jump off a stack that stands, not one that is falling or rising.
+StackFollow:
+        SUBROUTINE
+        ldx FRoot
+        lda CharY,x
+        cmp StackY0
+        bne .follow             ; the bottom moved up or down, or
+        lda OnGround,x          ; took off or landed: follow it.
+        cmp StackG0             ; Otherwise (walking on the level,
+        beq .done               ; standing) there is nothing to do
+.follow:
+        lda Fused               ; the stack as it was, and anyone who
+        sta Temp                ; landed on it this frame: they landed
+        jsr Riders              ; where it was, so they join it now and
+        lda Fused               ; move with it (decision #66). Their new
+        eor Temp                ; footing is noted, as NewStacks would,
+        beq .none               ; so NewStacks has nothing more to do
+        sta Temp
+        ldx #0
+.j:
+        lsr Temp
+        bcc .jn
+        lda OnHead,x
+        sta HeadsW,x
+.jn:
+        inx
+        cpx #NUM_CHARS
+        bne .j
+.none:
+        ldx FRoot
+        lda OnGround,x
+        sta RV
+        lda CharY,x
+        sec
+        sbc StackY0
+        sta LV
+        ldx #NUM_CHARS-1
+.m:
+        cpx FRoot               ; the bottom itself: by its index, not by
+        beq .n                  ; standing on nobody, since it may have
+        lda Fused               ; just landed on a friend
+        and BitTbl1,x
+        beq .n
+        lda RV
+        sta OnGround,x
+        lda CharY,x
+        clc
+        adc LV
+        sta CharY,x
+.n:
+        dex
+        bpl .m
+.done:
+        rts
+
+; NewStacks: keeps Flicker's stack up to date when footings change.
+; A stack that only walks or falls keeps its shape, and finding it
+; again cost a four-high tower four lines of overscan a frame. So:
+;   - one of its own members' footing changed (the top jumped off, or
+;     the bottom landed on someone): FindStacks, the full search;
+;   - someone landed on one of its members: it joins, with anyone
+;     standing on it, and the bottom is the same (no search);
+;   - anything else (Stella landing on Alex, with Flicker apart) is
+;     noted, and nothing more.
+NewStacks:
+        SUBROUTINE
+        ldx #NUM_CHARS-1
+.cmp:
+        lda OnHead,x
+        cmp HeadsR,x
+        beq .same
+        lda Fused               ; one of the stack's own
+        and BitTbl1,x
+        bne FindStacks
+        ldy OnHead,x            ; landed on one of the stack's own:
+        bmi .note               ; it joins
+        lda Fused
+        and BitTbl1,y
+        beq .note
+        lda Fused
+        ora BitTbl1,x
+        sta Fused
+        jsr Riders
+.note:
+        lda OnHead,x
+        sta HeadsW,x
+.same:
+        dex
+        bpl .cmp
+        rts
+
+; Riders: anyone standing on a member of Flicker's stack is in it, up
+; a tower, pass by pass until a pass adds nobody. Keeps X.
+Riders:
+        SUBROUTINE
+        stx RV
+.again:
+        lda Fused
+        sta LV
+        ldy #NUM_CHARS-1
+.r:
+        ldx OnHead,y
+        bmi .n
+        lda Fused
+        and BitTbl1,x
+        beq .n
+        lda Fused
+        ora BitTbl1,y
+        sta Fused
+.n:
+        dey
+        bpl .r
+        lda Fused
+        cmp LV
+        bne .again
+        ldx RV
+        rts
+
+; FindStacks: the bottom of Flicker's stack, and who is in it. Nobody
+; can stand on someone who stands on them, so every walk down should
+; end; each is cut at four steps all the same, because a hang is the
+; worst way to find out otherwise. (The harness found one, by placing
+; characters by hand: two each recorded as standing on the other.)
+FindStacks:
+        SUBROUTINE
+        ldx #NUM_CHARS-1
+.save:
+        lda OnHead,x
+        sta HeadsW,x
+        dex
+        bpl .save
+        lda OnHead              ; nobody on anybody: Flicker's stack is
+        and OnHead+1            ; Flicker
+        and OnHead+2
+        and OnHead+3
+        cmp #$FF
+        bne .some
+        lda #FLICKER
+        sta FRoot
+        lda #1<<FLICKER
+        sta Fused
+        rts
+.some:
+        ldy #FLICKER
+        lda #NUM_CHARS
+        sta LV
+.f:
+        lda OnHead,y
+        bmi .fr
+        tay
+        dec LV
+        bne .f
+.fr:
+        sty FRoot
+        lda #0
+        sta Fused
+        ldx #NUM_CHARS-1
+.c:
+        txa
+        tay
+        lda #NUM_CHARS
+        sta LV
+.e:
+        lda OnHead,y
+        bmi .b
+        tay
+        dec LV
+        bne .e
+.b:
+        cpy FRoot
+        bne .n
+        lda Fused
+        ora BitTbl1,x
+        sta Fused
+.n:
+        dex
+        bpl .c
+        rts
+
+; TouchStatic: anyone not in Flicker's stack who touches the static
+; goes back to its last lamp.
+TouchStatic:
+        SUBROUTINE
+        lda PlainR              ; a room without static
+        bpl .done
+        ldx #NUM_CHARS-1
+.c:
+        lda Fused
+        and BitTbl1,x
+        bne .next
+        jsr TouchOne
+.next:
+        dex
+        bpl .c
+.done:
+        rts
+
+; TouchOne: X = a character not in Flicker's stack. If it touches the
+; static, back to its last lamp. Keeps X.
+TouchOne:
+        SUBROUTINE
+        lda CharY,x             ; above or below all of it: no
+        cmp #COR_BOT
+        bcs .no
+        clc
+        adc HeightTbl1,x
+        cmp #COR_TOP
+        bcc .no
+        beq .no
+        ldy #COR_N-1
+.box:
+        lda CharY,x
+        cmp CorBot,y
+        bcs .nb                 ; its top is below the static
+        clc
+        adc HeightTbl1,x
+        cmp CorTop,y
+        bcc .nb                 ; its feet are above it
+        beq .nb
+        lda CharX,x
+        cmp CorR,y
+        bcs .nb
+        clc
+        adc WidthTbl,x
+        cmp CorL,y
+        bcc .nb
+        beq .nb
+        lda CheckXR,x           ; back to the lamp
+        sta CharX,x
+        lda CheckYR,x
+        sta CharY,x
+        lda #0
+        sta CharYLo,x
+        sta CharVYHi,x
+        sta CharVYLo,x
+        sta SquashT,x
+        lda #1
+        sta OnGround,x
+        lda #$FF
+        sta OnHead,x
+        lda Moved
+        ora BitTbl1,x
+        sta Moved
+        inc BackN
+        rts
+.nb:
+        dey
+        bpl .box
+.no:
+        rts
+
+; MarkLamps: who stands on their home, one character a frame in
+; turn: its lamp steadies, and its home becomes the place the static
+; sends it back to. Four frames late at most, a fifteenth of a second.
+MarkLamps:
+        SUBROUTINE
+        lda FrameCtr
+        and #NUM_CHARS-1
+        tax
+        lda BitTbl1,x
+        eor #$FF
+        and HomeMask
+        sta HomeMask
+        jsr AtHome
+        bcc .sw
+        lda HomeMask
+        ora BitTbl1,x
+        sta HomeMask
+        lda CharX,x
+        sta CheckXW,x
+        lda CharY,x
+        sta CheckYW,x
+        lda HomeMask            ; everyone in the cast home at once: the
+        and CastR               ; room is finished (#26)
+        cmp CastR
+        bne .sw
+        lda #DONE_T
+        sta DoneW
+; The switch, the same character: does it stand on this room's? One in
+; the other room keeps the answer it had when it left: it stands where
+; it stood.
+.sw:
+        lda HereR
+        and BitTbl1,x
+        beq .look
+        ldy RoomR
+        lda BitTbl1,x
+        eor #$FF
+        and OnSwR
+        sta OnSwW
+        lda OnGround,x
+        beq .look
+        lda SwFlick,y           ; only Flicker holds this one?
+        beq .any
+        cpx #FLICKER
+        bne .look
+.any:
+        lda CharY,x
+        clc
+        adc HeightTbl1,x
+        cmp SwTop,y
+        bne .look
+        lda CharX,x
+        cmp SwR,y
+        bcs .look
+        adc WidthTbl,x          ; (carry clear)
+        cmp SwL,y
+        bcc .look
+        beq .look
+        lda OnSwR
+        ora BitTbl1,x
+        sta OnSwW
+; The switch lit in the colour of who holds it, and the gate: steady
+; shut, blinking open. Either room's switch holds it open.
+.look:
+        ldy RoomR
+        lda OnSwR
+        and HereR
+        beq .dark
+        ldx #$FF                ; the first holder here
+.who:
+        inx
+        lsr
+        bcc .who
+        lda ColTbl1,x
+        bne .lamp
+.dark:
+        lda #LAMP_OFF
+        ldx SwFlick,y
+        beq .lamp
+        lda #SW_FLICK
+.lamp:
+        ldx SwBand,y
+        bmi .noSw               ; (a room without a switch)
+        sta LampW,x
+.noSw:
+        lda #2                  ; shut: always drawn
+        ldx OnSwR
+        beq .gate
+        lda FrameCtr            ; open: blinking
+        and #BLINK
+        lsr
+        lsr
+        lsr
+.gate:
+        sta GateMW
+        rts
+
+; GateCheck: X = the walker, or the bottom of Flicker's stack; Mine =
+; who walks (one, or the stack). The gate is open (the caller looked).
+; If the stick points at this room's gate, any of them is against that
+; edge, and all of them are inside the gate's height, they go through.
+GateCheck:
+        SUBROUTINE
+        ldy RoomR
+        lda GateSide,y
+        beq .left
+        lda Pad
+        and #%10000000          ; right (active low)
+        bne .no
+        beq .high
+.left:
+        lda Pad
+        and #%01000000          ; left
+        bne .no
+.high:
+        lda CharY,x             ; the top of them all: the bottom's feet,
+        clc                     ; up by the sum of their heights
+        adc HeightTbl1,x
+        ldy Mine
+        sec
+        sbc StackHTbl,y
+        cmp #GATE_TOP
+        bcc .no
+        ldy #NUM_CHARS-1        ; and one of them against the edge
+.m:
+        lda Mine
+        and BitTbl1,y
+        beq .mn
+        ldx RoomR
+        lda GateSide,x
+        beq .ml
+        lda MaxXTbl,y
+        .byte $2C               ; (skips the lda #MIN_X: a read of RAM)
+.ml:
+        lda #MIN_X
+        cmp CharX,y
+        beq ChangeRoom
+.mn:
+        dey
+        bpl .m
+.no:
+        rts
+
+; ChangeRoom: Mine = who goes through (nobody, when the hand-over takes
+; the view to the other room). They come in at the far edge of the
+; other room, as far from it as they were from this one's (a stack
+; keeps its shape). Whoever stays behind waits off the room's edge,
+; and whoever is in the other room comes back to where it stood. The
+; rest of the frame's rules wait a frame: the room is set up instead.
+ChangeRoom:
+        SUBROUTINE
+        ldx RoomR
+        lda GateSide,x
+        beq .inRight
+        lda #255                ; out on the right, in on the left: the
+        sta LV                  ; leftmost of them to MIN_X
+        ldy #NUM_CHARS-1
+.ml:
+        lda Mine
+        and BitTbl1,y
+        beq .mln
+        lda CharX,y
+        cmp LV
+        bcs .mln
+        sta LV
+.mln:
+        dey
+        bpl .ml
+        lda #MIN_X
+        sec
+        sbc LV
+        jmp .shift
+.inRight:
+        lda #255                ; out on the left, in on the right: the
+        sta LV                  ; one nearest the right edge, to it
+        ldy #NUM_CHARS-1
+.mr:
+        lda Mine
+        and BitTbl1,y
+        beq .mrn
+        lda MaxXTbl,y
+        sec
+        sbc CharX,y
+        cmp LV
+        bcs .mrn
+        sta LV
+.mrn:
+        dey
+        bpl .mr
+        lda LV
+.shift:
+        sta RV                  ; how far they all move
+        ldy #NUM_CHARS-1
+.c:
+        lda BitTbl1,y
+        and Mine
+        beq .stay
+        lda CharX,y             ; through: to the other room
+        clc
+        adc RV
+        sta CharX,y
+        lda InBR
+        eor BitTbl1,y
+        sta InBW
+        ldx OnHead,y            ; on someone who stays: it falls
+        bmi .cn
+        lda Mine
+        and BitTbl1,x
+        bne .cn
+        lda #$FF
+        sta OnHead,y
+        lda #0
+        sta OnGround,y
+        beq .cn
+.stay:
+        lda HereR
+        and BitTbl1,y
+        beq .back
+        lda CharX,y             ; stays behind: waits off the edge
+        sta AwayXW,y
+        lda OnGround,y
+        sta AwayGW,y
+        ldx OnHead,y            ; on someone who went: it will fall
+        bmi .park
+        lda Mine
+        and BitTbl1,x
+        beq .park
+        lda #$FF
+        sta OnHead,y
+        lda #0
+        sta AwayGW,y
+.park:
+        lda #PARK_X
+        sta CharX,y
+        lda #1                  ; standing, and nobody's moved it: no
+        sta OnGround,y          ; rule looks at it
+        bne .cn
+.back:
+        lda AwayXR,y            ; in the other room: back where it was
+        sta CharX,y             ; (two rooms: the other room is the one
+        lda AwayGR,y            ; we go to)
+        sta OnGround,y
+.cn:
+        dey
+        bpl .c
+        lda Mine                ; those who went are on no switch
+        eor #$FF
+        and OnSwR
+        sta OnSwW
+        lda RoomR
+        eor #1
+        sta RoomW
+        tax
+        lda InBR                ; who is here now
+        cpx #0
+        bne .h1
+        eor #$0F
+.h1:
+        sta HereW
+        and Moved               ; nobody away has a move to finish
+        sta Moved
+        lda RoomR
+        eor #1
+        tax
+
+        ldy SpecialAt,x         ; the room left: its coloured bands grey
+.gr:                            ; again (X is the room left, as the
+        lda SpecialBands,y      ; room is two: eor 1)
+        bmi .grd
+        tax
+        lda #PFA_COLOR
+        sta LampW,x
+        iny
+        bne .gr
+.grd:
+        ldx RoomR
+
+; NextRoom: the glow is over. The room left goes grey, and the cast
+; stands at the next room's start with the view on its homes, to pan
+; down to them as the opening does. After the last room comes the
+; first again, without its opening (there is no ending yet). Not a
+; cold start: clearing memory takes 49 lines, and the frame it fell in
+; was 288 lines long.
+NextRoom:
+        SUBROUTINE
+        ldx RoomR
+        ldy SpecialAt,x
+.gr:
+        lda SpecialBands,y
+        bmi .grd
+        tax
+        lda #PFA_COLOR
+        sta LampW,x
+        iny
+        bne .gr
+.grd:
+        ldx RoomR
+        inx
+        cpx #NUM_ROOMS
+        bcc .more
+        ldx #0                  ; after the last room, the first again
+.more:
+        stx RoomW
+        txa
+        asl
+        asl
+        tay                     ; the room's four spawns
+        ldx #0
+.c:
+        lda CastR
+        and BitTbl1,x
+        beq .cn
+        lda SpawnXs,y
+        sta CharX,x
+        sta CheckXW,x
+        lda SpawnYs,y
+        sta CharY,x
+        sta CheckYW,x
+        lda #0
+        sta CharYLo,x
+        sta CharVYHi,x
+        sta CharVYLo,x
+        sta SquashT,x
+        lda #1
+        sta OnGround,x
+        sta CharFace,x
+        lda #$FF
+        sta OnHead,x
+        sta HeadsW,x
+.cn:
+        iny
+        inx
+        cpx #NUM_CHARS
+        bne .c
+        lda #0
+        sta HomeMask
+        sta Active
+        sta Moved
+        lda #1<<FLICKER         ; no stack but Flicker's own
+        sta Fused
+        lda #FLICKER
+        sta FRoot
+        ldx RoomR
+        lda PanTops,x           ; the view on the homes, held, then down
+        sta ViewY
+        lda #PAN_HOLD
+        sta PanT
+        lda #PAN_STEP
+        sta CamStep
+        jsr CopyHomes
+        jmp EnterRoom
+
+; CopyHomes: X = the room. Its homes into the Superchip, where AtHome
+; and the lamps read them. Keeps X.
+CopyHomes:
+        SUBROUTINE
+        txa
+        pha
+        asl
+        asl
+        tay
+        ldx #0
+.h:
+        lda HomeYs,y
+        sta HomeYW,x
+        lda HomeLs,y
+        sta HomeLW,x
+        lda HomeRs,y
+        sta HomeRW,x
+        lda HomeBands,y
+        sta HomeBandW,x
+        iny
+        inx
+        cpx #NUM_CHARS
+        bne .h
+        pla
+        tax
+        rts
+
+; EnterRoom: X = the room, already in RoomW, every band grey but its
+; own. Its tables' page, its BandStart and solids into the Superchip,
+; its static's colour, and the gate's ball moved to its edge. Then the
+; frame's rules are over. (Its switch and its homes take their colours
+; in the frames that follow.) The room's change has the whole of
+; overscan, less the walk that took it there: a tower of three walking
+; through leaves four timer ticks (decision #67).
+EnterRoom:
+        lda RoomHiTbl1,x
+        sta RoomHiW
+        ldy CorBandsAt,x        ; which version of the playfield: a
+        lda CorBands,y          ; room with static shows them in turn
+        bpl .hasStatic          ; ($FF); one without (its list is empty)
+        lda OpenR               ; shows version 1, the room grown. The
+        cmp #1                  ; opening holds version 0 until then
+        beq .plainDone
+        lda #1
+        .byte $2C
+.hasStatic:
+        lda #$FF
+        sta PlainW
+.plainDone:
+        lda BandAt,x            ; BandStart, from its last byte down
+        clc
+        adc #ROOM_BANDS
+        tay
+        ldx #ROOM_BANDS
+.b:
+        lda BandStarts,y
+        sta BandSW,x
+        dey
+        dex
+        bpl .b
+        ldx RoomR
+        ldy SolidsAt,x
+        ldx #0
+.s:
+        lda SolidsAll,y
+        sta SolidW,x
+        iny
+        inx
+        cmp #255
+        bne .s
+        ldx RoomR               ; the static's colour
+        ldy CorBandsAt,x
+.k:
+        ldx CorBands,y
+        bmi .kd
+        lda #CORRUPT_COL
+        sta LampW,x
+        iny
+        bne .k
+.kd:
+        ldx RoomR               ; the ball to the gate's edge
+        lda GateBallX,x
+        ldx #4                  ; as SetHorizPos, to the cycle: object 4
+        sta WSYNC               ; is the ball, which the TIA places a
+                                ; pixel left of a player at the same time
+        sec
+.div:
+        sbc #15
+        bcs .div
+        IF >* != >.div
+          ECHO "EnterRoom: the ball's loop crosses a page"
+          ERR
+        ENDIF
+        eor #7
+        asl
+        asl
+        asl
+        asl
+        sta HMP0,x
+        sta RESP0,x
+        sta WSYNC
+        sta HMOVE
+        ldx #6                  ; HMCLR waits 24 cycles after HMOVE
+.hm:
+        dex
+        bne .hm
+        sta HMCLR
+        ldx #$FD                ; out of every call, back to bank 0: the
+        txs                     ; stack as OverscanJobs began
+        jmp OverscanBack
+
+; ---------------------------------------------------------------
+; Character data for the rules. HeightTbl and BitTbl are bank 0's
+; tables again, for this bank's code.
+; ---------------------------------------------------------------
+
+HeightTbl1: .byte STELLA_H, ALEX_H, MARCUS_H, FLICKER_H
+BitTbl1:    .byte 1, 2, 4, 8
+StackHTbl:                      ; the heights of the characters in a mask
+SM      SET 0
+        REPEAT 16
+        .byte (SM&1)*STELLA_H + (SM>>1&1)*ALEX_H + (SM>>2&1)*MARCUS_H + (SM>>3&1)*FLICKER_H
+SM      SET SM + 1
+        REPEND
+WidthTbl:   .byte STELLA_W, ALEX_W, MARCUS_W, FLICKER_W
+ColTbl1:    .byte $38, $CE, $84, $66    ; bank 0's ColTbl, for the switch
+SpeedTbl:   .byte 1, 2, 1, 1
+SpeedHalfTbl: .byte 0, 0, 1, 1
+MaxXTbl:    .byte 156-STELLA_W, 156-ALEX_W, 156-MARCUS_W, 156-FLICKER_W
+JumpHiTbl:  .byte $FD, $FE, $FD, $FD    ; Stella -2.875 (rise 21 du),
+JumpLoTbl:  .byte $20, $10, $80, $80    ; Alex -1.94 (10), Marcus -2.5
+                                        ; (16); Flicker as Marcus for now
+
+        include "worldp.inc"
+; (ChangeRoom, the gate, still joins a room to the one its number
+; pairs it with, 0 with 1 and 2 with 3: prototype 4's rule. No room
+; in the game has a gate yet.)
+        IF SolidR - SC_R + MAX_SOLIDS + 1 > 128
+          ECHO "the Superchip: no room for the solids"
+          ERR
+        ENDIF
+
+Bank1End:
+        ECHO "bank 1:", ($FFE0 - Bank1End), "bytes free"
+
+        ORG $1FE0
+        RORG $FFE0
+        ds 3, $EA               ; bank 0's bit
+        jmp OverscanJobs
+OverscanBack:
+        bit BANK0HOT
+        ds 1, $EA               ; bank 0's rts
+
+        ORG $1FF6
+        RORG $FFF6
+        .byte 0, 0, 0, 0
+        .word 0
+        .word ColdStart
+        .word ColdStart
+
+; ===============================================================
+; BANKS 2-3: empty but for the reset stub and the vectors
+; ===============================================================
+
+        MAC EMPTYBANK
+        SEG BANK{1}
+        ORG {1}*$1000
+        RORG $F000
+        ds 256, 0               ; the Superchip's window, as bank 0
+        sei                     ; ColdStart's bytes, at its address
+        cld
+        lda BANK0HOT
+        jmp Bank0Init
+        ORG {1}*$1000+$0FF6
+        RORG $FFF6
+        .byte 0, 0, 0, 0
+        .word 0
+        .word ColdStart
+        .word ColdStart
+        ENDM
+
+        EMPTYBANK 2
+        EMPTYBANK 3

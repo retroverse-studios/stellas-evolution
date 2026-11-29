@@ -291,6 +291,9 @@ Each is a small test ROM, built before any room is designed.
    where they stood. It also found every character drawn 3 pixels
    right of its body since prototype 1, and fixes it.*
 
+The game itself was started on 2026-11-29, decision #69:
+`src/journey.asm`, with the opening and room 1.
+
 ## What carries over from Game 2
 
 - The band-by-band drawing loop, the mirrored playfield and the per-band

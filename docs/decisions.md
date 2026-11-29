@@ -3498,3 +3498,86 @@ shapes are drawn.
 **Still to do.** Game 2 has not been checked for the 3-pixel error.
 Game 1's release notes and screenshots outside the manual predate
 this.
+
+## 69. Game 3 Begins: the Opening, and How Rooms Are Proved as It Is Built
+
+**Status:** DECIDED (2026-11-29, the author), and the first step DONE:
+`games/03-stellas-journey/src/journey.asm`, built and checked by
+`make` in that folder.
+
+**Question.** The four prototypes are done (#61 to #67). How does the
+game start, and is the solver built before the rooms or with them?
+
+**Decision.**
+
+- **Game 3 opens on Game 2's last picture,** as Game 2 opens on
+  Game 1's (#15). Game 2's story ends on its last floor, "Where They
+  Meet": the totem, with all three standing home. Game 3 holds on
+  that, the totem's ledges lit in their owners' colours. Then the
+  lamps go out, the room grows a ladder and new homes, and the view
+  climbs to show them. That climb is the first scroll in the series,
+  and it is the story's first beat, "A Bigger World", told without a
+  word. Fire skips it.
+- **The old room is the bottom screen of the new one,** which is the
+  kickoff's "rooms from Games 1 and 2 come back, larger". Game 2's
+  doors and rifts are left out: they stay in Game 2.
+- **Home is a destination** (#31's question for Game 3). The homes the
+  three stand on are spent, and the new ones are out of sight above.
+  They are coloured ledges, as in Game 2 (#68).
+- **The cast is three until Flicker is met.** Flicker waits in another
+  room, and down and fire passes over anyone not yet in the cast.
+- **The solver grows with the rooms,** one move at a time: walking,
+  jumping and blocking first, then riding and the static, then
+  switches and gates. One rule is fixed: no room goes into the game
+  until a route that finishes it has been played in the cartridge,
+  and the build fails if it doesn't end with everyone home. Room 1's
+  route is written by hand. Finding routes, and proving what can't be
+  done, is the solver's next step.
+
+**What is built.** The opening, room 1 and the cast of three.
+`tools/check_journey.py`, 21 checks: the opening frame by frame, fire
+skipping it, the hand-over, room 1's route (909 frames, all three
+home), and a soak. Every frame 262 lines, in the harness, Gopher2600
+and a second emulator. Stella reports F6SC.
+
+**How the opening is cheap.** A room's playfield already comes in four
+versions, for the static. A room without static uses the first for
+"before it grew": `tools/genroom.py` leaves the grown boxes out of it.
+The boxes are solid all along, and nobody moves until they are drawn.
+
+**The finish is the same in every game** (the author, 2026-11-29:
+"we need the same finish in each game"). When everyone in the cast
+stands home at once (#26) the lamps hold, the sky glows gold and fades
+in three steps over 95 frames, as Game 1's does (#40), and nothing
+moves. Then the next room loads: the cast at its start, the view on
+its homes and then down to them. Gates are for joining the parts of
+one larger puzzle, such as the ending. Built and checked: 30 checks
+now, with a route for each room and the glow frame by frame.
+
+Room 2 is a draft, to be redesigned when the solver can prove a room
+that needs blocking. After the last room the first comes round again,
+until there is an ending. (A cold start there took 49 lines to clear
+memory and made a frame of 288 lines.)
+
+**The solver's first step** (2026-11-29, `tools/solve.py`). It
+searches by playing the cartridge: each move is tried by running the
+ROM's own rules (overscan's jobs) on the headless console, with
+nothing drawn, which is about fifteen times faster than a frame. There
+is no second copy of the physics to keep in step, which is what Game
+2's solver needed its audit for (#32). A move is something a player
+does (take a character, walk to the next 8 pixels, jump straight or
+leaning), played until everyone is at rest. The search is best-first
+on how far everyone is from home, and ends when the cartridge itself
+says the room is finished. Both rooms are found in about three
+seconds, and room 1's route is shorter than the one written by hand.
+The routes are kept in `tools/routes.json` and `make` replays them in
+the whole cartridge. Still to come: Flicker's stack, the static,
+switches and gates, and proofs that something can't be done.
+
+**Rooms go from easy to hard** (the author, 2026-11-29). Rooms 1 and 2
+need no cooperation, and that is fine for the start. Each new move is
+taught gently, alone, before a later room combines it with the
+others.
+
+**Open.** A title, narration, an ending and sound.
+
