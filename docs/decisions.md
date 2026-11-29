@@ -3721,3 +3721,19 @@ graphics they are.
 - **The footer says how it was made,** in #43's words: generative AI
   models, under the author's direction, reviewed and approved by him.
 
+**Revised the same day,** at the author's request, to the layout of
+The Deep Six's page, which he prefers:
+
+- **A painted poster at the top,** full width, with the series' name
+  over it: `art/series-key.png`, a dark monolith on a grid floor of
+  red and green under one beam of light.
+- **Plain type.** The pixel fonts and the scanlines over the whole
+  page are gone. Scanlines stay on the game screens only.
+- **Each box has its cartridge beside it, moving.** The old hero
+  animation is Game 1's screen. Games 2 to 4 have one each, drawn in
+  CSS with the cast at its true proportions: the wrap in Game 2, the
+  scroll, the static and Flicker's stack in Game 3, and for Game 4,
+  which isn't written, colour everywhere and the shapes looking out.
+  Each is captioned as an impression, and Game 3's links to the
+  solver's film of a real room.
+
