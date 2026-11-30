@@ -4563,3 +4563,93 @@ every frame from bank 1, which is nearly full. More rooms, or richer
 ones, need a second rules bank: the same rules code in another bank
 with the other half of the rooms' tables, chosen per room the way the
 drawing bank already is.
+
+## 85. A Second Rules Bank for Game 3
+
+**Status:** DECIDED and DONE (2026-11-30). The author chose it, to
+make room to revisit the rooms.
+
+### Why
+
+Physics reads the room's boxes every frame, so the boxes have to be in
+the bank the rules run in. After decision #84 that bank had 58 bytes
+left, and the room tables (each room's 33 band starts, its solids and
+four bytes per box) took about 1,400 bytes of it. The eight new banks
+could not help while the rules lived in one. Box numbers were also one
+byte across every room, and 224 of the 255 were used.
+
+### What changed
+
+- **Banks 1 and 4 are the rules,** the same code at the same addresses
+  in both (the `RULESBANK` macro, expanded twice), as banks 2 and 3
+  already are for the drawing. Each bank has the boxes of a group of
+  rooms. Rooms 1 to 6 are in bank 1 and the rest in bank 4.
+  `tools/genroom.py` picks the split so the larger group is as small
+  as it can be, and never splits a stage, because a gate changes the
+  room without going back through bank 0's choice of bank.
+- **The tables line up.** `genroom.py` pads both banks' tables to the
+  longer one's length, so everything after them has the same address
+  in both banks. The build stops if the two banks don't end at the
+  same address.
+- **Each group numbers its own boxes,** so each has 255.
+- **Bank 0 picks the bank** when a room is entered (`RulesBank`, into
+  a Superchip byte), and its Overscan call reads that bank's hotspot,
+  as DrawTramp does for drawing. It moved three bytes down, to $FFDD.
+  MarkLamps in bank 3 returns the same way, to whichever rules bank
+  called it.
+- **The solver** runs the rules in the room's bank. Its own check's
+  trap room now runs from bank 4.
+
+Banks 1 and 4 have 684 bytes free each, about 1,370 in all for rooms:
+more than ten rooms' worth at today's sizes. Banks 5 to 7 stay free.
+All 89 checks pass with the same timing, as do the prototypes' and
+the solver's checks.
+
+### What it leaves
+
+If the rooms outgrow two banks, a third rules bank is one more
+`RULESBANK` line and one more file from `genroom.py`. Each adds about
+1,400 bytes for rooms.
+
+## 86. Room 5, "Half Here", and the Stages' Own Clocks
+
+**Status:** DONE (2026-11-30). The first room revisited after decision
+#85 made room for it.
+
+### Room 5
+
+Room 5 was prototype 2's static room, a test climb standing in for
+the room `ROOMS.md` plans: Flicker, met. "Half Here" replaces it.
+
+- **Flicker waits above a strip of static** hung over the middle of the
+  room, on a ledge in view from the start. The three start on the
+  floor below. Flicker walks down through the strip to meet them, the
+  thing nobody else can do.
+- **The only way up goes through the strip:** from the launch ledge to
+  the ledge under it, then to the ledge over it, 16 du each, which is
+  Flicker's jump. Anyone else who jumps into it is back at their lamp,
+  so the first try is the lesson, as in room 4.
+- **The floor's climb is 16 du steps.** Stella and Marcus reach the
+  launch by themselves. Alex, whose jump is 10, rides Flicker or a
+  friend's head. Nothing hangs over the way up, so Flicker can carry
+  as many as it likes. Room 6 is where height starts to matter.
+- **The homes** are a short ladder above the strip, with Flicker's in
+  the middle.
+
+The solver found a route with a staged search (one rider at a time:
+Alex, Stella, Marcus, then Flicker home), 72 moves and 21.8 seconds
+against a least clock of 30. `make lessons` finds no way to finish
+without Flicker, and `make deadends` finds none for anyone. The old
+static room stays in `tools/genroom.py`, because prototypes 2 to 4
+are built from it.
+
+### The stages' own clocks
+
+Every room's `"clock"` in `tools/genroom.py` was dropped when the room
+was built, so each stage's least clock in the cartridge was 45 seconds
+and the check held the routes to that. It now passes through. The
+endless game's clock still starts at 45 and drops two a stage, but
+never below the stage's own least: 12 for rooms 2 and 3, 20 for rooms
+1 and 4 and the epilogue, 48 for "Headroom", and so on. Every route
+still leaves a quarter of its clock to spare.
+

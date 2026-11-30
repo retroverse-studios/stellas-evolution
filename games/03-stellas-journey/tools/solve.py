@@ -117,7 +117,8 @@ class Player(Rooms):
         m.m[ram["FrameCtr"]] = (m.m[ram["FrameCtr"]] + 1) & 0xFF     # as VSYNC does
         if m.m[ram["PanT"]]:                    # and the camera's count of a new room's
             m.m[ram["PanT"]] -= 1               # hold on its homes, which keeps the
-        m.map_bank(1)                           # stick dead: the same frames either way
+        m.map_bank(self.sc("RulesBankW") if "RulesBankW" in sym else 1)    # stick dead: the
+                                                # same frames either way. (The rules' bank: 1 or 4, #85)
         m.pc, m.sp = sym["OverscanJobs"], 0xFD
         back = sym["OverscanBack"]
         for _ in range(200000):

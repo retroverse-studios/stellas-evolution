@@ -4,17 +4,17 @@ ROM3 := build/proto3.bin
 ROM4 := build/proto4.bin
 GAME := build/journey.bin
 # the game's rooms, in order (tools/genroom.py has what each one is)
-WORLD := bigger second three stutter static headroom gate_a gate_b edges_a edges_b question_a question_b cost_a cost_b three_alone
+WORLD := bigger second three stutter half headroom gate_a gate_b edges_a edges_b question_a question_b cost_a cost_b three_alone
 
 all: $(GAME) checkgame $(ROM) check $(ROM2) check2 $(ROM3) check3 $(ROM4) check4
 
 # THE GAME (src/journey.asm), on the prototypes' engine. Its rooms'
 # pictures go to the drawing banks, 2 and 3 (world2.inc, world3.inc),
-# their physics tables to bank 1 (worldp.inc), and what bank 0 reads to
-# world.inc.
-WORLDINC := src/world.inc src/worldp.inc src/world2.inc src/world3.inc
+# their physics tables to the rules banks, 1 and 4 (worldp.inc,
+# worldp4.inc: half the rooms each), and what bank 0 reads to world.inc.
+WORLDINC := src/world.inc src/worldp.inc src/worldp4.inc src/world2.inc src/world3.inc
 $(WORLDINC): tools/genroom.py src/journey.asm
-	python3 tools/genroom.py src/journey.asm src/world.inc src/worldp.inc --world $(WORLD) --pack --banks src/world2.inc src/world3.inc
+	python3 tools/genroom.py src/journey.asm src/world.inc src/worldp.inc --world $(WORLD) --pack --banks src/world2.inc src/world3.inc --rules src/worldp4.inc
 
 $(GAME): src/journey.asm $(WORLDINC) src/vcs.h
 	@mkdir -p build

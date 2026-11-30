@@ -72,17 +72,16 @@ decision #69.
 - **The finish,** as in Games 1 and 2. When everyone is home at once
   the lamps hold, the sky glows gold and fades, and the next room
   loads with the cast at its start.
-- **The rooms** are planned in `ROOMS.md`: ten, easy first. Nine are
+- **The rooms** are planned in `ROOMS.md`: ten, easy first. All ten are
   built: "A Bigger World", "In the Way" (the three start in a row, and
   the first step bumps a friend), "Shoulders" (Alex and Stella can't
   get home alone), "The Stutter" (the static, met without Flicker),
-  "Headroom" (the stack has to fit under a ceiling), "Hold the Door"
+  "Half Here" (Flicker waits over a strip of static and carries the
+  others through it), "Headroom" (the stack has to fit under a ceiling), "Hold the Door"
   (two rooms joined by a gate), "The Edges" (the far switch is
   Flicker's), "The Question" (heads, a gate and the static) and "The
   Cost" (Flicker holds the last gate, and three walk out). Then the
-  epilogue, "Three". The static room, where Flicker
-  joins, is a draft standing in for room 5. After the last, room 1
-  comes round again.
+  epilogue, "Three". After the last, room 1 comes round again.
 
 Play `build/journey.bin` in Stella (`make run`). `make` builds it and
 runs `tools/check_journey.py`: the opening, the cast, a route for
@@ -107,10 +106,12 @@ switch to B&W (F4 in Stella; F3 is colour) and the picture turns
 upside down. The rules don't change, so every room is finished the
 same way. For now the switch does it, until the game has an ending to.
 
-**The four banks** (decision #72): bank 0 runs the frame, bank 1 the
-rules, and banks 2 and 3 each hold the drawing loop and five rooms'
-pictures, so the loop runs in the bank its room is in. Bank 0 has
-2,300 bytes free for a title, narration and sound.
+**The banks** (decisions #72, #84, #85): bank 0 runs the frame.
+Banks 1 and 4 hold the rules, the same code in each with half the
+rooms' boxes, so the rules run in the bank their room is in. Banks 2
+and 3 do the same for the drawing: each holds the drawing loop and
+five rooms' pictures. Banks 5 to 7 are free for narration, the closing
+screen and sound.
 
 Not yet: a title, narration, an ending and sound.
 
@@ -187,7 +188,7 @@ Flicker's head, and jump with Flicker from the rung's inner end.
 | `src/world4.inc`, `src/world4p.inc` | Its two rooms, split as prototype 3's room is |
 | `tools/check_proto4.py` | Prototype 4's own checks, and a soak across both rooms |
 | `src/journey.asm` | The game |
-| `src/world.inc`, `src/worldp.inc`, `src/world2.inc`, `src/world3.inc` | Its rooms, made by `tools/genroom.py`: what bank 0 reads, the rules' tables, and each drawing bank's pictures |
+| `src/world.inc`, `src/worldp.inc`, `src/worldp4.inc`, `src/world2.inc`, `src/world3.inc` | Its rooms, made by `tools/genroom.py`: what bank 0 reads, each rules bank's tables, and each drawing bank's pictures |
 | `tools/check_journey.py` | The game's checks, and each room's route played in the cartridge |
 | `tools/solve.py`, `tools/routes.json` | The solver, and the route it found for each room |
 | `tools/check_solver.py` | The solver's own check, against a room with a dead end |

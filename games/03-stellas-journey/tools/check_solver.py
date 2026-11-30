@@ -34,7 +34,8 @@ def main():
     for f in ("journey.asm", "vcs.h"):
         shutil.copy(os.path.join(GAME, "src", f), OUT)
     g = run(sys.executable, "tools/genroom.py", "src/journey.asm", f"{OUT}/world.inc", f"{OUT}/worldp.inc",
-            "--world", "bigger", "trap", "--pack", "--banks", f"{OUT}/world2.inc", f"{OUT}/world3.inc")
+            "--world", "bigger", "trap", "--pack", "--banks", f"{OUT}/world2.inc", f"{OUT}/world3.inc",
+            "--rules", f"{OUT}/worldp4.inc")
     a = subprocess.run(["dasm", "journey.asm", "-f3", "-v0", "-otrap.bin", "-strap.sym"], cwd=OUT,
                        capture_output=True, text=True)
     if g.returncode or "Complete" not in a.stdout:

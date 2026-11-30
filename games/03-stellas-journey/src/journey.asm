@@ -1,7 +1,7 @@
 ; ---------------------------------------------------------------
 ; Stella's Journey
-; Game 3 of 4, Stella's Evolution. Atari 2600, 16K, F6 (4 x 4K banks)
-; with the Superchip: 128 bytes more RAM on the cartridge (F6SC)
+; Game 3 of 4, Stella's Evolution. Atari 2600, 32K, F4 (8 x 4K banks)
+; with the Superchip: 128 bytes more RAM on the cartridge (F4SC)
 ;
 ; THE GAME. Its engine is the four prototypes' (decisions #61 to #67):
 ; rooms taller than the screen, four characters on two sprites, the
@@ -9,11 +9,13 @@
 ; file began as src/proto4.asm, where each of those is explained where
 ; it happens.
 ;
-; THE FOUR BANKS (decision #72):
+; THE BANKS (decisions #72, #84, #85):
 ;   0  the frame: vertical sync and blank, who is drawn where, the view
-;   1  the rules, run in overscan, and the rooms' boxes
+;   1  the rules, run in overscan, and half the rooms' boxes each: the
+;   4  same code in both, and the rules run in the bank the room is in
 ;   2  the drawing loop, the characters' pictures, and five rooms'
 ;   3  playfields each: the loop runs in the bank its room is in
+;   5-7 free
 ;
 ; What is the game's own, so far:
 ;
@@ -59,7 +61,6 @@
         include "vcs.h"
 
 BANK0HOT    = $FFF4     ; F4: reading $1FF4-$1FFB maps bank 0-7
-BANK1HOT    = $FFF5
 BANK3HOT    = $FFF7
 PHYS_BANK   = 1         ; for the harness: where the physics tables are
 GFX_BANK    = 2         ; ...and the characters' pictures
@@ -126,7 +127,9 @@ StageR      = SC_R + 69 ; one twice running
 EmberW      = SC_W + 70 ; the sky is the endless game's ember: $FF all
 EmberR      = SC_R + 70 ; the time (its title), $10 pulsing (a stage's
                         ; last seconds), 0 not
-                        ; (71-99 are free. Until decision #74 a copy of
+RulesBankW  = SC_W + 71 ; the bank the room's rules run in: 1 or 4
+RulesBankR  = SC_R + 71 ; (decision #85)
+                        ; (72-99 are free. Until decision #74 a copy of
                         ; the room's BandStart and solids was here, 42
                         ; bytes: physics reads BandStart through BandP
                         ; now, a cycle slower, and the solids in place)
@@ -473,6 +476,8 @@ WarmInit:                       ; the score's fire: Y likewise, and the
         sta RoomHiW
         lda #ROOM0_BANK
         sta DrawBankW
+        lda #ROOM0_RULES
+        sta RulesBankW
         lda #$07                ; the three start in room 0, and are the
         sta HereW               ; cast; Flicker waits in room 1
         sta CastW
@@ -621,7 +626,7 @@ MainLoop:
         sta PF1
         sta PF2
         sta ENABL
-        jsr Overscan            ; the game's rules, in bank 1
+        jsr Overscan            ; the game's rules, in bank 1 or 4
         lda JobR                ; and a room to set up, if they asked
         beq .wo
         jsr RoomJob
@@ -966,6 +971,8 @@ RoomJob:
         sta RoomHiW
         lda RoomBank,x
         sta DrawBankW
+        lda RulesBank,x         ; and the bank its rules and boxes are in
+        sta RulesBankW
         lda BandPLo,x
         sta BandP
         lda BandPHi,x
@@ -1971,15 +1978,16 @@ DrawTramp:
         ds 6, $EA               ; the drawing bank's, never run from here
         rts
 
-; Overscan: the call into bank 1. The bit switches banks, so the next
-; fetch, at $FFE3, is bank 1's: it jumps to the jobs, they jump back
-; to its own bit, which switches back, so the fetch at $FFE9 is this
-; rts.
-        ORG $0FE0
-        RORG $FFE0
+; Overscan: the call into the room's rules bank, 1 or 4. The read of
+; its hotspot switches banks, so the next fetch, at $FFE3, is that
+; bank's: it jumps to the jobs, they jump back to its own bit, which
+; switches back, so the fetch at $FFE9 is this rts.
+        ORG $0FDD
+        RORG $FFDD
 Overscan:
-        bit BANK1HOT
-        ds 6, $EA               ; bank 1's, never run from here
+        ldx RulesBankR
+        lda BANK0HOT,x
+        ds 6, $EA               ; the rules bank's, never run from here
         rts
 
         ORG $0FF4
@@ -1989,12 +1997,19 @@ Overscan:
         .word ColdStart         ; IRQ/BRK
 
 ; ===============================================================
-; BANK 1: the rules. Everything overscan does: the stick, physics,
-; Flicker's stack, the static, the lamps. Bank 0 draws.
+; BANKS 1 AND 4: the rules. Everything overscan does: the stick,
+; physics, Flicker's stack, the static, the lamps. Bank 0 draws.
+; Physics reads the room's boxes every frame, so it runs in the bank
+; they are in. The two banks are the same code at the same addresses
+; (RULESBANK, twice), each with the boxes of half the rooms
+; (worldp.inc, worldp4.inc: tools/genroom.py pads both to the same
+; length, so what follows them lines up too). Bank 0 calls whichever
+; holds the room (Overscan), as it does the drawing (decision #85).
 ; ===============================================================
 
-        SEG BANK1
-        ORG $1000
+        MAC RULESBANK
+        SEG BANK{1}
+        ORG {1}*$1000
         RORG $F000
         ds 256, 0               ; the Superchip's window, as bank 0
         sei                     ; ColdStart's bytes, at its address
@@ -3301,7 +3316,11 @@ JumpHiTbl:  .byte $FD, $FE, $FD, $FD    ; Stella -2.875 (rise 21 du),
 JumpLoTbl:  .byte $20, $10, $80, $80    ; Alex -1.94 (10), Marcus -2.5
                                         ; (16); Flicker as Marcus for now
 
+        IF {1} == 1
         include "worldp.inc"
+        ELSE
+        include "worldp4.inc"
+        ENDIF
 
 ; ---------------------------------------------------------------
 ; TitleInput: the title. SELECT changes between the story and the
@@ -3352,26 +3371,26 @@ TitleInput:
         sta FirePrev
         rts
 
-Bank1End:
-        ECHO "bank 1:", ($FFC4 - Bank1End), "bytes free"
-        IF Bank1End > $FFC4
-          ECHO "bank 1 runs into Annex3"
+RulesEnd{1}:
+        ECHO "bank", [{1}]d, ":", ($FFC4 - RulesEnd{1}), "bytes free"
+        IF RulesEnd{1} > $FFC4
+          ECHO "bank", [{1}]d, "runs into Annex3"
           ERR
         ENDIF
 
 ; Annex3: MarkLamps, which is in bank 3 to leave this bank room for the
 ; rooms' tables (decision #81). The bit switches banks, so the next
-; fetch, at $FFC7, is bank 3's jsr; it comes back to bank 3's own bit,
-; which switches back, so the fetch at $FFCD is this jmp. (Below $FFD0,
-; since F4's hotspots begin at $FFF4: decision #84.)
-        ORG $1FC4
+; fetch, at $FFC7, is bank 3's jsr; it comes back to bank 3's read of
+; this bank's hotspot, so the fetch at $FFD0 is this jmp. (Below
+; $FFDD, where bank 0's Overscan begins: decisions #84, #85.)
+        ORG {1}*$1000+$0FC4
         RORG $FFC4
 Annex3:
         bit BANK3HOT
-        ds 6, $EA               ; bank 3's, never run from here
+        ds 9, $EA               ; bank 3's, never run from here
         jmp OverscanBack
 
-        ORG $1FE0
+        ORG {1}*$1000+$0FE0
         RORG $FFE0
         ds 3, $EA               ; bank 0's bit
         jmp OverscanJobs
@@ -3379,11 +3398,14 @@ OverscanBack:
         bit BANK0HOT
         ds 1, $EA               ; bank 0's rts
 
-        ORG $1FF4
+        ORG {1}*$1000+$0FF4
         RORG $FFF4
         .byte 0, 0, 0, 0, 0, 0, 0, 0
         .word ColdStart
         .word ColdStart
+        ENDM
+
+        RULESBANK 1
 
 ; ===============================================================
 ; BANKS 2 AND 3: the drawing. A room's playfield is read by the
@@ -3679,7 +3701,7 @@ EmberSky{1}:                    ; cross a page)
 
         MAC DRAWEND
 DrawEnd{1}:
-        IF {1} == 3             ; bank 1's Annex3, below the trampoline
+        IF {1} == 3             ; the rules' Annex3, below the trampoline
         ECHO "bank", [{1}]d, ":", ($FFC4 - DrawEnd{1}), "bytes free"
         IF DrawEnd{1} > $FFC4
           ECHO "bank 3 runs into Annex3"
@@ -3687,10 +3709,10 @@ DrawEnd{1}:
         ENDIF
         ORG {1}*$1000+$0FC4
         RORG $FFC4
-        ds 3, $EA               ; bank 1's bit
+        ds 3, $EA               ; the rules bank's bit
         jsr MarkLamps
-        bit BANK1HOT
-        ds 3, $EA               ; bank 1's jmp
+        ldx RulesBankR          ; back to whichever rules bank called
+        lda BANK0HOT,x
         ELSE
         ECHO "bank", [{1}]d, ":", ($FFD0 - DrawEnd{1}), "bytes free"
         ENDIF
@@ -3847,8 +3869,14 @@ ColTbl3:    .byte $38, $CE, $84, $66    ; bank 0's ColTbl, for the switch
         include "world3.inc"
         DRAWEND 3
 
+        RULESBANK 4             ; the rules again, with the other rooms
+        IF RulesEnd1 != RulesEnd4
+          ECHO "the two rules banks are not laid out alike"
+          ERR
+        ENDIF
+
 ; ===============================================================
-; BANKS 4 TO 7: room to grow (decision #84). The cartridge went from
+; BANKS 5 TO 7: room to grow (decision #84). The cartridge went from
 ; F6 (16K) to F4 (32K), with the Superchip as before, for the
 ; narration, the closing screen, the wordmark and sound. Each has the
 ; Superchip's window, ColdStart's bytes at its address, and the
@@ -3873,7 +3901,6 @@ SpareEnd{1}:
         .word ColdStart
         ENDM
 
-        SPAREBANK 4
         SPAREBANK 5
         SPAREBANK 6
         SPAREBANK 7

@@ -305,6 +305,48 @@ STUTTER = {
 }
 
 # ---------------------------------------------------------------------
+# Room 5, "Half Here": Flicker, met. It walks through the static to meet
+# them, and whoever stands on it goes through too.
+#
+# The three start on the floor. Over the middle of the room hangs a
+# strip of static, and Flicker waits on the ledge above it, in view from
+# the start. The homes are above the strip, and the only way up goes
+# through it: from the launch ledge to the ledge under the strip, then
+# to the ledge over it (16 du each, Flicker's jump). Anyone else who
+# jumps into the strip is back at their lamp, so the first try is the
+# lesson, as in room 4.
+#
+# The floor's climb is 16 du steps, so Stella and Marcus get to the
+# launch by themselves and Alex, whose jump is 10, rides Flicker or a
+# friend's head (room 3). Nothing hangs over the way up, so Flicker can
+# carry as many as it likes: room 6 is where height matters.
+# ---------------------------------------------------------------------
+HALF = {
+    "boxes": {
+        "ground": (0, 160, 248, 256),
+        "s30_l": (16, 48, 240, None), "s30_r": (112, 144, 240, None),
+        "s28": (56, 104, 224, None),
+        "s26_l": (16, 48, 208, None), "s26_r": (112, 144, 208, None),
+        "launch": (56, 104, 192, None),
+        "under": (64, 96, 176, None),           # in the strip: only a stack stays here
+        "over": (64, 96, 160, None),            # Flicker's ledge, over the strip
+        "ha_l": (40, 56, 152, None), "ha_r": (104, 120, 152, None),
+        "hm_l": (16, 40, 144, None), "hm_r": (120, 144, 144, None),
+        "hf": (64, 96, 136, None),
+        "hs_l": (40, 56, 128, None), "hs_r": (104, 120, 128, None),
+        "far": (40, 120, 8, None),
+    },
+    "homes": [("hs_l", "hs_r"), ("ha_l", "ha_r"), ("hm_l", "hm_r"), "hf"],
+    "spawns": [(8, "ground"), (24, "ground"), (48, "ground"), (77, "over")],   # S, A, M, F
+    "sky": [0] * 16 + [2] * 16,
+    "walls": False,
+    "late_colour": False,
+    "corrupt": {"c21": (48, 112, 168, 176)},
+    "needs": ["Flicker"],
+    "clock": 30,
+}
+
+# ---------------------------------------------------------------------
 # Room 6, "Headroom": the stack's outline has to fit the gap.
 #
 # A band of static runs wall to wall over the floor, and the only way up
@@ -622,7 +664,7 @@ EDGES_A["clock"] = 36
 QUESTION_A["clock"] = 40
 COST_A["clock"] = 24
 
-ROOMS = {"climb": CLIMB, "static": STATIC, "gated": GATED, "beyond": BEYOND, "bigger": BIGGER,
+ROOMS = {"climb": CLIMB, "static": STATIC, "half": HALF, "gated": GATED, "beyond": BEYOND, "bigger": BIGGER,
          "second": SECOND, "three": THREE, "stutter": STUTTER, "headroom": HEADROOM, "trap": TRAP, "gate_a": GATE_A, "gate_b": GATE_B,
          "edges_a": EDGES_A, "edges_b": EDGES_B,
          "question_a": QUESTION_A, "question_b": QUESTION_B,
@@ -795,7 +837,7 @@ def build(room, c):
                 right=right, band_start=band_start, solids=solids, homes=homes,
                 spawns=spawns, draw=draw, static=static, variants=variants,
                 corrupt=corrupt, cor_bands=cor_bands, switch=swt, gate=gate,
-                gate_bands=gate_bands, **({"pan_top": room["pan_top"]} if "pan_top" in room else {}),
+                gate_bands=gate_bands, **({k_: room[k_] for k_ in ("pan_top", "clock") if k_ in room}),
                 static_lesson=room.get("static", False),
                 old_bands=[boxes[n][2] // 8 for n in room.get("old_homes", ())])
 
@@ -864,9 +906,38 @@ def emit(r, path, split=None):
 
 
 BLOCKS_A_BANK = 5              # what fits in a drawing bank beside the drawing loop
+RULES_BANKS = (1, 4)           # the banks the rules run in, a group of rooms each (decision #85)
 
 
-def emit_world(rs, kpath, ppath, pack=False, banks=None):
+def rules_groups(rs, n):
+    """Split the rooms into `n` runs, one for each rules bank, at the
+    seams between stages (two rooms joined by a gate share a bank: a
+    gate changes the room but not the bank), so the largest run's
+    tables are as small as they can be."""
+    cost = [33 + len(r["solids"]) + 1 + 4 * len(r["top"]) for r in rs]
+    gated = [bool(r["gate"]) for r in rs]
+    seams, i = [], 0                               # where a stage begins
+    while i < len(rs):
+        seams.append(i)
+        i += 2 if i + 1 < len(rs) and gated[i] and gated[i + 1] else 1
+    best = None
+    def splits(at, left):
+        if left == 0:
+            yield []
+            return
+        for j in (q for q in seams if q > at):
+            for rest in splits(j, left - 1):
+                yield [j] + rest
+    for cut in splits(0, n - 1):
+        edges = [0] + cut + [len(rs)]
+        worst = max(sum(cost[a:b]) for a, b in zip(edges, edges[1:]))
+        if best is None or worst < best[0]:
+            best = (worst, edges)
+    edges = best[1]
+    return [g for g, (a, b) in enumerate(zip(edges, edges[1:])) for _ in range(a, b)]
+
+
+def emit_world(rs, kpath, ppath, pack=False, banks=None, rules=None):
     """Prototype 4: several rooms, the drawing's tables in bank 0 and
     physics' in bank 1. Each room's playfield is a block of its own,
     page aligned, laid out as prototype 3's one room was: four versions
@@ -926,21 +997,43 @@ def emit_world(rs, kpath, ppath, pack=False, banks=None):
     k += [f"BACK_ROOMS = {sum(1 << i for i, r in enumerate(rs) if r.get('static_lesson'))}"]
     if pack:
         assert where[0] == (0, 1) or rs[0]["variants"] == 1, "room 0 grows into version 1"
-    base, tops, bots, lefts, rights, bands, sols, band_at, sol_at = 0, [], [], [], [], [], [], [], []
-    for r in rs:
-        band_at.append(len(bands))
-        sol_at.append(len(sols))
-        bands += [v + base for v in r["band_start"]]
-        sols += [v + base for v in r["solids"]] + [255]
-        tops += r["top"]; bots += r["bot"]; lefts += r["left"]; rights += r["right"]
-        base += len(r["top"])
-    assert base < 255 and len(sols) < 256 and (banks or len(bands) < 256)
+    # `rules` (the game): the rules run in more than one bank, the same
+    # code at the same addresses in each, and each bank has the boxes of
+    # a group of rooms (decision #85). A room's boxes are numbered from
+    # its group's first, so each group has 255 of its own. Every group's
+    # tables are padded to the longest's, so whatever follows them is at
+    # the same address in every bank.
+    paths = [ppath] + list(rules or [])
+    group = rules_groups(rs, len(paths)) if rules else [0] * len(rs)
+    gs = [{"tops": [], "bots": [], "lefts": [], "rights": [], "bands": [], "sols": [], "base": 0}
+          for _ in paths]
+    band_at, sol_at = [], []
+    for r, gi in zip(rs, group):
+        g = gs[gi]
+        base = g["base"]
+        band_at.append(len(g["bands"]))
+        sol_at.append(len(g["sols"]))
+        g["bands"] += [v + base for v in r["band_start"]]
+        g["sols"] += [v + base for v in r["solids"]] + [255]
+        g["tops"] += r["top"]; g["bots"] += r["bot"]; g["lefts"] += r["left"]; g["rights"] += r["right"]
+        g["base"] += len(r["top"])
+    for g in gs:
+        assert g["base"] < 255 and len(g["sols"]) < 256 and (banks or len(g["bands"]) < 256), \
+            "a rules bank's boxes are numbered in a byte"
+    most = {t: max(len(g[t]) for g in gs) for t in ("tops", "bands", "sols")}
+    padded = lambda g, t, n: g[t] + [0] * (most[n] - len(g[t]))
+    BANDS, BOXES = object(), object()              # where each bank's own tables go
+    def bank_tables(g, what):
+        if what is BANDS:
+            return [row("BandStarts:", padded(g, "bands", "bands")),
+                    row("SolidsAll:", padded(g, "sols", "sols"))]
+        return [row("BoxTop:", padded(g, "tops", "tops")), row("BoxBot:", padded(g, "bots", "tops")),
+                row("BoxL:", padded(g, "lefts", "tops")), row("BoxR:", padded(g, "rights", "tops"))]
     p = ["; Generated by tools/genroom.py from its room lists. Do not edit:",
          "; change the boxes there and rebuild.",
          "; each room's BandStart (33 bytes) and solids (then 255), room after",
-         "; room",
-         row("BandStarts:", bands),
-         row("SolidsAll:", sols)]
+         "; room" + (" (this rules bank's rooms)" if rules else ""),
+         BANDS]
     # What is read only when a room is entered: in the game (`banks`) it
     # is bank 0's, with the code that enters a room, so the rules' bank
     # keeps only what the rules read every frame. In prototype 4 it is
@@ -953,7 +1046,7 @@ def emit_world(rs, kpath, ppath, pack=False, banks=None):
                "BandPHi:    .byte " + ",".join(f">(BandStarts+{v})" for v in band_at)]
     solids = [(r["top"][j], r["bot"][j]) for r in rs for j in r["solids"]]
     p += ["; boxes, room after room, each room's in order of top",
-          row("BoxTop:", tops), row("BoxBot:", bots), row("BoxL:", lefts), row("BoxR:", rights),
+          BOXES,
           "; every room's solids' highest top and lowest bottom",
           f"SOLID_TOP = {min((t for t, _ in solids), default=255)}",
           f"SOLID_BOT = {max((b for _, b in solids), default=0)}",
@@ -1053,6 +1146,10 @@ def emit_world(rs, kpath, ppath, pack=False, banks=None):
            row("RoomSlot:", [255 if q is None else q for _, q in where]),
            "; the bank a room's block is in",
            row("RoomBank:", room_bank)]
+    if rules:
+        ld += ["; the bank a room's rules run in, with its boxes (decision #85)",
+               row("RulesBank:", [RULES_BANKS[gi] for gi in group]),
+               f"ROOM0_RULES = {RULES_BANKS[group[0]]}"]
     if banks:
         ld += ["; GateTo again, for bank 0: the room a gate was come through from",
                row("GateTo0:", gate_to)]
@@ -1069,7 +1166,8 @@ def emit_world(rs, kpath, ppath, pack=False, banks=None):
     k.append("")
     p.append("")
     open(kpath, "w").write("\n".join(k))
-    open(ppath, "w").write("\n".join(p))
+    for path, g in zip(paths, gs):
+        open(path, "w").write("\n".join(x for q in p for x in (bank_tables(g, q) if q is BANDS or q is BOXES else [q])))
     if banks:
         for path, o in zip(banks, outs):
             open(path, "w").write("\n".join(o + [""]))
@@ -1085,7 +1183,8 @@ def show(r, walls):
 
 if __name__ == "__main__":
     if "--world" in sys.argv:
-        # genroom.py ASM KERN.inc PHYS.inc --world ROOM ROOM... [--pack] [--banks B2.inc B3.inc] [--show]
+        # genroom.py ASM KERN.inc PHYS.inc --world ROOM ROOM... [--pack] [--banks B2.inc B3.inc]
+        #            [--rules P4.inc] [--show]
         c = consts(sys.argv[1])
         def after(flag):                         # the words after a flag, up to the next flag
             out = []
@@ -1097,7 +1196,8 @@ if __name__ == "__main__":
         names = after("--world")
         rs = [build(ROOMS[n], c) for n in names]
         banks = after("--banks") if "--banks" in sys.argv else None
-        emit_world(rs, sys.argv[2], sys.argv[3], pack="--pack" in sys.argv, banks=banks)
+        rules = after("--rules") if "--rules" in sys.argv else None
+        emit_world(rs, sys.argv[2], sys.argv[3], pack="--pack" in sys.argv, banks=banks, rules=rules)
         if "--show" in sys.argv:
             for n, r in zip(names, rs):
                 print(n)
