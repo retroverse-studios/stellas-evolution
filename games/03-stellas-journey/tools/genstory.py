@@ -1,0 +1,248 @@
+#!/usr/bin/env python3
+"""The narration: Game 3's story screens, drawn as Games 1 and 2 draw
+theirs (decision #28: small white text on black, the series' one
+constant). Each screen is one or more pages; fire turns the page, and
+a page's rows appear one at a time (decision #88).
+
+The text is set in the 3x5 font of Games 1 and 2, ten letters to a row,
+on the asymmetric playfield. Each page is pre-drawn: six planes of
+playfield bytes (PF0, PF1, PF2 for the left half, then the right),
+five lines to a row and a blank line after it, and one blank byte at
+the end that every line outside the text reads.
+
+The pages fill the story banks in order (5, 6, then 7). Each bank has the
+same code and the same page tables at the same addresses (STORYBANK in
+src/journey.asm), and its own pages after them. Bank 0 reads which
+bank a page is in, and which page each room's narration starts on.
+
+    python3 tools/genstory.py STORY_BANKS_INC STORYAT_INC ROOM...
+
+ROOM... are the world's rooms in order (the Makefile's WORLD), so a
+screen names the room it comes before.
+
+The words are drafts, for the author to rewrite. The voice: wry and
+plain, mostly from inside the characters. It never explains how to
+play (decision #21): what a character notices may point the way, as
+a thought, never as an instruction.
+"""
+import sys
+
+# 3x5 font, rows top to bottom, 3 bits a row (MSB = left column):
+# Games 1 and 2's, so the narrator's hand is the same in every game
+FONT = {
+    'A': [0b010, 0b101, 0b111, 0b101, 0b101],
+    'B': [0b110, 0b101, 0b110, 0b101, 0b110],
+    'C': [0b011, 0b100, 0b100, 0b100, 0b011],
+    'D': [0b110, 0b101, 0b101, 0b101, 0b110],
+    'E': [0b111, 0b100, 0b110, 0b100, 0b111],
+    'F': [0b111, 0b100, 0b110, 0b100, 0b100],
+    'G': [0b011, 0b100, 0b101, 0b101, 0b011],
+    'H': [0b101, 0b101, 0b111, 0b101, 0b101],
+    'I': [0b111, 0b010, 0b010, 0b010, 0b111],
+    'J': [0b001, 0b001, 0b001, 0b101, 0b010],
+    'K': [0b101, 0b110, 0b100, 0b110, 0b101],
+    'L': [0b100, 0b100, 0b100, 0b100, 0b111],
+    'M': [0b101, 0b111, 0b111, 0b101, 0b101],
+    'N': [0b101, 0b111, 0b111, 0b111, 0b101],
+    'O': [0b010, 0b101, 0b101, 0b101, 0b010],
+    'P': [0b110, 0b101, 0b110, 0b100, 0b100],
+    'Q': [0b010, 0b101, 0b101, 0b010, 0b001],
+    'R': [0b110, 0b101, 0b110, 0b101, 0b101],
+    'S': [0b011, 0b100, 0b010, 0b001, 0b110],
+    'T': [0b111, 0b010, 0b010, 0b010, 0b010],
+    'U': [0b101, 0b101, 0b101, 0b101, 0b111],
+    'V': [0b101, 0b101, 0b101, 0b101, 0b010],
+    'W': [0b101, 0b101, 0b111, 0b111, 0b101],
+    'X': [0b101, 0b101, 0b010, 0b101, 0b101],
+    'Y': [0b101, 0b101, 0b010, 0b010, 0b010],
+    'Z': [0b111, 0b001, 0b010, 0b100, 0b111],
+    '.': [0b000, 0b000, 0b000, 0b000, 0b010],
+    ',': [0b000, 0b000, 0b000, 0b010, 0b100],
+    "'": [0b010, 0b010, 0b000, 0b000, 0b000],
+    '!': [0b010, 0b010, 0b010, 0b000, 0b010],
+    '?': [0b110, 0b001, 0b010, 0b000, 0b010],
+    ' ': [0, 0, 0, 0, 0],
+}
+
+COLS = 10                     # letters to a row: 40 playfield columns, 4 each
+MAX_ROWS = 10                 # 59 of the screen's 96 double lines
+STORY_BANKS = (5, 6, 7)
+BANK_ROOM = 3300              # bytes of pages a story bank holds beside its code
+
+# The screens: (the room it comes before, [pages]). "open" comes after
+# the title's fire, before the first room grows; "close" after the
+# epilogue, before the world turns over. A page is a string, wrapped
+# at ten letters; "|" ends a row early.
+SCREENS = [
+    ("open", [
+        "THE WORLD HAD GROWN. IT WENT UP, AND UP, AND KEPT GOING.",
+        "STELLA SAW PATTERNS SHE HAD NEVER SEEN.|ALEX ASKED WHO HAD ASKED FOR THEM.",
+    ]),
+    ("second", [
+        "ALEX WALKED INTO MARCUS AND STOPPED. NEITHER HAD KNOWN THE OTHER WAS SOLID.",
+        "MARCUS SAID SORRY. ALEX DID NOT. IT WAS A STRANGE TIME TO GROW EDGES.",
+    ]),
+    ("three", [
+        "SOME LEDGES WERE TOO HIGH FOR ONE. NONE WERE TOO HIGH FOR TWO.",
+        "STELLA SAID IT WAS WHAT FRIENDS WERE FOR. ALEX ASKED THEM TO WIPE THEIR FEET.",
+    ]),
+    ("stutter", [
+        "PAST THE THIRD ROOM, THE WORLD STUTTERED. STATIC, WHERE A FLOOR SHOULD BE.",
+        "IT DID NOT HURT. IT ONLY SENT YOU BACK, TO THE LAST PLACE YOU BELONGED.",
+        "MARCUS FOUND THAT ODDLY KIND.",
+    ]),
+    ("half", [
+        "A CIRCLE. THERE, AND NOT THERE, AND THERE AGAIN.",
+        "'YOU CAN SEE ME?' IT ASKED. 'NOTHING SEES ME. I AM ONLY HALF HERE.'",
+        "ALEX, WHO TRUSTED NOBODY, SAID HALF HERE WAS STILL HERE.|THEY CALLED IT FLICKER.",
+    ]),
+    ("headroom", [
+        "FLICKER COULD CARRY ANYONE THROUGH THE STATIC. NOT EVERYONE AT ONCE.",
+        "FOR THE FIRST TIME, STELLA WISHED SHE WERE SHORTER.",
+    ]),
+    ("gate_a", [
+        "THE ROOMS HAD DOORS NOW. A DOOR STAYED OPEN WHILE SOMEONE KEPT IT SO.",
+        "MARCUS OFFERED. MARCUS ALWAYS OFFERED.",
+    ]),
+    ("edges_a", [
+        "PAST THE STATIC LAY THE EDGE OF IT ALL. SHAPES OF LIGHT, HUMMING, UNREAD.",
+        "NOT YET.",
+        "ONE DOOR HERE ANSWERED ONLY TO FLICKER. FLICKER WAS SHY ABOUT IT.",
+    ]),
+    ("question_a", [
+        "WAS THERE A POINT TO ALL THIS CLIMBING? OR WERE THE PATHS DRAWN FOR THEM?",
+        "ALEX SAID WHOEVER DREW THEM COULD HAVE DRAWN THEM SHORTER.",
+    ]),
+    ("cost_a", [
+        "'I WAS BORN BETWEEN FRAMES,' FLICKER SAID. 'I CAN HOLD THE WAY OPEN.'",
+        "'BUT I WOULD HAVE TO HOLD STILL. FOR GOOD.'",
+        "NOBODY ARGUED. NOT EVEN ALEX. ESPECIALLY NOT ALEX.",
+    ]),
+    ("three_alone", [
+        "THREE WENT ON. THE STATIC THAT HAD LET THEM THROUGH WAS A WALL AGAIN.",
+        "ALEX WALKED A LITTLE TO ONE SIDE, AS IF LEAVING ROOM.",
+    ]),
+    ("close", [
+        "STELLA UNDERSTOOD WHAT FLICKER HAD KNOWN ALL ALONG.",
+        "IT WAS NEVER THE END. IT WAS HOW YOU MOVED THROUGH.",
+    ]),
+]
+
+
+def wrap(page):
+    """A page's text -> its rows, each at most ten letters, centred."""
+    rows = []
+    for part in page.split("|"):
+        line = ""
+        for word in part.split():
+            assert len(word) <= COLS, f"{word!r} is longer than a row"
+            if line and len(line) + 1 + len(word) > COLS:
+                rows.append(line)
+                line = word
+            else:
+                line = f"{line} {word}" if line else word
+        rows.append(line)
+    assert len(rows) <= MAX_ROWS, f"{len(rows)} rows: {page[:30]}..."
+    for ch in page.replace("|", ""):
+        assert ch in FONT, f"{ch!r} is not in the font"
+    return [r.center(COLS) for r in rows]
+
+
+def planes(rows):
+    """Six planes, each 6 bytes a row (five lines and a blank) and a
+    blank at the end."""
+    out = [[] for _ in range(6)]
+    for row in rows:
+        for line in range(5):
+            cols = []
+            for ch in row:
+                g = FONT[ch][line]
+                cols += [g >> 2 & 1, g >> 1 & 1, g & 1, 0]
+            pf = (sum(cols[i] << (4 + i) for i in range(4)),        # PF0: columns 0-3
+                  sum(cols[4 + i] << (7 - i) for i in range(8)),    # PF1: 4-11, high bit left
+                  sum(cols[12 + i] << i for i in range(8)),         # PF2: 12-19, low bit left
+                  sum(cols[20 + i] << (4 + i) for i in range(4)),
+                  sum(cols[24 + i] << (7 - i) for i in range(8)),
+                  sum(cols[32 + i] << i for i in range(8)))
+            for p in range(6):
+                out[p].append(pf[p])
+        for p in range(6):
+            out[p].append(0)
+    for p in range(6):
+        out[p].append(0)
+    return out
+
+
+def main(banks_inc, at_inc, rooms):
+    pages = []                                     # (screen, rows), in order
+    first = {}
+    for where, ps in SCREENS:
+        # (a screen whose room is not in this world, as in the solver's
+        # own test cartridge, is still drawn, and never shown)
+        first[where] = len(pages) + 1              # pages count from 1: 0 is none
+        for k, text in enumerate(ps):
+            pages.append((where, wrap(text), k == len(ps) - 1))
+    assert len(pages) < 256
+    # the pages, into the story banks in order
+    bank_of, used, b = [], [0] * len(STORY_BANKS), 0
+    for _, rows, _ in pages:
+        size = 6 * (6 * len(rows) + 1)
+        if used[b] + size > BANK_ROOM:
+            b += 1
+            assert b < len(STORY_BANKS), "the narration is more than the story banks hold"
+        used[b] += size
+        bank_of.append(STORY_BANKS[b])
+    row = lambda label, vals: f"{label:12s}.byte " + ",".join(str(v) for v in vals)
+    # the tables every story bank has, the same at the same address
+    common = ["; Generated by tools/genstory.py. Do not edit: change the words",
+              "; there and rebuild. Each page's planes, its rows, the double",
+              "; line its first row is drawn on (centred), and 1 on the last",
+              "; page of a screen",
+              "PageLo:     .byte " + ",".join(f"<Page{i + 1}" for i in range(len(pages))),
+              "PageHi:     .byte " + ",".join(f">Page{i + 1}" for i in range(len(pages))),
+              row("PageRows:", [len(r) for _, r, _ in pages]),
+              row("PageTop:", [(96 - (6 * len(r) - 1)) // 2 for _, r, _ in pages]),
+              row("PageLast:", [int(last) for _, _, last in pages]),
+              f"NUM_PAGES = {len(pages)}", ""]
+    out = {bk: [] for bk in STORY_BANKS}
+    for i, ((where, rows, _), bk) in enumerate(zip(pages, bank_of)):
+        ps = planes(rows)
+        o = out[bk]
+        o.append(f"Page{i + 1}:      ; {where}: {' / '.join(r.strip() for r in rows)}")
+        for p in ps:
+            for j in range(0, len(p), 16):
+                o.append("        .byte " + ",".join(f"${v:02x}" for v in p[j:j + 16]))
+    open(banks_inc, "w").write("\n".join(common) + "\n")
+    for bk in STORY_BANKS:
+        path = banks_inc.replace(".inc", f"{bk}.inc")
+        open(path, "w").write("\n".join(["; Generated by tools/genstory.py: this story bank's pages."]
+                                        + out[bk] + [""]))
+    at = ["; Generated by tools/genstory.py. Do not edit.",
+          "; the page each room's narration starts on (0: none), read when the",
+          "; story enters the room the first time through",
+          row("StoryAt:", [first.get(r, 0) for r in rooms]),
+          "; the bank each page is in",
+          row("PageBank:", bank_of),
+          f"STORY_OPEN = {first['open']}",
+          f"STORY_CLOSE = {first['close']}", ""]
+    open(at_inc, "w").write("\n".join(at))
+    for bk, u in zip(STORY_BANKS, used):
+        print(f"story bank {bk}: {u} bytes of pages")
+    print(f"{len(pages)} pages, {sum(len(r) for _, r, _ in pages)} rows")
+
+
+def show():
+    """Every page as it will read, for the author."""
+    for where, ps in SCREENS:
+        print(f"== before {where}" if where not in ("open", "close") else f"== {where}")
+        for text in ps:
+            for r in wrap(text):
+                print("   |" + r + "|")
+            print()
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "--show":
+        show()
+    else:
+        main(sys.argv[1], sys.argv[2], sys.argv[3:])

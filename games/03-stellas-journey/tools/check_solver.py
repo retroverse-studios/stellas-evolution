@@ -36,10 +36,11 @@ def main():
     g = run(sys.executable, "tools/genroom.py", "src/journey.asm", f"{OUT}/world.inc", f"{OUT}/worldp.inc",
             "--world", "bigger", "trap", "--pack", "--banks", f"{OUT}/world2.inc", f"{OUT}/world3.inc",
             "--rules", f"{OUT}/worldp4.inc")
+    g2 = run(sys.executable, "tools/genstory.py", f"{OUT}/story.inc", f"{OUT}/storyat.inc", "bigger", "trap")
     a = subprocess.run(["dasm", "journey.asm", "-f3", "-v0", "-otrap.bin", "-strap.sym"], cwd=OUT,
                        capture_output=True, text=True)
-    if g.returncode or "Complete" not in a.stdout:
-        sys.exit(f"check_solver: the trap cartridge did not build\n{g.stdout}{g.stderr}{a.stdout}")
+    if g.returncode or g2.returncode or "Complete" not in a.stdout:
+        sys.exit(f"check_solver: the trap cartridge did not build\n{g.stdout}{g.stderr}{g2.stderr}{a.stdout}")
     routes = f"{OUT}/routes.json"
     if os.path.exists(routes):
         os.remove(routes)

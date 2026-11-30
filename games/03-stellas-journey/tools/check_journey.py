@@ -39,6 +39,7 @@ import picture as P  # noqa: E402
 from solve import Player, load_routes  # noqa: E402
 
 STELLA, ALEX, MARCUS, FLICKER = range(4)
+COL_TEXT = 0x0E
 
 
 def digits(r):
@@ -89,6 +90,17 @@ class Game(Player):
 
 class Title(Game):
     TITLE = True                                 # nothing presses fire: it stays on the title
+
+
+class Teller(Title):
+    TELL = True                                  # the narration is played, not skipped
+
+
+def text_rows(rows):
+    """A page's frame: the screen rows with its white in them, and
+    every colour on it."""
+    lit = [y for y, row in enumerate(rows) if COL_TEXT in row]
+    return lit, {col for row in rows for col in row}
 
 
 def main():
@@ -218,6 +230,53 @@ def main():
     c.that("every frame of it 262 lines: the score's, and the frame it gives way to the title in",
            set(t.r.lines) == {262}, f"{sorted(set(t.r.lines))}")
 
+    print("the narration")
+    n = Teller(rom, sym)
+    n.run(4)
+    pages = n.r.table("PageRows", sym["NUM_PAGES"], 5)    # (the story banks' tables)
+    last = n.r.table("PageLast", sym["NUM_PAGES"], 5)
+    n.r.step_frame(fire=True)
+    n.r.step_frame()
+    c.that("story: fire on the title begins the narration", n.sc("StoryW") == sym["STORY_OPEN"],
+           f"Story {n.sc('StoryW')}, open {sym['STORY_OPEN']}")
+    del n.r.lines[:]
+    shots = [text_rows(P.render(P.frame(n.r))) for _ in range(sym["REVEAL_T"] * 2 + 2)]
+    lows = [lit[-1] if lit else None for lit, _ in shots]
+    highs = {lit[0] for lit, _ in shots if lit}
+    step = [lows[0], lows[sym["REVEAL_T"] + 1], lows[2 * sym["REVEAL_T"] + 1]]
+    c.that("small white text on black, its first row at once, a row more every REVEAL_T frames",
+           all(cols <= {0, COL_TEXT} for _, cols in shots) and len(highs) == 1
+           and None not in step and step[0] < step[1] < step[2] and step[1] - step[0] == step[2] - step[1] == 12,
+           f"lowest lit rows {step}, tops {sorted(highs)}")
+    page, turned, shown_all = n.sc("StoryW"), 0, True
+    for _ in range(12):                              # every page of the opening's
+        n.r.step_frame(fire=True)                    # fire: the rest of the page,
+        n.r.step_frame()
+        shown_all &= n.sc("ShownW") == pages[page - 1]
+        n.r.step_frame(fire=True)                    # fire again: the next
+        n.r.step_frame()
+        turned += 1
+        if last[page - 1]:
+            break
+        page += 1
+        shown_all &= n.sc("StoryW") == page
+    n_open = next(i for i in range(sym["STORY_OPEN"], sym["NUM_PAGES"] + 1) if last[i - 1]) - sym["STORY_OPEN"] + 1
+    c.that("fire shows the rest of a page, and fire again turns it, through the screen's pages",
+           shown_all and turned == n_open, f"{turned} pages of {n_open}")
+    c.that("after the screen's last page the game goes on: the opening's hold, then the room grows",
+           n.sc("StoryW") == 0 and n.sc("TitleW") == 0 and n.sc("OpenW") == 1, f"Story {n.sc('StoryW')}, "
+           f"Title {n.sc('TitleW')}, Open {n.sc('OpenW')}")
+    c.that("every frame of it 262 lines", set(n.r.lines) == {262}, f"{sorted(set(n.r.lines))}")
+    m = Teller(rom, sym)
+    m.run(4)
+    m.r.step_frame(select=True)
+    m.r.step_frame()
+    m.r.step_frame(fire=True)
+    m.r.step_frame()
+    m.r.step_frame()
+    c.that("the endless game has none", m.sc("ModeW") & 0x80 and m.sc("StoryW") == 0 and not m.told,
+           f"Mode {m.sc('ModeW'):02X}, Story {m.sc('StoryW')}")
+
     print("the opening")
     g = Game(rom, sym)
     g.run(4)
@@ -335,6 +394,8 @@ def main():
     c.that("room 1's lamps gone grey", all(g.lamp(b) == grey for b in new.values()),
            f"{[g.lamp(b) for b in new.values()]}")
     rows, srcs = g.picture()
+    if g.telling:                                    # (its narration's frame: then the room)
+        rows, srcs = g.picture()
     y = g.band_row(14)                               # (the view opens on its homes)
     pf = {x for x in range(160) if srcs[y][x] == "PF"}
     c.that("and room 2 drawn: the top step, under Alex's home, 64 to 96", pf == set(range(64, 96)), f"{sorted(pf)[:3]}")
@@ -416,6 +477,12 @@ def main():
             g.next_room()
     c.that("every route finishes its room the second time too", finished == len(stage_rooms) and not g.timing,
            f"{finished} of {len(stage_rooms)}, at room {g.room() + 1}; {g.timing[:3]}")
+    at = g.r.table("StoryAt", sym["NUM_ROOMS"])
+    want = [sym["STORY_OPEN"]] + [p_ for p_ in at if p_] + [sym["STORY_CLOSE"]]
+    pages = g.r.table("PageLast", sym["NUM_PAGES"], 5)
+    firsts = [p_ for p_ in g.told if p_ == 1 or pages[p_ - 2]]   # each screen's first page
+    c.that("the narration: the opening's, each room's that has one, the closing's, and none the second time",
+           firsts == want, f"{firsts} against {want}")
     for _ in range(sym["DONE_T"] + 40):
         if g.in_score():
             break

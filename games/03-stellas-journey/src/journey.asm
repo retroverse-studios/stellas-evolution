@@ -15,7 +15,9 @@
 ;   4  same code in both, and the rules run in the bank the room is in
 ;   2  the drawing loop, the characters' pictures, and five rooms'
 ;   3  playfields each: the loop runs in the bank its room is in
-;   5-7 free
+;   5  the narration: the same code in each, and the pages in order
+;   6  (decision #88)
+;   7
 ;
 ; What is the game's own, so far:
 ;
@@ -48,7 +50,13 @@
 ;         ember. When the clock runs out, the stages finished and the
 ;         run's time.
 ;
-; Not yet: a wordmark, narration, sound, two players.
+;   * THE NARRATION (decision #88): pages of small white text on
+;     black, as in Games 1 and 2, after the title's fire, before the
+;     first room of most stages, and after the epilogue. Rows appear one
+;     at a time; fire shows the rest, then turns the page. The story
+;     only, the first time through.
+;
+; Not yet: a wordmark, the closing screen, sound, two players.
 ;
 ; Controls: left and right walk, fire jumps, down and fire changes
 ; character, console RESET starts again.
@@ -129,7 +137,15 @@ EmberR      = SC_R + 70 ; the time (its title), $10 pulsing (a stage's
                         ; last seconds), 0 not
 RulesBankW  = SC_W + 71 ; the bank the room's rules run in: 1 or 4
 RulesBankR  = SC_R + 71 ; (decision #85)
-                        ; (72-99 are free. Until decision #74 a copy of
+StoryW      = SC_W + 72 ; the narration page on screen (1-NUM_PAGES),
+StoryR      = SC_R + 72 ; 0 none (decision #88)
+ShownW      = SC_W + 73 ; how many of its rows are shown so far
+ShownR      = SC_R + 73
+RevealTW    = SC_W + 74 ; frames until the next row
+RevealTR    = SC_R + 74
+PageW       = SC_W + 75 ; the page last set up: a new one starts empty
+PageR       = SC_R + 75
+                        ; (76-99 are free. Until decision #74 a copy of
                         ; the room's BandStart and solids was here, 42
                         ; bytes: physics reads BandStart through BandP
                         ; now, a cycle slower, and the solids in place)
@@ -227,6 +243,8 @@ SW_FLICK    = $62       ; Flicker's switch, held by nobody: Flicker's hue,
 PARK_X      = 200       ; where a character in the other room waits: off
                         ; the right edge, past every box, home and head
 BLINK       = $10       ; an open gate blinks at 1.9 Hz
+COL_TEXT    = $0E       ; the narration: white on black (decision #28)
+REVEAL_T    = 24        ; frames between its rows appearing
 
 VS_TIM      = 25        ; VSYNC: 25 x 8 cycles from cycle 13 of its first
                         ; line ends at cycle 213 of 228 in its third,
@@ -628,8 +646,13 @@ MainLoop:
         sta ENABL
         jsr Overscan            ; the game's rules, in bank 1 or 4
         lda JobR                ; and a room to set up, if they asked
-        beq .wo
+        beq FrameEnd
         jsr RoomJob
+FrameEnd:                       ; (a narration frame comes back here)
+        ldy StoryR              ; a narration page: its bank draws the
+        beq .wo                 ; next frame, from waiting out this one's
+        ldx PageBank-1,y        ; overscan to the end of its own work
+        jmp StoryTramp          ; (decision #88)
 .wo:
         bit TIMINT
         bpl .wo
@@ -824,6 +847,8 @@ RoomJob:
 .turn:                          ; the run's time
         lda #$1F
         sta FlipW
+        lda #STORY_CLOSE        ; the closing words, before the world
+        sta StoryW              ; comes again turned over
         ldx #0
         beq .more
 .endless:
@@ -884,6 +909,13 @@ RoomJob:
         tax
 .more:
         stx RoomW
+        bit ModeR               ; the room's narration, if it has one:
+        bmi .told               ; the story's, the first time through
+        lda FlipR
+        bne .told
+        lda StoryAt,x
+        sta StoryW
+.told:
         txa
         asl
         asl
@@ -1694,6 +1726,7 @@ HX      SET HX + 1
 BitTbl:     .byte 1, 2, 4, 8
 
         include "world.inc"
+        include "storyat.inc"
 
 GfxLoTbl:   .byte 0, 10, 20, 30, 40
             .byte 50, 54, 58, 62, 66
@@ -1710,6 +1743,8 @@ GfxLoTbl:   .byte 0, 10, 20, 30, 40
 ; ---------------------------------------------------------------
 TPtr        = Q1Pos             ; twelve bytes: Q1Pos to Q2Nu
 Glyph       = DrawY             ; six: DrawY and half of DrawH
+TextTop     = RepoDU            ; the narration's: the double line its
+TextEnd     = Hop2              ; text starts on, and its last shown line
 
 ScoreStart:
         SUBROUTINE
@@ -1961,11 +1996,24 @@ DigitBlock:
         rts
 
 Bank0End:
-        ECHO "bank 0:", ($FFD0 - Bank0End), "bytes free"
-        IF Bank0End > $FFD0
-          ECHO "bank 0 runs into DrawTramp"
+        ECHO "bank 0:", ($FFC0 - Bank0End), "bytes free"
+        IF Bank0End > $FFC0
+          ECHO "bank 0 runs into StoryTramp"
           ERR
         ENDIF
+
+; StoryTramp: the call into the page's bank, X = 5, 6 or 7, at the end
+; of a frame's overscan work. The read of its hotspot switches banks,
+; so the next fetch, at $FFC3, is that bank's jmp to StoryFrame. It
+; waits out the overscan, draws a frame, does its own overscan work and
+; ends with a read of bank 0's hotspot at $FFC6, so the fetch at $FFC9
+; is this jmp, back to the end of a frame (decision #88).
+        ORG $0FC0
+        RORG $FFC0
+StoryTramp:
+        lda BANK0HOT,x
+        ds 6, $EA               ; the story bank's, never run from here
+        jmp FrameEnd
 
 ; DrawTramp: the call into the room's bank, X = 2 or 3. The read of
 ; its hotspot switches banks, so the next fetch, at $FFD3, is that
@@ -3361,7 +3409,11 @@ TitleInput:
         sta RunHiW
         sta EmberW
         bit ModeR
-        bpl .out
+        bmi .pick
+        lda #STORY_OPEN         ; the story: its first words, then the
+        sta StoryW              ; hold goes on (decision #88)
+        rts
+.pick:
         lda #JOB_PICK
         sta JobW
 .out:
@@ -3876,14 +3928,18 @@ ColTbl3:    .byte $38, $CE, $84, $66    ; bank 0's ColTbl, for the switch
         ENDIF
 
 ; ===============================================================
-; BANKS 5 TO 7: room to grow (decision #84). The cartridge went from
-; F6 (16K) to F4 (32K), with the Superchip as before, for the
-; narration, the closing screen, the wordmark and sound. Each has the
-; Superchip's window, ColdStart's bytes at its address, and the
-; hotspots and vectors; the rest is free.
+; BANKS 5 TO 7: the narration (decision #88). Pages of small white
+; text on black, the series' one constant (decision #28), drawn as Games
+; 1 and 2 draw theirs: a 3x5 font, ten letters to a row, on the
+; asymmetric playfield. tools/genstory.py writes the words, pre-drawn,
+; and fills the banks in order. Each bank has the same code and page
+; tables at the same addresses (STORYBANK, three times) and its own
+; pages after them. A page's frame is the bank's own, from VSYNC to the
+; end of overscan; bank 0 calls it (StoryTramp) at the top of its
+; frame while a page is up, and it comes back there.
 ; ===============================================================
 
-        MAC SPAREBANK
+        MAC STORYBANK
         SEG BANK{1}
         ORG {1}*$1000
         RORG $F000
@@ -3892,8 +3948,229 @@ ColTbl3:    .byte $38, $CE, $84, $66    ; bank 0's ColTbl, for the switch
         cld
         lda BANK0HOT
         jmp Bank0Init
-SpareEnd{1}:
-        ECHO "bank", [{1}]d, ":", ($FFD0 - SpareEnd{1}), "bytes free"
+        include "story.inc"     ; every page's place, rows and top
+
+Times6:     .byte 0, 6, 12, 18, 24, 30, 36, 42, 48, 54, 60, 66
+
+; StoryFrame: one frame of the page StoryR, from the end of the last
+; frame's overscan work to the end of its own. A new page starts empty and
+; its rows appear one every REVEAL_T frames. Fire shows the rest of it,
+; or, all shown, turns to the next page, or after the screen's last
+; page, ends the narration (StoryR = 0) and the game goes on.
+StoryFrame:
+        SUBROUTINE
+        ldy StoryR              ; the page, read once before the frame
+        bne .w0                 ; begins, and kept in Y: whatever changes
+        jmp StoryHome           ; StoryR, this frame draws it whole
+.w0:
+        bit TIMINT              ; the overscan before it, as MainLoop's
+        bpl .w0
+        sta WSYNC
+        lda #2
+        sta VBLANK
+        sta VSYNC
+        sta WSYNC
+        sta WSYNC
+        sta WSYNC
+        lda #0
+        sta VSYNC
+        lda #VB_TIM
+        sta TIM64T              ; (FrameCtr stands still: who moves on
+        cpy PageR               ; which frame is the game's, page or no)
+        beq .same
+        sty PageW               ; a new page: its first row, and fire
+        lda #1                  ; must be let go before it counts
+        sta ShownW
+        lsr
+        sta RevealTW
+        sta FirePrev
+.same:
+        lda ShownR              ; a row more every REVEAL_T frames
+        cmp PageRows-1,y
+        bcs .shown
+        ldx RevealTR
+        inx
+        cpx #REVEAL_T
+        bcc .tick
+        adc #0                  ; (carry set) one more
+        sta ShownW
+        ldx #0
+.tick:
+        stx RevealTW
+.shown:
+        lda INPT4
+        bmi .release
+        bit FirePrev
+        bpl .input
+        lda #0
+        sta FirePrev
+        lda ShownR              ; fire: the rest of the page, or if it is
+        cmp PageRows-1,y        ; all there, the next
+        bcs .turn
+        lda PageRows-1,y
+        sta ShownW
+        jmp .input
+.turn:
+        lda PageLast-1,y
+        beq .nextPage
+        lda #0                  ; the screen's last page: the game goes on
+        sta StoryW
+        beq .input
+.nextPage:
+        iny
+        sty StoryW              ; (set up next frame)
+        bne .input
+.release:
+        lda #$80
+        sta FirePrev
+.input:
+        ldy PageR               ; this frame's page: six plane pointers,
+        lda PageLo-1,y          ; each 6R+1 bytes after the last
+        sta TPtr
+        lda PageHi-1,y
+        sta TPtr+1
+        ldx PageRows-1,y
+        lda Times6,x
+        sta Temp                ; 6R: the blank at each plane's end
+        ldx #0
+.ptr:
+        lda TPtr,x
+        sec
+        adc Temp
+        sta TPtr+2,x
+        lda TPtr+1,x
+        adc #0
+        sta TPtr+3,x
+        inx
+        inx
+        cpx #10
+        bcc .ptr
+        ldx ShownR              ; the rows shown: their planes' lines,
+        lda Times6,x            ; from the page's top double line, and
+        sta TextEnd             ; the blank double lines below them
+        lda PageTop-1,y
+        sta TextTop
+        clc
+        adc TextEnd
+        eor #$FF
+        sec
+        adc #SCREEN_DU
+        sta Temp                ; 96 - top - lines
+.wv:
+        bit TIMINT
+        bpl .wv
+        lda #0
+        sta WSYNC
+        sta VBLANK
+        sta CTRLPF              ; the playfield repeated, not mirrored:
+        sta COLUBK              ; both halves written on every line
+        lda #COL_TEXT
+        sta COLUPF
+        jsr StoryKernel         ; 192 lines
+        sta WSYNC               ; and the 193rd, as the game's own frame
+        lda #2
+        sta VBLANK
+        lda #OS_TIM
+        sta TIM64T
+        lda SWCHB               ; console RESET: the narration is over,
+        lsr                     ; and bank 0's next frame sees it and
+        bcs .home               ; goes to the title
+        lda #0
+        sta StoryW
+.home:
+        jmp StoryHome           ; to bank 0's FrameEnd
+
+; StoryKernel: the text, Games 1 and 2's, in three loops: blank
+; double lines down to TextTop, the text, and blank to the bottom.
+; All six playfield bytes are written on every text line (an
+; asymmetric playfield bleeds its right half into the left otherwise),
+; each line of the font twice. The text loop does nothing else, so a
+; line's reads can cross a page and still end before the next WSYNC.
+StoryKernel:
+        SUBROUTINE
+        lda #0
+        sta GRP0
+        sta GRP1
+        sta ENAM0
+        sta ENAM1
+        sta ENABL
+        sta PF0
+        sta PF1
+        sta PF2
+        ldx TextTop             ; (never 0: a page is centred)
+.top:
+        sta WSYNC
+        sta WSYNC
+        dex
+        bne .top
+        ldy #0
+.sloop:
+        sta WSYNC               ; ---- line 1
+        lda (TPtr),y
+        sta PF0
+        lda (TPtr+2),y
+        sta PF1
+        lda (TPtr+4),y
+        sta PF2
+        lda (TPtr+6),y
+        sta PF0
+        lda (TPtr+8),y
+        sta PF1
+        nop
+        lda (TPtr+10),y
+        sta PF2
+        sta WSYNC               ; ---- line 2
+        lda (TPtr),y
+        sta PF0
+        lda (TPtr+2),y
+        sta PF1
+        lda (TPtr+4),y
+        sta PF2
+        lda (TPtr+6),y
+        sta PF0
+        lda (TPtr+8),y
+        sta PF1
+        nop
+        lda (TPtr+10),y
+        sta PF2
+        iny
+        cpy TextEnd
+        bne .sloop
+        sta WSYNC
+        lda #0
+        sta PF0
+        sta PF1
+        sta PF2
+        sta WSYNC
+        ldx Temp                ; (at least 2: the text is centred)
+        dex
+.rest:
+        sta WSYNC
+        sta WSYNC
+        dex
+        bne .rest
+        rts
+
+        IF {1} == 5
+        include "story5.inc"
+        ENDIF
+        IF {1} == 6
+        include "story6.inc"
+        ENDIF
+        IF {1} == 7
+        include "story7.inc"
+        ENDIF
+StoryEnd{1}:
+        ECHO "bank", [{1}]d, ":", ($FFC3 - StoryEnd{1}), "bytes free"
+        IF StoryEnd{1} > $FFC3
+          ECHO "bank", [{1}]d, "runs into its window"
+          ERR
+        ENDIF
+        ORG {1}*$1000+$0FC3
+        RORG $FFC3
+        jmp StoryFrame          ; from bank 0's StoryTramp
+StoryHome:
+        bit BANK0HOT            ; back: bank 0's fetch at $FFC9 is its jmp
         ORG {1}*$1000+$0FF4
         RORG $FFF4
         .byte 0, 0, 0, 0, 0, 0, 0, 0
@@ -3901,9 +4178,9 @@ SpareEnd{1}:
         .word ColdStart
         ENDM
 
-        SPAREBANK 5
-        SPAREBANK 6
-        SPAREBANK 7
+        STORYBANK 5
+        STORYBANK 6
+        STORYBANK 7
 
 GfxPage = GfxPage2              ; (for the harness)
 EmberSky = EmberSky2

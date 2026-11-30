@@ -106,14 +106,20 @@ switch to B&W (F4 in Stella; F3 is colour) and the picture turns
 upside down. The rules don't change, so every room is finished the
 same way. For now the switch does it, until the game has an ending to.
 
-**The banks** (decisions #72, #84, #85): bank 0 runs the frame.
+**The narration** (decision #88): pages of small white text on black
+after the title's fire, before most stages and after the epilogue,
+rows appearing one at a time. Fire shows the rest, then turns the
+page. `make story` prints the words, which are drafts.
+
+**The banks** (decisions #72, #84, #85, #88): bank 0 runs the frame.
 Banks 1 and 4 hold the rules, the same code in each with half the
 rooms' boxes, so the rules run in the bank their room is in. Banks 2
 and 3 do the same for the drawing: each holds the drawing loop and
-five rooms' pictures. Banks 5 to 7 are free for narration, the closing
-screen and sound.
+five rooms' pictures. Banks 5 to 7 hold the narration, the same code
+in each with the pages in order; bank 7 has about 2,000 bytes left for
+the closing screen and sound.
 
-Not yet: a title, narration, an ending and sound.
+Not yet: a wordmark, the closing screen and sound.
 
 ## Prototype 4: a gate and a switch (done)
 

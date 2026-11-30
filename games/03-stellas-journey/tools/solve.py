@@ -94,6 +94,15 @@ class Player(Rooms):
 
     def __init__(self, rom, sym):
         super().__init__(rom, sym, 0)
+        real = self.r.step_frame                # every frame, however it is run,
+        def step_frame(**kw):                   # skips the narration unless TELL
+            self.untold()
+            out = real(**kw)
+            if self.telling and not self.TELL:  # and fire is let go after it, as a
+                self.r.m.m[self.sym["FirePrev"]] = 0x80     # player does
+            return out
+        self.r.step_frame = step_frame
+        self.telling, self.told = False, []
         self.fast = False
         self.frames = 0
         self._tables = {}
@@ -103,6 +112,28 @@ class Player(Rooms):
             self.step()                         # and is let go
 
     # ---- stepping
+    TELL = False                                # play the narration, not skip it
+
+    def untold(self):
+        """The narration only waits for fire, so a route skips it: the
+        page is taken down as its first frame begins (decision #88), so
+        that frame is the page and the next is the game. `telling` says
+        the frame about to run is a page. A check that wants the whole
+        narration sets TELL."""
+        a = self.sym.get("StoryW")
+        self.telling = a is not None and self.r.m.sc[a & 0x7F] != 0
+        if self.telling and self.r.m.sc[a & 0x7F] != self.sc("PageW"):
+            self.told.append(self.r.m.sc[a & 0x7F])     # a page's first frame
+        if self.telling and not self.TELL:
+            self.r.m.sc[a & 0x7F] = 0
+
+    def look(self, rows, srcs):
+        """A page draws nobody: the characters are checked on the game's
+        frames only."""
+        if not self.telling:
+            super().look(rows, srcs)
+
+
     def tick(self, stick="", fire=False):
         self.frames += 1
         if not self.fast:
@@ -140,6 +171,7 @@ class Player(Rooms):
                     break
             else:
                 sys.exit("solve: the room was never set up")
+        self.untold()
 
     def start(self):
         """Skip the opening, on the whole console, to the first frame the

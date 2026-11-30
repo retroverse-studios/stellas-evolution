@@ -4701,3 +4701,68 @@ finish room 3 alone, that Alex can't finish room 4 alone, and that
 room 4 can't be finished without the static. `make deadends` finds
 none in rooms 2 to 4.
 
+## 88. Game 3's Narration
+
+**Status:** DONE (2026-11-30). The words are drafts. The author asked
+Claude to write them and will review them.
+
+### What it is
+
+The same narration as Games 1 and 2 (decision #28): pages of small
+white text on black, in the same 3x5 font, ten letters to a row. 32K
+leaves room to tell more, so Game 3 tells more in the same voice:
+
+- **28 pages in 12 screens:** after the title's fire, before the first
+  room of most stages, and after the epilogue. A screen is two or three
+  pages of up to ten rows. Games 1 and 2 had a few rows a screen.
+- **Rows appear one at a time,** a row every 24 frames (0.4 seconds),
+  so a long page reads at a calm pace. Fire shows the rest of the page,
+  and fire again turns it. After a screen's last page the game goes on.
+- **The story only, the first time through.** The endless game has
+  none, and the world turned over comes back without it, as Game 2's
+  floors do.
+
+### The voice
+
+The author named the tone: wry and insightful, the way a narrator can
+be fond of the characters and dry about them in the same line. The
+text is mostly from inside the characters: Alex sceptical, Marcus
+kind, Stella reaching, Flicker shy. Decision #21 still holds:
+narration never explains how to play. What a character notices may
+point the way ("Some ledges were too high for one. None were too high
+for two."), as a thought, never as an instruction. If a line reads as
+a tip, it should be cut.
+
+### How it is built
+
+- `tools/genstory.py` holds the words, wraps them at ten letters, and
+  pre-draws each page as six planes of playfield bytes, as Game 2's
+  `gentext.py` does. `make story` prints every page for review.
+- **Banks 5 to 7** are the story banks. The same code and page tables
+  sit at the same addresses in each (`STORYBANK`, three times), and the
+  pages fill them in order. The 28 pages take about 7,500 bytes, so
+  bank 7 keeps about 2,000 for the closing screen and sound.
+- **A page owns the whole frame.** At the end of a frame's overscan
+  work, bank 0 checks for a page (`FrameEnd`) and calls its bank
+  (`StoryTramp`, $FFC0). The story bank waits out the overscan, draws a
+  262-line frame of its own, and comes back. A page reads its number
+  once, before its frame begins, so a frame always draws one page
+  whole. It does not advance the frame counter, so the game's rhythm
+  (who moves on which frame) is the same whether a page came first
+  or not.
+- **The text loop does nothing but text.** Game 2's kernel counted
+  rows inside the text loop. When a page's bytes crossed a ROM page,
+  the extra cycles pushed a line past its end, and a frame ran 263
+  lines. Game 3 draws blank lines above, text, and blank lines below
+  in three loops, so the text loop has time to spare. A page's first
+  row shows at once, so no page is ever empty.
+- **The harness skips it.** A page only waits for fire, so the solver
+  and the route replays take it down as its first frame begins, check
+  nothing on that frame, and let fire go after it as a player would.
+  Six new checks play it in full: fire on the title begins it, the
+  text is white on black with a row more every 24 frames, fire shows
+  the rest and turns the page, the opening goes on after its last page,
+  every frame is 262 lines, the endless game has none, and the story
+  shows each screen once, in order, and none the second time. All 96
+  checks pass.
+

@@ -31,20 +31,25 @@ the closing screen, static that falls like snow (the glimpse of Game 4).
 
 ## The story between rooms
 
-One screen of narration before the rooms marked here, as Games 1 and 2
-have. The lines are drafts from the creative brief, for the author to
-rewrite.
+Built (decision #88): pages of small white text on black, as in Games
+1 and 2, after the title's fire, before the first room of most stages,
+and after the epilogue. Rows appear one at a time, and fire shows the
+rest, then turns the page. They show in the story only, the first time
+through.
 
-| Before room | Line |
+The words are in `tools/genstory.py`, and `make story` prints every
+page as the game sets it, ten letters to a row. They are drafts, for
+the author to rewrite. The voice is wry and plain, mostly from inside
+the characters. It never explains how to play: what a character
+notices may point the way, as a thought, never as an instruction
+(decision #21).
+
+| Where | Pages |
 | --- | --- |
-| 1 | "The world had grown richer, deeper. Stella could sense patterns she never saw before." |
-| 2 | "For the first time, they could not pass through each other." |
-| 4 | "At the edge of the third chamber, the world stuttered. Static, where platforms should be." |
-| 5 | "It was a circle: there, and not-there, and there again. 'You can see me?' it asked." |
-| 8 | "Beyond the corruption they found the edge of everything: vast structures of light. Not yet." |
-| 9 | "Was there purpose to their endless progression? Or were they following predetermined paths?" |
-| 10 | "'I was born in the space between frames,' Flicker said. 'I can hold the way open.'" |
-| Closing | "Meaning wasn't about reaching an end, but in how you moved through the journey." |
+| After the title | 2 |
+| Before rooms 2, 3, 6, 7, 9 and the epilogue | 2 each |
+| Before rooms 4, 5, 8 and 10 | 3 each |
+| After the epilogue | 2 |
 
 ## Still to build around the rooms
 
@@ -55,7 +60,7 @@ over, the score, and the endless game on its clock.
 - Each new stage needs a `"clock"` in `tools/genroom.py`: the least
   the endless game ever gives it, which the solver's route must fit in
   three quarters of.
-- A wordmark on the title, and the narration screens.
+- A wordmark on the title.
 - The ending: the closing screen. (The epilogue room is built.)
 - Sound and music.
 - Two players.

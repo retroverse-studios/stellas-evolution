@@ -16,7 +16,13 @@ WORLDINC := src/world.inc src/worldp.inc src/worldp4.inc src/world2.inc src/worl
 $(WORLDINC): tools/genroom.py src/journey.asm
 	python3 tools/genroom.py src/journey.asm src/world.inc src/worldp.inc --world $(WORLD) --pack --banks src/world2.inc src/world3.inc --rules src/worldp4.inc
 
-$(GAME): src/journey.asm $(WORLDINC) src/vcs.h
+# The narration (tools/genstory.py): its pages, into the story banks
+# 5 to 7, and which page each room's begins on, for bank 0.
+STORYINC := src/story.inc src/story5.inc src/story6.inc src/story7.inc src/storyat.inc
+$(STORYINC): tools/genstory.py Makefile
+	python3 tools/genstory.py src/story.inc src/storyat.inc $(WORLD)
+
+$(GAME): src/journey.asm $(WORLDINC) $(STORYINC) src/vcs.h
 	@mkdir -p build
 	cd src && dasm journey.asm -f3 -v0 -o../$(GAME) -l../build/journey.lst -s../build/journey.sym
 	@size=$$(wc -c < $(GAME)); \
@@ -51,6 +57,11 @@ lessons: $(GAME)
 # A room's route as build/roomN.gif, to watch: make film ROOM=3
 film: $(GAME)
 	python3 tools/solve.py $(GAME) build/journey.sym --film $(ROOM)
+
+# The narration's words, page by page, as the game sets them (to read
+# and rewrite them in tools/genstory.py)
+story:
+	python3 tools/genstory.py --show
 
 # The solver's own check: a test cartridge with a pit nobody can climb
 # out of, which it must report, and report nothing else.
@@ -162,4 +173,4 @@ room:
 	python3 tools/genroom.py src/proto2.asm src/room2.inc static --show
 	python3 tools/genroom.py src/proto4.asm src/world4.inc src/world4p.inc --world gated beyond --show
 
-.PHONY: all checkgame routes deadends lessons film checksolver run check check2 check3 check4 pictures room
+.PHONY: all checkgame routes deadends lessons film story checksolver run check check2 check3 check4 pictures room
