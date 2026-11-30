@@ -4653,3 +4653,51 @@ never below the stage's own least: 12 for rooms 2 and 3, 20 for rooms
 1 and 4 and the epilogue, 48 for "Headroom", and so on. Every route
 still leaves a quarter of its clock to spare.
 
+## 87. Rooms 2 to 4, Taller
+
+**Status:** DONE (2026-11-30). The author asked to revisit the early
+rooms after decision #85 gave the rooms more space.
+
+### Why
+
+Room 1 says the world is bigger than the screen. Rooms 2 and 3 then
+sat in the bottom third of theirs, so the view hardly moved, and each
+was a single move. Room 4 left the top 40% empty. Each room keeps its
+lesson. What changed is the journey around it.
+
+### What changed
+
+- **Room 2, "In the Way":** the same start, three in a row on the
+  floor, and the same finale, Alex home first and the others up over
+  his head. The finale moved to the upper third, and a switchback of
+  8 du steps leads to it: out to the walls, in to the middle, out and
+  in again. All three can climb it alone, but the steps are narrow,
+  two of them as wide as Alex, so whoever is in front is in the way.
+- **Room 3, "Shoulders":** the head-stair twice. Low down, Alex needs
+  Stella's head to reach a shelf 16 du over a step. The step was
+  widened to 48 px so she can stand on it beside him. Then a staircase
+  anyone climbs alone leads to a landing with the old room 3 on it:
+  Alex's home 16 du over a step, and Stella's 24 du over Marcus's. The
+  landing first ran wall to wall, and `make deadends` found the trap:
+  ledges are one-way, so whoever climbed before boosting Alex could
+  never come back down for him. It now stops 8 px short of each wall.
+- **Room 4, "The Stutter":** the lower half is as it was: the static
+  sea, Alex's home in the pit, and a helper who jumps into the static
+  to get out. Stella's home is now at the top of the room, a long
+  climb. A lamp is the last home stood on, so if she goes home first
+  and then down to help Alex, the static takes her straight back up.
+
+### Checks
+
+The general solver found rooms 2 and 4. Room 3 needed a staged search:
+the opening boost by hand, then everyone to the landing, then the old
+room's start and its route, then the rest. Its least clock went from
+12 to 24 seconds and room 2's from 12 to 22, so each route keeps a
+quarter of its clock to spare. One check in `check_journey.py` looked
+for the pyramid on room 2's first frame. The view now opens on the
+homes, so it looks for the step under Alex's home instead. All 89
+checks pass. `make lessons` still finds that Stella and Alex can't
+finish room 3 alone, that Alex can't finish room 4 alone, and that
+room 4 can't be finished without the static. `make deadends` finds
+none in rooms 2 to 4.
+

@@ -67,10 +67,10 @@ RoomSky = Room0Sky
 ROOM0_BANK = 2
 BACK_ROOMS = 8
 ; where each room's solids begin in SolidsAll
-SolidsAt:   .byte 0,1,2,3,4,5,7,8,0,1,2,3,4,5,6
+SolidsAt:   .byte 0,1,2,3,4,5,0,1,2,3,4,5,6,7,8
 ; where each room's BandStart is, for the pointer physics reads it by
-BandPLo:    .byte <(BandStarts+0),<(BandStarts+33),<(BandStarts+66),<(BandStarts+99),<(BandStarts+132),<(BandStarts+165),<(BandStarts+198),<(BandStarts+231),<(BandStarts+0),<(BandStarts+33),<(BandStarts+66),<(BandStarts+99),<(BandStarts+132),<(BandStarts+165),<(BandStarts+198)
-BandPHi:    .byte >(BandStarts+0),>(BandStarts+33),>(BandStarts+66),>(BandStarts+99),>(BandStarts+132),>(BandStarts+165),>(BandStarts+198),>(BandStarts+231),>(BandStarts+0),>(BandStarts+33),>(BandStarts+66),>(BandStarts+99),>(BandStarts+132),>(BandStarts+165),>(BandStarts+198)
+BandPLo:    .byte <(BandStarts+0),<(BandStarts+33),<(BandStarts+66),<(BandStarts+99),<(BandStarts+132),<(BandStarts+165),<(BandStarts+0),<(BandStarts+33),<(BandStarts+66),<(BandStarts+99),<(BandStarts+132),<(BandStarts+165),<(BandStarts+198),<(BandStarts+231),<(BandStarts+264)
+BandPHi:    .byte >(BandStarts+0),>(BandStarts+33),>(BandStarts+66),>(BandStarts+99),>(BandStarts+132),>(BandStarts+165),>(BandStarts+0),>(BandStarts+33),>(BandStarts+66),>(BandStarts+99),>(BandStarts+132),>(BandStarts+165),>(BandStarts+198),>(BandStarts+231),>(BandStarts+264)
 HomeBand:   .byte 9,13,11,0
 SpawnX:     .byte 76,72,76,0
 SpawnY:     .byte 175,213,194,0
@@ -78,19 +78,19 @@ SpawnY:     .byte 175,213,194,0
 OldBand:    .byte 23,27,25
 ; every room's homes and spawns, four to a room, and the view its
 ; opening pan starts from (its homes, or as near as the room lets it)
-HomeYs:     .byte 63,101,82,0,175,213,194,0,183,221,210,0,143,205,162,0
+HomeYs:     .byte 63,101,82,0,63,101,82,0,87,125,114,0,71,205,162,0
             .byte 119,149,138,132,143,181,162,132,0,0,0,0,159,197,178,148
             .byte 0,0,0,0,143,181,162,132,0,0,0,0,127,165,146,116
             .byte 0,0,0,0,183,205,194,0,167,189,178,0
-HomeLs:     .byte 76,72,76,0,76,72,76,0,24,72,24,0,48,72,32,0
+HomeLs:     .byte 76,72,76,0,76,72,76,0,24,72,24,0,32,72,32,0
             .byte 40,40,16,64,24,24,24,24,0,0,0,0,76,72,76,76
             .byte 0,0,0,0,8,8,40,40,0,0,0,0,8,8,40,40
             .byte 0,0,0,0,64,48,56,0,72,56,64,0
-HomeRs:     .byte 84,88,84,0,84,88,84,0,136,88,136,0,112,88,128,0
+HomeRs:     .byte 84,88,84,0,84,88,84,0,136,88,136,0,128,88,128,0
             .byte 120,120,144,96,136,136,136,136,0,0,0,0,84,88,84,84
             .byte 0,0,0,0,152,152,120,120,0,0,0,0,152,152,120,120
             .byte 0,0,0,0,96,112,104,0,88,104,96,0
-HomeBands:  .byte 9,13,11,255,23,27,25,255,24,28,27,255,19,26,21,255
+HomeBands:  .byte 9,13,11,255,9,13,11,255,12,16,15,255,10,26,21,255
             .byte 16,19,18,17,19,23,21,17,255,255,255,255,21,25,23,19
             .byte 255,255,255,255,19,23,21,17,255,255,255,255,17,21,19,15
             .byte 255,255,255,255,24,26,25,255,22,24,23,255
@@ -102,7 +102,7 @@ SpawnYs:    .byte 175,213,194,0,239,245,242,0,239,237,242,0,167,173,170,0
             .byte 239,245,242,156,239,245,242,244,239,245,242,244,0,0,0,0
             .byte 239,245,242,244,0,0,0,0,239,245,242,244,0,0,0,0
             .byte 239,245,242,244,0,0,0,0,239,245,242,0
-PanTops:    .byte 32,144,152,112,88,96,160,112,0,96,160,80,160,152,136
+PanTops:    .byte 32,32,56,40,88,96,160,112,0,96,160,80,160,152,136
 ; who is in each room's cast: a bit each, one for every spawn
 RoomCast:   .byte 7,7,7,7,15,15,15,0,15,0,15,0,15,0,7
 ; each room's static: its top, bottom, left and right (copied into
@@ -113,7 +113,7 @@ CorLs:      .byte 0,0,0,0,48,0,0,0,0,0,0,0,64,0,40
 CorRs:      .byte 0,0,0,160,112,160,0,0,0,0,0,160,96,0,120
 ; each room's coloured bands (static, switch, homes), then 255: what
 ; turns grey again when the room is left
-SpecialBands: .byte 9,11,13,255,23,25,27,255,24,27,28,255,19,21,26,30,255,16,17,18,19,21,255,17,19,21,23,26,255,27,255,19,21,23,25,27,255,26,255,17,19,21,23,27,255,25,255,15,17,19,21,24,27,255,25,26,27,255,24,25,26,255,22,23,24,26,255
+SpecialBands: .byte 9,11,13,255,9,11,13,255,12,15,16,255,10,21,26,30,255,16,17,18,19,21,255,17,19,21,23,26,255,27,255,19,21,23,25,27,255,26,255,17,19,21,23,27,255,25,255,15,17,19,21,24,27,255,25,26,27,255,24,25,26,255,22,23,24,26,255
 SpecialAt:  .byte 0,4,8,12,17,23,29,31,37,39,45,47,54,58,62
 ; each room's static bands, then 255 (room after room)
 CorBands:   .byte 255,255,255,30,255,21,255,26,255,255,255,255,255,255,24,255,25,26,255,255,26,255
@@ -127,7 +127,7 @@ RoomSlot:   .byte 1,2,3,255,255,255,0,1,2,3,0,255,255,1,255
 ; the bank a room's block is in
 RoomBank:   .byte 2,2,2,2,2,2,2,2,2,2,3,3,3,3,3
 ; the bank a room's rules run in, with its boxes (decision #85)
-RulesBank:  .byte 1,1,1,1,1,1,1,1,4,4,4,4,4,4,4
+RulesBank:  .byte 1,1,1,1,1,1,4,4,4,4,4,4,4,4,4
 ROOM0_RULES = 1
 ; GateTo again, for bank 0: the room a gate was come through from
 GateTo0:    .byte 255,255,255,255,255,255,7,6,9,8,11,10,13,12,255
@@ -135,4 +135,4 @@ GateTo0:    .byte 255,255,255,255,255,255,7,6,9,8,11,10,13,12,255
 ; clock is ever set to, in seconds
 NUM_STAGES = 11
 StageRooms: .byte 0,1,2,3,4,5,6,8,10,12,14
-StageClock: .byte 20,12,12,20,30,48,32,36,40,24,20
+StageClock: .byte 20,22,24,20,30,48,32,36,40,24,20

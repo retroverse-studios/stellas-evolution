@@ -202,13 +202,6 @@ BIGGER = {
 }
 
 # ---------------------------------------------------------------------
-# Room 2, "In the Way". The three start side by side on the floor,
-# Alex nearest the way up, so the first step anyone takes finds that
-# bodies are solid now (#53). A stepped pyramid of 8 du ledges climbs to Alex's
-# home at its top, with Marcus's 16 du above that and Stella's 16 above
-# his: with Alex home, the others go up over his head.
-# ---------------------------------------------------------------------
-# ---------------------------------------------------------------------
 # Room 3, "Shoulders": Alex and Stella can't get home alone.
 #
 # Alex's home is a ledge 16 du above a step, and his jump is 10. With
@@ -227,14 +220,28 @@ BIGGER = {
 THREE = {
     "boxes": {
         "ground": (0, 160, 248, 256),
-        "step": (72, 88, 240, None),
-        "home_a": (72, 88, 224, None),
-        "hm_l": (24, 40, 216, None), "hm_r": (120, 136, 216, None),
-        "hs_l": (24, 40, 192, None), "hs_r": (120, 136, 192, None),
+        # the first boost: a shelf 16 du over a step, Alex's way up a head
+        "low": (56, 104, 240, None),           # wide enough for Alex and a friend
+        "shelf": (32, 128, 224, None),
+        # a staircase anyone climbs alone, out to the walls and back in
+        "m27_l": (16, 40, 216, None), "m27_r": (120, 144, 216, None),
+        "m26_l": (8, 24, 208, None), "m26_r": (136, 152, 208, None),
+        "m25_l": (24, 48, 200, None), "m25_r": (112, 136, 200, None),
+        "m24_l": (40, 64, 192, None), "m24_r": (96, 120, 192, None),
+        "m23_l": (56, 72, 184, None), "m23_r": (88, 104, 184, None),
+        "m22": (64, 96, 176, None),
+        "m21_l": (40, 64, 168, None), "m21_r": (96, 120, 168, None),
+        "m20_l": (16, 40, 160, None), "m20_r": (120, 144, 160, None),
+        "land": (16, 144, 152, None),          # short of the walls: a way back down
+        # the second, the old room on the landing: Alex's home 16 du over a step
+        "step": (72, 88, 144, None),
+        "home_a": (72, 88, 128, None),
+        "hm_l": (24, 40, 120, None), "hm_r": (120, 136, 120, None),
+        "hs_l": (24, 40, 96, None), "hs_r": (120, 136, 96, None),
         "far": (40, 120, 8, None),
     },
     "homes": [("hs_l", "hs_r"), "home_a", ("hm_l", "hm_r")],
-    "spawns": [(104, "ground"), (72, "step"), (140, "ground")],   # Stella, Alex, Marcus
+    "spawns": [(104, "ground"), (72, "low"), (140, "ground")],    # Stella, Alex, Marcus
     "sky": [0] * 16 + [2] * 16,
     "walls": False,
     "late_colour": False,
@@ -242,13 +249,47 @@ THREE = {
     "alone": ["Stella", "Alex"],                    # who must not be able to get home alone
 }
 
+# ---------------------------------------------------------------------
+# Room 2, "In the Way". The three start side by side on the floor,
+# Alex nearest the way up, so the first step anyone takes finds that
+# bodies are solid now (#53).
+#
+# The way up is a switchback of 8 du steps (Alex's jump is 10), so all
+# three can climb it alone, but not past each other: the steps are
+# narrow, two of them 16 px (Alex's width), and the one in front is in
+# the way. It climbs out to the walls, rests on a landing each side,
+# back in to the middle and out again, and in to the top: three
+# flights, the whole height of the room, so the view climbs with them
+# as room 1 taught.
+#
+# At the top, Alex's home is a step over the last one, Marcus's 16 du
+# above it and Stella's 16 above his, each as narrow as the one who
+# stands there: with Alex home, the others go up over his head.
+# ---------------------------------------------------------------------
 SECOND = {
     "boxes": {
         "ground": (0, 160, 248, 256),
+        # the first flight: a pyramid, then out to the walls
         "p30": (48, 112, 240, None), "p29": (56, 104, 232, None), "p28": (64, 96, 224, None),
-        "home_a": (72, 88, 216, None),
-        "home_m": (76, 84, 200, None),
-        "home_s": (76, 84, 184, None),
+        "s27_l": (40, 64, 216, None), "s27_r": (96, 120, 216, None),
+        "s26_l": (24, 48, 208, None), "s26_r": (112, 136, 208, None),
+        "s25_l": (8, 32, 200, None), "s25_r": (128, 152, 200, None),
+        "land1_l": (8, 56, 192, None), "land1_r": (104, 152, 192, None),
+        # the second: back in to the middle, through a narrow step, and out
+        "s23_l": (40, 64, 184, None), "s23_r": (96, 120, 184, None),
+        "s22_l": (56, 72, 176, None), "s22_r": (88, 104, 176, None),
+        "mid": (64, 96, 168, None),
+        "s20_l": (40, 64, 160, None), "s20_r": (96, 120, 160, None),
+        "s19_l": (24, 48, 152, None), "s19_r": (112, 136, 152, None),
+        "s18_l": (8, 32, 144, None), "s18_r": (128, 152, 144, None),
+        "land2_l": (8, 48, 136, None), "land2_r": (112, 152, 136, None),
+        # the third: in to the top
+        "s16_l": (32, 56, 128, None), "s16_r": (104, 128, 128, None),
+        "s15_l": (48, 64, 120, None), "s15_r": (96, 112, 120, None),
+        "top": (64, 96, 112, None),
+        "home_a": (72, 88, 104, None),
+        "home_m": (76, 84, 88, None),
+        "home_s": (76, 84, 72, None),
         "far": (40, 120, 8, None),
     },
     "homes": ["home_s", "home_a", "home_m"],
@@ -267,8 +308,10 @@ SECOND = {
 # home once you have stood on it. Nothing is lost by it, so the first
 # fall is the lesson.
 #
-# The three start on a wide shelf. Stella's and Marcus's homes are steps
-# up from it. Alex's is under it, 16 du over a lower platform: he needs
+# The three start on a wide shelf. Marcus's home is a step up from it,
+# and Stella's is at the top of the room, a long climb. (If she goes
+# home first and then down to help Alex, the static takes her straight
+# back up to it: a lamp is the last home stood on.) Alex's is under it, 16 du over a lower platform: he needs
 # Stella's head there (his jump is 10), and from under the shelf there
 # is no way back up, 48 du. So whoever lends Alex a head walks off the
 # platform into the static, on purpose, and is back on the shelf.
@@ -288,7 +331,14 @@ STUTTER = {
         "home_a": (72, 88, 208, None),
         "shelf": (32, 128, 176, None),
         "hm_l": (32, 48, 168, None), "hm_r": (112, 128, 168, None),
-        "hs_l": (48, 64, 152, None), "hs_r": (96, 112, 152, None),
+        # Stella's climb, from Marcus's home to the top of the room
+        "s19_l": (48, 64, 152, None), "s19_r": (96, 112, 152, None),
+        "s18_l": (24, 40, 144, None), "s18_r": (120, 136, 144, None),
+        "s17_l": (8, 24, 136, None), "s17_r": (136, 152, 136, None),
+        "s15_l": (16, 48, 120, None), "s15_r": (112, 144, 120, None),
+        "s13_l": (48, 72, 104, None), "s13_r": (88, 112, 104, None),
+        "s12": (64, 96, 96, None),
+        "hs_l": (32, 48, 80, None), "hs_r": (112, 128, 80, None),
         "far": (40, 120, 8, None),
     },
     "homes": [("hs_l", "hs_r"), "home_a", ("hm_l", "hm_r")],
@@ -656,8 +706,8 @@ THREE_ALONE = {
 # of 64 frames (a stage of two rooms: its first room's). The solver's
 # route has to fit in three quarters of it (tools/check_journey.py).
 BIGGER["clock"] = 20
-SECOND["clock"] = 12
-THREE["clock"] = 12
+SECOND["clock"] = 22
+THREE["clock"] = 24
 STATIC["clock"] = 26
 GATE_A["clock"] = 32
 EDGES_A["clock"] = 36

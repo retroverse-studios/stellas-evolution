@@ -335,9 +335,9 @@ def main():
     c.that("room 1's lamps gone grey", all(g.lamp(b) == grey for b in new.values()),
            f"{[g.lamp(b) for b in new.values()]}")
     rows, srcs = g.picture()
-    y = g.band_row(29)
+    y = g.band_row(14)                               # (the view opens on its homes)
     pf = {x for x in range(160) if srcs[y][x] == "PF"}
-    c.that("and room 2 drawn: the pyramid's second step, 56 to 104", pf == set(range(56, 104)), f"{sorted(pf)[:3]}")
+    c.that("and room 2 drawn: the top step, under Alex's home, 64 to 96", pf == set(range(64, 96)), f"{sorted(pf)[:3]}")
     g.next_room()                                    # to the first frame the stick is live
     c.that("in frames of 262 lines, everyone drawn right", not g.timing and not g.bad, f"{g.timing[:3]} {g.bad[:2]}")
 

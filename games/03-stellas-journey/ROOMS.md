@@ -15,9 +15,9 @@ A room goes into the game only when:
 | # | Room | Cast | What it teaches | State |
 | --- | --- | --- | --- | --- |
 | 1 | A Bigger World | 3 | The world is taller than the screen. The view scrolls. Home is somewhere you travel to | Built |
-| 2 | In the Way | 3 | Touch: bodies are solid. The three start in a row, and the first step bumps a friend | Built |
-| 3 | Shoulders | 3 | Two of them can't get home alone. Alex needs Stella's head, and Stella needs Marcus's once he is home | Built |
-| 4 | The Stutter | 3 | The static, met without Flicker: touch it and you go back to your last lamp. Going back on purpose is a move | Built |
+| 2 | In the Way | 3 | Touch: bodies are solid. The three start in a row, and the first step bumps a friend. A switchback of narrow steps climbs two-thirds of the room, so they keep meeting on the way | Built |
+| 3 | Shoulders | 3 | Two of them can't get home alone. Alex needs Stella's head, and Stella needs Marcus's once he is home. A small boost at the bottom, a climb, then the harder one at the top | Built |
+| 4 | The Stutter | 3 | The static, met without Flicker: touch it and you go back to your last lamp. Going back on purpose is a move, and a long one when your home is at the top of the room | Built |
 | 5 | Half Here | 4 | Flicker. It waits over a strip of static, walks through it to meet them, and whoever stands on it goes through too | Built |
 | 6 | Headroom | 4 | The stack's outline has to fit the gap: a ceiling over the way up lets Flicker carry two short riders, never two tall ones | Built |
 | 7 | Hold the Door | 4 | A gate and a switch: someone holds it for the others, in two rooms. Anyone can hold either switch | Built |
