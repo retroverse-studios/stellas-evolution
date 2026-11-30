@@ -71,6 +71,9 @@ SwL:        .byte 64,56
 SwR:        .byte 96,104
 SwBand:     .byte 25,27
 SwFlick:    .byte 0,1
+; who must be home for each room to be finished: a bit for each
+; character with a home there (a room without homes: all four)
+DoneMask:   .byte 15,15
 ; each room's gate: 1 on the right, 0 on the left
 GateSide:   .byte 1,0
 GATE_TOP = 224

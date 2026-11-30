@@ -4400,3 +4400,64 @@ stops. They should become part of the solver.
   true by the rules: nobody else crosses the static.
 - `make deadends`: none in room 9.
 - 81 checks pass.
+
+## 82. Game 3: Room 10, "The Cost"
+
+**Status:** DONE (2026-11-30). Four, then three. The story's turn.
+
+### The room
+
+Two rooms joined by the last gate.
+
+- **The first room:** the four on the floor, the gate at the right, and
+  Flicker's switch on a pyramid, with a box of static over it. Only
+  Flicker can stand there, and only Flicker can hold that switch.
+- **The second room:** a stepped ziggurat whose three top tiers are the
+  homes: Alex's, then Marcus's, then Stella's at the top. There is no
+  switch, and no home for Flicker.
+
+So Flicker climbs into the static and holds the door, and the three
+walk out. Rooms 7 and 8 taught the player that someone holds the door
+for the last one through. Here nobody can: the far room has no switch,
+and the near one answers only to Flicker. The room is finished with the
+three home and Flicker still holding the door.
+
+The stage's least clock in the endless game is 24 seconds. The route
+takes 13.
+
+### What the engine needed
+
+A room was finished when everyone in the cast stood home. Now it is
+finished when everyone in the cast who has a home in that room stands
+home. A table in bank 3, `DoneMask`, gives each room's characters with
+a home (all four for a room without homes, which can't be finished
+from). Every room before this one gives the whole cast a home, so
+nothing else changes.
+
+The solver's guide for a gated stage counts only those who need a home.
+Before, it pulled Flicker towards the gate.
+
+### The proof that Flicker can't follow
+
+The creative brief asks for the solver to prove all four can't get
+out. It follows from three facts, and `make` checks all three at the
+end of the route: the only switch on the gate is in the first room,
+only Flicker can hold it, and the second room has none. The gate is
+open only while someone stands on a switch. So Flicker can never be in
+the second room with the gate open behind it, and can never reach it.
+
+### What it costs
+
+Bank 1 has 182 bytes free, bank 0 has 390 and bank 3 has 732. The
+epilogue room fits. Bank 0 must still find room for the narration and
+sound, which may mean moving more of its room tables to bank 3.
+
+### Checks
+
+- The route check asks for the three home, not four.
+- New: Flicker can't follow (above).
+- The gate check's least number of crossings now depends on how many
+  cross.
+- `make lessons`: no way to finish room 10 without Flicker.
+- `make deadends`: none in room 10.
+- 86 checks pass.

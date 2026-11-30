@@ -357,16 +357,27 @@ def main():
             if not seen or seen[-1] != at:
                 seen.append(at)
         g.settle()
-        mask, want = g.r.r("HomeMask"), sum(1 << ci for ci in cast)
-        c.that(f"the solver's route ends with all {len(cast)} standing home",
-               g.done() and mask == want and g.here() == want,
+        # who has to be home: the cast, but in the last stage Flicker has
+        # no home and stays holding the door (decision #82)
+        need = g.table("DoneMask", sym["NUM_ROOMS"])[g.room()]
+        mask, want = g.r.r("HomeMask"), sum(1 << ci for ci in cast) & need
+        c.that(f"the solver's route ends with all {bin(want).count('1')} standing home",
+               g.done() and mask == want and g.here() & want == want,
                f"room {g.room() + 1}, HomeMask {mask:04b}, Here {g.here():04b}: run `make routes`")
+        if gated and want != sum(1 << ci for ci in cast):
+            sw_f, sw_band = g.table("SwFlick", sym["NUM_ROOMS"]), g.table("SwBand", sym["NUM_ROOMS"])
+            far = g.gate_to(room)
+            c.that("Flicker can't follow: it held the door, its switch is the only one, and only it can hold it",
+                   not g.is_here(3) and g.sc("OnSwW") == 1 << 3 and sw_f[room] and sw_band[far] == 255
+                   and not (want >> 3 & 1),
+                   f"Flicker here {g.is_here(3)}, OnSw {g.sc('OnSwW'):04b}, its switch Flicker's {sw_f[room]}, "
+                   f"far room's switch band {sw_band[far]}")
         if gated:
             through = [h for rm, h in seen if rm != room]
             # (a take can pass through the first room and back with
             # nobody new across: allowed, as long as nobody goes back)
             c.that("they all came through the gate, and nobody went back",
-                   g.room() == g.gate_to(room) and len(seen) >= 7 and through and through[-1] == want
+                   g.room() == g.gate_to(room) and len(seen) >= 2 * bin(want).count("1") - 1 and through and through[-1] == want
                    and all(x_ & ~y_ == 0 for x_, y_ in zip(through, through[1:])),
                    f"{[(rm, format(h, '04b')) for rm, h in seen]}")
         if static and len(cast) == 4:                # Flicker's stack goes through it

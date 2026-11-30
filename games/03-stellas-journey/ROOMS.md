@@ -23,7 +23,7 @@ A room goes into the game only when:
 | 7 | Hold the Door | 4 | A gate and a switch: someone holds it for the others, in two rooms. Anyone can hold either switch | Built |
 | 8 | The Edges | 4 | Flicker's own switch, in two rooms. Above, out of reach, structures of light nobody can read yet: the stage opens on them | Built |
 | 9 | The Question | 4 | Everything together: a friend's head up to the first switch, a gate, and the static only Flicker's stack crosses | Built |
-| 10 | The Cost | 4, then 3 | The last gate stays open only while Flicker holds its switch, inside the static. Three walk out. The solver must prove all four can't | To do |
+| 10 | The Cost | 4, then 3 | The last gate stays open only while Flicker holds its switch, inside the static. Three walk out. The checks prove all four can't | Built |
 
 After room 10: a short epilogue with three, where static that a stack
 could once cross is a wall again, and the closing screen, static that
@@ -52,7 +52,7 @@ Built (decision #76): the title (the opening's first picture, no
 wordmark yet), the story's second time through with the world turned
 over, the score, and the endless game on its clock.
 
-- Room 5, and room 10. Each new stage needs a `"clock"` in
+- Room 5 (the static room is a draft standing in for it). Each new stage needs a `"clock"` in
   `tools/genroom.py`: the least the endless game ever gives it, which
   the solver's route must fit in three quarters of.
 - A wordmark on the title, and the narration screens.

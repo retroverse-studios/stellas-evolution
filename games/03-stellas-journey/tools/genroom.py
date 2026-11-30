@@ -535,6 +535,51 @@ QUESTION_B = {
     "gate": ("left", GATE_TOP),
 }
 
+# ---------------------------------------------------------------------
+# Room 10, "The Cost": four, then three. The last gate stays open only
+# while Flicker holds its switch, and the switch is inside the static,
+# where nobody else can stand. The second room has no switch, so
+# nobody can hold the door for Flicker from that side, and only three
+# homes. Three walk out; the stage is finished with them home, and
+# Flicker still holding the door (decision #82). The checks prove
+# Flicker can't follow.
+#
+# The first room: Flicker's switch on a pyramid, with a box of static
+# over it. The second: a stepped ziggurat whose three top tiers are the
+# homes, Stella's at the top.
+# ---------------------------------------------------------------------
+COST_A = {
+    "boxes": {
+        "ground": (0, 160, 248, 256),
+        "p30": (48, 112, 240, None), "p29": (56, 104, 232, None), "p28": (64, 96, 224, None),
+        "sw": (72, 88, 216, None),
+    },
+    "homes": [],
+    "spawns": [(8, "ground"), (24, "ground"), (48, "ground"), (124, "ground")],   # S, A, M, F
+    "sky": [0] * 16 + [2] * 16,
+    "walls": False,
+    "late_colour": False,
+    "corrupt": {"c25": (64, 96, 200, 216)},
+    "switch": ("sw", True),
+    "gate": ("right", GATE_TOP),
+    "needs": ["Flicker"],       # only Flicker opens the last gate
+}
+COST_B = {
+    "boxes": {
+        "ground": (0, 160, 248, 256),
+        "t30": (16, 144, 240, None), "t29": (24, 136, 232, None), "t28": (32, 128, 224, None),
+        "t27": (40, 120, 216, None),
+        "home_a": (48, 112, 208, None), "home_m": (56, 104, 200, None), "home_s": (64, 96, 192, None),
+    },
+    "homes": ["home_s", "home_a", "home_m"],
+    "spawns": [],
+    "sky": [0] * 16 + [2] * 16,
+    "walls": False,
+    "late_colour": False,
+    "corrupt": {},
+    "gate": ("left", GATE_TOP),
+}
+
 # The endless game: the least a stage's clock is ever set to, in seconds
 # of 64 frames (a stage of two rooms: its first room's). The solver's
 # route has to fit in three quarters of it (tools/check_journey.py).
@@ -545,11 +590,13 @@ STATIC["clock"] = 26
 GATE_A["clock"] = 32
 EDGES_A["clock"] = 36
 QUESTION_A["clock"] = 40
+COST_A["clock"] = 24
 
 ROOMS = {"climb": CLIMB, "static": STATIC, "gated": GATED, "beyond": BEYOND, "bigger": BIGGER,
          "second": SECOND, "three": THREE, "stutter": STUTTER, "headroom": HEADROOM, "trap": TRAP, "gate_a": GATE_A, "gate_b": GATE_B,
          "edges_a": EDGES_A, "edges_b": EDGES_B,
-         "question_a": QUESTION_A, "question_b": QUESTION_B}
+         "question_a": QUESTION_A, "question_b": QUESTION_B,
+         "cost_a": COST_A, "cost_b": COST_B}
 
 
 def consts(asm_path):
@@ -953,7 +1000,10 @@ def emit_world(rs, kpath, ppath, pack=False, banks=None):
           "; (a room without one: band 255, which the game skips)",
           row("SwTop:", [w[0] for w in sws]), row("SwL:", [w[1] for w in sws]),
           row("SwR:", [w[2] for w in sws]), row("SwBand:", [w[3] for w in sws]),
-          row("SwFlick:", [w[4] for w in sws])])
+          row("SwFlick:", [w[4] for w in sws]),
+          "; who must be home for each room to be finished: a bit for each",
+          "; character with a home there (a room without homes: all four)",
+          row("DoneMask:", [(1 << len(r["homes"])) - 1 if r["homes"] else 15 for r in rs])])
     p += ["; each room's gate: 1 on the right, 0 on the left",
           row("GateSide:", [1 if g and g[0] == "right" else 0 for g in gates]),
           f"GATE_TOP = {next((g[1] for g in gates if g), 224)}",

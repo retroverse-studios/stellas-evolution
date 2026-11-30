@@ -3722,9 +3722,13 @@ MarkLamps:
         sta CheckXW,x
         lda CharY,x
         sta CheckYW,x
-        lda HomeMask            ; everyone in the cast home at once: the
-        and CastR               ; room is finished (#26)
-        cmp CastR
+        ldy RoomR               ; everyone in the cast with a home here
+        lda DoneMask,y          ; (all of them, but in the last room,
+        and CastR               ; where Flicker has none: decision #82)
+        sta Temp                ; home at once: the room is finished (#26)
+        lda HomeMask
+        and Temp
+        cmp Temp
         bne .sw
         lda #DONE_T
         sta DoneW

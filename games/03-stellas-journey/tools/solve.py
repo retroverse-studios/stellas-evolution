@@ -184,7 +184,7 @@ class Player(Rooms):
         tables that are only read when a room is entered, or of bank 3 if
         it is a switch's."""
         if name not in self._tables:
-            bank = 0 if name.startswith("Home") else 3 if name.startswith("Sw") else 1
+            bank = 0 if name.startswith("Home") else 3 if name.startswith("Sw") or name == "DoneMask" else 1
             self._tables[name] = self.r.table(name, n, bank)       # (the switches' are bank 3's: #81)
         return self._tables[name]
 
@@ -274,9 +274,12 @@ class Player(Rooms):
             mid = (sw_l[rm] + sw_r[rm] - self.width[c]) // 2
             return 2 * abs(self.feet(c) - sw_top[rm]) + abs(self.real_x(c) - mid) // 2
 
-        outside = [c for c in cast if where[c] != home]
+        # who has a home: everyone, but in the last stage, where Flicker
+        # holds the door and stays (decision #82)
+        need = [c for c in cast if bands[home * 4 + c] != 255]
+        outside = [c for c in need if where[c] != home]
         t = 0
-        for c in cast:
+        for c in need:
             x = self.real_x(c)
             if where[c] == home:
                 i = home * 4 + c
