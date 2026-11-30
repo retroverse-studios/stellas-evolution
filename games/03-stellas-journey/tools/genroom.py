@@ -374,17 +374,18 @@ TRAP = {
 }
 
 # ---------------------------------------------------------------------
-# A stage of two rooms joined by a gate, a DRAFT for the solver to
-# learn gates and switches on. Two rooms that follow each other and
-# both have a gate are one stage: the gate joins them, the cast starts
-# in the first, and the homes are in the second. Everyone home at once
-# finishes it, so all four must end up through the gate.
+# Room 7, "Hold the Door": a stage of two rooms joined by a gate. Two
+# rooms that follow each other and both have a gate are one stage: the
+# gate joins them, the cast starts in the first, and the homes are in
+# the second. Everyone home at once finishes it, so all four must end up
+# through the gate.
 #
-# In the first room a switch anyone can hold tops a stepped pyramid.
-# In the second the same place is Flicker's switch, and a ladder of 8 du
-# steps climbs on from it to the four homes. So: one holds the first
-# switch while the others go through, Flicker holds the second, the
-# one left behind follows, and then they all climb home.
+# Each room has a switch on top of a stepped pyramid, and either holds
+# the gate open while someone stands on it. Anyone can hold either: a
+# switch only Flicker holds is room 8's. So one holds the first switch
+# while the others go through, one of them holds the second, the one
+# left behind follows, and then they all climb a ladder of 8 du steps
+# home.
 # ---------------------------------------------------------------------
 _PYRAMID = {"ground": (0, 160, 248, 256),
             "p30": (48, 112, 240, None), "p29": (56, 104, 232, None), "p28": (64, 96, 224, None),
@@ -399,7 +400,6 @@ GATE_A = {
     "corrupt": {},
     "switch": ("sw", False),
     "gate": ("right", GATE_TOP),
-    "needs": ["Flicker"],       # the far switch is Flicker's: without it, the last one can't follow
 }
 GATE_B = {
     "boxes": dict(_PYRAMID, **{
@@ -414,7 +414,7 @@ GATE_B = {
     "walls": False,
     "late_colour": False,
     "corrupt": {},
-    "switch": ("sw", True),
+    "switch": ("sw", False),
     "gate": ("left", GATE_TOP),
 }
 

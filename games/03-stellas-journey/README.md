@@ -72,12 +72,14 @@ decision #69.
 - **The finish,** as in Games 1 and 2. When everyone is home at once
   the lamps hold, the sky glows gold and fades, and the next room
   loads with the cast at its start.
-- **The rooms** are planned in `ROOMS.md`: ten, easy first. Three are
+- **The rooms** are planned in `ROOMS.md`: ten, easy first. Six are
   built: "A Bigger World", "In the Way" (the three start in a row, and
-  the first step bumps a friend) and "Shoulders" (Alex and Stella
-  can't get home alone). The static room, where Flicker joins, and a
-  stage of two rooms joined by a gate are drafts, standing in for
-  rooms 5 and 7. After the last, room 1 comes round again.
+  the first step bumps a friend), "Shoulders" (Alex and Stella can't
+  get home alone), "The Stutter" (the static, met without Flicker),
+  "Headroom" (the stack has to fit under a ceiling) and "Hold the
+  Door" (two rooms joined by a gate). The static room, where Flicker
+  joins, is a draft standing in for room 5. After the last, room 1
+  comes round again.
 
 Play `build/journey.bin` in Stella (`make run`). `make` builds it and
 runs `tools/check_journey.py`: the opening, the cast, a route for

@@ -76,7 +76,7 @@ SwTop:      .byte 0,0,0,0,0,0,216,216
 SwL:        .byte 0,0,0,0,0,0,72,72
 SwR:        .byte 0,0,0,0,0,0,88,88
 SwBand:     .byte 255,255,255,255,255,255,27,27
-SwFlick:    .byte 0,0,0,0,0,0,0,1
+SwFlick:    .byte 0,0,0,0,0,0,0,0
 ; each room's gate: 1 on the right, 0 on the left
 GateSide:   .byte 0,0,0,0,0,0,1,0
 GATE_TOP = 224

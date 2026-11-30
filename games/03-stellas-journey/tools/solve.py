@@ -280,7 +280,7 @@ class Player(Rooms):
                 i = home * 4 + c
                 at = self.y(c) == hy[i] and x < hr[i] and x + self.width[c] > hl[i]
                 d = 0 if at else 40 + 2 * abs(self.y(c) - hy[i]) + abs(x - (hl[i] + hr[i] - self.width[c]) // 2) // 2
-                if outside and to_switch(c, home) is not None and sw_f[home]:
+                if outside and to_switch(c, home) is not None:
                     d //= 8                     # (it may be needed at the switch first)
             else:
                 edge = 156 - self.width[c] if side[first] else 4

@@ -20,7 +20,7 @@ A room goes into the game only when:
 | 4 | The Stutter | 3 | The static, met without Flicker: touch it and you go back to your last lamp. Going back on purpose is a move | Built |
 | 5 | Half Here | 4 | Flicker. It walks through the static to meet them, and whoever stands on it goes through too | Draft (the static room) |
 | 6 | Headroom | 4 | The stack's outline has to fit the gap: a ceiling over the way up lets Flicker carry two short riders, never two tall ones | Built |
-| 7 | Hold the Door | 4 | A gate and a switch: someone holds it for the others, in two rooms | Draft (the gate stage) |
+| 7 | Hold the Door | 4 | A gate and a switch: someone holds it for the others, in two rooms. Anyone can hold either switch | Built |
 | 8 | The Edges | 4 | Flicker's own switch. Above, out of reach, structures of light nobody can read yet | To do |
 | 9 | The Question | 4 | Everything together: heads, the static, a gate | To do |
 | 10 | The Cost | 4, then 3 | The last gate stays open only while Flicker holds its switch, inside the static. Three walk out. The solver must prove all four can't | To do |
@@ -52,7 +52,7 @@ Built (decision #76): the title (the opening's first picture, no
 wordmark yet), the story's second time through with the world turned
 over, the score, and the endless game on its clock.
 
-- Rooms 5 and 7 to 10. Each new stage needs a `"clock"` in
+- Room 5, and rooms 8 to 10. Each new stage needs a `"clock"` in
   `tools/genroom.py`: the least the endless game ever gives it, which
   the solver's route must fit in three quarters of.
 - A wordmark on the title, and the narration screens.

@@ -4244,3 +4244,42 @@ had just found. It now keeps them and stops.
 - `make deadends`: none in room 6, from the places each of the four
   can reach alone (99 to 791).
 - 75 checks pass.
+
+## 79. Game 3: Room 7, "Hold the Door"
+
+**Status:** DONE (2026-11-30). The draft gate stage becomes room 7.
+
+### The room
+
+Two rooms joined by a gate at the floor. The cast starts in the first,
+and the homes are up a ladder in the second. Each room has a switch on
+a stepped pyramid, and either switch holds the gate open while someone
+stands on it. So one holds the first switch while the others go
+through, one of them holds the second, the one left behind follows,
+and they climb home.
+
+The draft's second switch answered only to Flicker. That is room 8's
+lesson ("Flicker's own switch"), so here both switches answer to
+anyone. It also removes a trap: with Flicker's switch, leaving Flicker
+behind on the first switch meant nobody could hold the door for it.
+
+The clock's least for the stage in the endless game is 32 seconds. The
+route takes 18.
+
+### What changed in the tools
+
+- The solver's guide for a gated stage let the characters already
+  through put off going home only for Flicker's switch. Now it does so
+  for any switch someone inside can hold, while anyone is still
+  outside. With that it found a route of 54 moves in 345 states.
+- The cartridge check that the four went through the gate one at a
+  time failed on a route where a `take` passed through the first room
+  and back with nobody new across. That is not a fault. The check now
+  asks that all four come through and nobody goes back.
+
+### Checks
+
+- `make deadends`: none in room 7.
+- No lesson to search for: the gate opens only while a switch is held,
+  so the room can't be finished without holding the door.
+- 75 checks pass.

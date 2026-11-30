@@ -363,9 +363,11 @@ def main():
                f"room {g.room() + 1}, HomeMask {mask:04b}, Here {g.here():04b}: run `make routes`")
         if gated:
             through = [h for rm, h in seen if rm != room]
-            c.that("they went through the gate one at a time, the view going back for each",
+            # (a take can pass through the first room and back with
+            # nobody new across: allowed, as long as nobody goes back)
+            c.that("they all came through the gate, and nobody went back",
                    g.room() == g.gate_to(room) and len(seen) >= 7 and through and through[-1] == want
-                   and all(bin(y_).count("1") > bin(x_).count("1") for x_, y_ in zip(through, through[1:])),
+                   and all(x_ & ~y_ == 0 for x_, y_ in zip(through, through[1:])),
                    f"{[(rm, format(h, '04b')) for rm, h in seen]}")
         if static and len(cast) == 4:                # Flicker's stack goes through it
             c.that("and nobody touched the static on the way", g.r.r("BackN") == back0,
