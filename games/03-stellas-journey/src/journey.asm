@@ -2785,12 +2785,27 @@ UpdatePhysics:
         sta OnGround,x
         jmp .nextChar
 
-; --- rising: bump the head on a solid box's underside
+; --- rising: bump the head on a solid box's underside. For the bottom
+; of Flicker's stack, the head is the stack's top, and the box is over
+; it if it is over any of them: the riders are carried, and until
+; decision #78 they rose through a ceiling the bottom passed under. The
+; stack's outline has to fit the gap going up, as it does walking.
 .bump:
+        lda #0                  ; LV: how far the stack reaches above
+        cpx FRoot               ; this one's own top (0 alone)
+        bne .rise
+        ldy Fused
+        lda StackHTbl,y
+        sec
+        sbc HeightTbl1,x
+.rise:
+        sta LV
         lda PrevFeet
         sec
         sbc HeightTbl1,x
-        sta PrevTop
+        sec
+        sbc LV
+        sta PrevTop             ; the top before the move
         ldy SolidAtR
 .bumpLoop:
         lda SolidsAll,y
@@ -2803,27 +2818,44 @@ UpdatePhysics:
         cmp BotV
         bcc .bumpNext           ; the head was already above it
         lda CharY,x
+        sec
+        sbc LV                  ; the top now
         cmp BotV
         bcs .bumpNext           ; not up to it yet
-        lda CharX,x
-        cmp BoxR,y
-        bcs .bumpNext
-        clc
-        adc WidthTbl,x
-        cmp BoxL,y
+        lda LV
+        bne .stackUnder
+        jsr OverBox             ; alone: is it under the box?
         bcc .bumpNext
-        beq .bumpNext
+.hit:
         lda BotV
+        clc
+        adc LV
         sta CharY,x
         lda #0
         sta CharYLo,x
         sta CharVYHi,x
         sta CharVYLo,x
         jmp .nextChar
+.stackUnder:                    ; a stack: is any of it under the box?
+        stx NewX
+        ldx #NUM_CHARS-1
+.member:
+        lda Fused
+        and BitTbl1,x
+        beq .memberNext
+        jsr OverBox
+        bcs .stackHit
+.memberNext:
+        dex
+        bpl .member
+        ldx NewX
 .bumpNext:
         ldy BoxIdx
         iny
         bne .bumpLoop
+.stackHit:
+        ldx NewX
+        jmp .hit
 
 .nextChar:
         dex
@@ -2832,6 +2864,23 @@ UpdatePhysics:
 .done:
         lda Defer               ; who waits for its turn stays "moved"
         sta Moved
+        rts
+
+; OverBox: X = a character, Y = a box. Carry set if they overlap from
+; side to side. Keeps X and Y.
+OverBox:
+        lda CharX,x
+        cmp BoxR,y
+        bcs .obNo
+        clc
+        adc WidthTbl,x
+        cmp BoxL,y
+        bcc .obNo
+        beq .obNo
+        sec
+        rts
+.obNo:
+        clc
         rts
 
 ; StackFollow: the carried in Flicker's stack move up or down by as

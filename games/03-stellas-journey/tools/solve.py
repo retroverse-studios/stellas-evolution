@@ -36,7 +36,8 @@ DEAD ENDS (--dead): the obvious ones, where one character alone walks
 or jumps somewhere and the room can't be finished any more. For each
 character it finds everywhere that one can get to with nobody else
 moving. Anywhere it can get back from by itself is safe. From the
-rest it searches for a way back, everyone helping, and reports
+rest it searches for a way back, or on to its own home, everyone
+helping, and reports
 the places where it finds none. (The question it asks from each is
 the nearer one: can the others get this character back to safe
 ground? Solving the whole room again from every doubtful place took
@@ -56,6 +57,8 @@ character never held and never moving, looking for everyone else
 home. If it finds a way, the lesson can be skipped, and that is a
 failure. If it finds none in its limit,
 that is evidence and not proof: the search is not exhaustive.
+A room whose lesson is the static itself ("static": True) is searched
+with the static switched off: no way to finish should turn up.
 A room can also name who must not be able to get home alone ("alone":
 ["Alex"]). That one is a proof, as far as it goes: everywhere the
 character can get to with nobody else moving is explored, and its home
@@ -204,14 +207,18 @@ class Player(Rooms):
         """How far the cast is from home: the search's guide. Someone who
         can't get home alone is further away the further its help is:
         Flicker, if Flicker is in the cast and it isn't riding already,
-        or else the nearest friend. And Flicker's own way home counts
-        for little while anyone still needs carrying."""
+        or else the nearest friend. And a helper's own way home counts
+        for little while anyone still needs help: Flicker's, or, with no
+        Flicker, anyone's who could get home alone."""
         r = self.r
         cast = self.cast()
         if self.gate_to(self.room()) != 255:
             return self.away_gated()
         fused = r.r("Fused")
         waiting = [c for c in self.needy if not r.r("HomeMask") >> c & 1]
+        # Static and no Flicker: it is a way back to the last lamp, so
+        # someone's way home may be down into it and on from the lamp
+        back = self.sc("PlainW") == 0xFF and FLICKER not in cast
         t = 0
         for c in cast:
             if r.r("HomeMask") >> c & 1:
@@ -219,15 +226,23 @@ class Player(Rooms):
             hy = self.sc("HomeYW", c)
             hx = (self.sc("HomeLW", c) + self.sc("HomeRW", c) - self.width[c]) // 2
             d = 40 + 2 * abs(self.y(c) - hy) + abs(self.x(c) - hx) // 2
-            if c == FLICKER and waiting:
-                d //= 8
+            if back:
+                via = (60 + 2 * max(0, self.sc("CorTopW") - self.feet(c))
+                       + 2 * abs(self.sc("CheckYW", c) - hy) + abs(self.sc("CheckXW", c) - hx) // 2)
+                d = min(d, via)
+            if waiting and (c == FLICKER or (FLICKER not in cast and c not in waiting)):
+                d //= 8                         # a helper's own way home can wait
             if c in waiting:
                 if FLICKER in cast:
                     if not fused >> c & 1:
                         d += 60 + 2 * abs(self.feet(c) - self.feet(FLICKER)) + abs(self.x(c) - self.x(FLICKER)) // 2
                 else:
-                    d += min(2 * abs(self.feet(c) - self.y(o)) + abs(self.x(c) - self.x(o)) // 2
-                             for o in cast if o != c)
+                    # Help is a friend near c's home (a head to stand on,
+                    # or a step) more than a friend near c. And getting c
+                    # home is worth more than what it costs the helper,
+                    # who may be left a long way from its own.
+                    d += 300 + min(2 * abs(self.y(o) - hy) + abs(self.x(o) - hx) // 2
+                                   for o in cast if o != c)
             t += d
         return t
 
@@ -285,17 +300,25 @@ class Player(Rooms):
         """The highest c's feet get with nobody else moving: a search of
         c's own moves from here. (The others stand where they are, and
         c may use them as steps.)"""
+        return self.solo(c, limit)[0]
+
+    def solo(self, c, limit=300):
+        """(the highest c's feet get, whether it stood home, whether
+        everywhere it can get to was looked at), nobody else moving."""
         start = self.snap()
         if not self.play(f"take {NAMES[c]}"):
             self.restore(start)
-            return self.feet(c)
-        best = self.feet(c)
+            return self.feet(c), False, False
+        best, home = self.feet(c), bool(self.r.r("HomeMask") >> c & 1)
         seen, todo = {(self.x(c), self.y(c))}, [self.snap()]
         while todo and len(seen) < limit:
             snap = todo.pop()
             for mv in MOVES:
                 self.restore(snap)
-                if not self.play(mv) or self.done():
+                if not self.play(mv):
+                    continue
+                home |= bool(self.r.r("HomeMask") >> c & 1)
+                if self.done():
                     continue
                 k = (self.x(c), self.y(c))
                 if k in seen or self.r.r("BackN") != snap[0][self.r.ram["BackN"] - 0x80]:
@@ -304,7 +327,7 @@ class Player(Rooms):
                 best = min(best, self.feet(c))
                 todo.append(self.snap())
         self.restore(start)
-        return best
+        return best, home, not todo
 
     # ---- moves
     def settle(self):
@@ -346,6 +369,9 @@ class Player(Rooms):
                     break
             self.settle()
             return self.x(a) != x0
+        if what == "wait":                      # one frame: who nobody holds moves every
+            self.tick()                         # other frame, so a route can need the other one
+            return True
         if what == "jump":
             if not r.r("OnGround", a):
                 return False
@@ -399,12 +425,20 @@ def search(p, limit, quiet, goal=None, guide=None, without=None):
         goal, guide = p.done, p.away
         p.needy = ()
         if p.gate_to(p.room()) == 255:          # (a gated stage has its own guide)
-            tops = {c: p.solo_top(c) for c in p.cast()}
-            p.needy = tuple(c for c in p.cast() if p.sc("HomeYW", c) + p.height[c] < tops[c])
+            # who can't get home alone: its home is higher than it can
+            # climb, or it has been everywhere it can go and its home was
+            # not one of them (a home under an overhang, say)
+            solo = {c: p.solo(c) for c in p.cast()}
+            p.needy = tuple(c for c in p.cast() if p.sc("HomeYW", c) + p.height[c] < solo[c][0]
+                            or (solo[c][2] and not solo[c][1]))
         if not quiet and p.needy:
             print("  can't get home alone: " + ", ".join(NAMES[c] for c in p.needy))
     if goal():
         return []
+    # with Flicker in a room of static, its stack is the way through, and
+    # a route that sends someone back is not the room's lesson: the
+    # cartridge check would fail it, so don't look there
+    clean = p.sc("PlainW") == 0xFF and FLICKER in p.cast()
     seen = {p.key()}
     heap = [(guide(), 0, 0, start, [])]
     n, tick, t0 = 0, 0, time.time()
@@ -417,7 +451,8 @@ def search(p, limit, quiet, goal=None, guide=None, without=None):
             f"take {NAMES[c]}" for c in p.cast() if c not in (active, without)]
         for mv in moves:
             p.restore(snap)
-            if not p.play(mv):
+            back = p.r.r("BackN")
+            if not p.play(mv) or clean and p.r.r("BackN") != back:
                 continue
             if goal():
                 if not quiet:
@@ -494,10 +529,13 @@ def dead_ends(p, limit, quiet):
             print(f"  {NAMES[c]}: {len(found)} places alone, {len(doubt)} it can't get back from"
                   f" ({len(groups)} to try with help)", flush=True)
         hx, hy = home[0], home[1]
+        gy = p.sc("HomeYW", c)                  # its own home, the other way out
+        gx = (p.sc("HomeLW", c) + p.sc("HomeRW", c) - p.width[c]) // 2
         place = lambda: (p.x(c), p.y(c), p.r.r("OnHead", c))
 
-        def guide():                            # how far c is from where it began, and
-            d = 2 * abs(p.y(c) - hy) + abs(p.x(c) - hx) // 2      # from whoever might lift it
+        def guide():                            # how far c is from where it began or from
+            d = min(2 * abs(p.y(c) - hy) + abs(p.x(c) - hx) // 2,     # its home, and from
+                    2 * abs(p.y(c) - gy) + abs(p.x(c) - gx) // 2)     # whoever might lift it
             cast = p.cast()
             if FLICKER in cast and c != FLICKER:
                 if not p.r.r("Fused") >> c & 1:
@@ -509,8 +547,10 @@ def dead_ends(p, limit, quiet):
         for q in groups.values():
             snap, route = found[q]
             p.restore(snap)
-            # with everyone helping: can c be got back to safe ground, or the room finished?
-            if search(p, limit, True, goal=lambda: place() in safe or p.done(), guide=guide) is None:
+            # with everyone helping: can c be got back to safe ground, or home, or
+            # the room finished?
+            way_out = lambda: place() in safe or p.r.r("HomeMask") >> c & 1 or p.done()
+            if search(p, limit, True, goal=way_out, guide=guide) is None:
                 out.append((c, q, route))
     p.restore(start)
     return out
@@ -610,6 +650,18 @@ def main():
                 else:
                     bad += 1
                     print(f"  THE LESSON CAN BE SKIPPED: {', '.join(route)}")
+            if genroom.ROOMS[a.lessons[room]].get("static"):
+                print(f"room {room + 1}: looking for a way to finish with the static switched off", flush=True)
+                start = p.snap()
+                p.r.m.sc[p.sym["CorTopW"] & 0x7F] = 255     # a box nothing touches, as a room
+                p.r.m.sc[p.sym["CorBotW"] & 0x7F] = 0       # without static has
+                route = search(p, min(a.limit, 1500), True)
+                p.restore(start)
+                if route is None:
+                    print(f"  none found in {min(a.limit, 1500):,} states")
+                else:
+                    bad += 1
+                    print(f"  THE LESSON CAN BE SKIPPED: {', '.join(route)}")
             if not p.play_route(routes.get(str(room), [])):
                 sys.exit(f"solve: room {room + 1} has no route that finishes it: run `make routes`")
             p.next_room()
@@ -643,7 +695,12 @@ def main():
     while True:
         name = f"room {room + 1}"
         if a.room is not None and room != a.room:
-            if not p.play_route(routes.get(str(room), [])):
+            if p.play_route(routes.get(str(room), [])):
+                pass
+            elif room > a.room:                 # a later room without a route yet:
+                print(f"({name} has no route yet)")    # what was found is kept
+                break
+            else:
                 sys.exit(f"solve: {name} has no route that finishes it, so the next can't be reached: solve it first")
         else:
             print(f"{name}: searching")

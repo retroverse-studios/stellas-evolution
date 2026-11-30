@@ -4112,3 +4112,135 @@ and its time against the frames the stick was live.
 - The story's clock on the left difficulty switch.
 - A best run kept while the console is on, which I suggested for this
   game. The memory is there (29 bytes free in the Superchip).
+
+---
+
+## 77. Game 3: Room 4, "The Stutter"
+
+**Status:** DONE (2026-11-29). The static, met without Flicker: touch
+it and you are back at your last lamp. The room's lesson is that going
+back on purpose is a move.
+
+### The room
+
+The static is a sea along the bottom, wall to wall. The three start on
+a wide shelf. Stella's and Marcus's homes are steps up from it. Alex's
+is under it, 16 du over a lower platform that is wider than the shelf.
+He needs Stella's head there, because his jump is 10, and from the
+lower platform there is no way back up (48 du). So whoever lends Alex a
+head then walks off the platform into the static, and is on the shelf
+again.
+
+Alex is too wide to leave the lower platform: its ends are inside the
+walls less his width. That is not a trap, since his way on is a
+friend's head and any friend can come down to him.
+
+The clock's least for this stage in the endless game is 20 seconds. The
+solver's route takes 8.
+
+### What the solver needed
+
+The solver found nothing in 6,000 states, twice, though the route
+played by hand worked. Its guide was wrong for this room:
+
+- **Who needs help.** It asked only who could not climb as high as
+  home. Alex's home is below where he starts. A character now also
+  needs help if it has been everywhere it can go alone and home was not
+  one of the places.
+- **The static as a way back.** Walking into it looked like walking
+  away. With static in a room and no Flicker, home is now also measured
+  by way of the static and on from the last lamp.
+- **Help is near home.** With no Flicker, a friend near Alex's home is
+  worth more than one near Alex, and a helper's own way home counts for
+  little while someone waits.
+
+With those it found a route of 24 moves.
+
+### Checks
+
+- `make lessons` can now search a room with its static switched off
+  (`"static": True`). Room 4: no way to finish in 1,500 states, which
+  is evidence and not proof. Alex cannot get home alone from any of the
+  130 places he can reach, which is proof as far as his own moves go.
+- `make deadends` reported Alex at the lower platform's right end. It
+  was a false alarm: Stella walks down and he gets home from her head.
+  A way on to the character's own home now counts as a way out.
+- The cartridge check of the static used on purpose replaces "nobody
+  touched the static" for rooms without Flicker.
+- The run clock's check failed by two seconds with a seventh room. The
+  clock was right: all 111 ticks landed on their frames. The check
+  allowed 2 seconds over 12 stretches of play, each of which can round
+  by one. It now checks every frame.
+
+72 checks pass.
+
+## 78. Game 3: Room 6, "Headroom", and the Stack's Head
+
+**Status:** DONE (2026-11-30). The stack's outline has to fit the gap
+going up, not only walking. Room 6 teaches it.
+
+### The stack's head
+
+A stack jumps as one: Flicker at the bottom rises, and the riders are
+carried. Only the bottom's own head was tested against the solid box
+above it, so riders passed up through a ceiling that Flicker passed
+under. Walking already tested every member, so the rule was half kept.
+
+Now the bottom of a stack bumps with the whole stack's height, and a
+box is over it if it is over any member. The stack stops under the
+ceiling as one character would.
+
+Known limit, not fixed: a rider over a narrow solid's top while its
+base falls past the solid's side. Room 6 is drawn so it can't happen
+(the ceiling is 24 px clear of anywhere a stack climbs).
+
+The static room's old route used the bug, so it was found again (66
+moves).
+
+### The room
+
+A band of static runs wall to wall over the floor, and the only way up
+is Flicker's stack: from the floor to a step, and from the step up
+through the static to a walkway. Each is 16 du, Flicker's jump. Over
+the step hangs a solid ceiling with 16 du of room under it.
+
+The four are 4 du (Flicker), 3 (Alex), 6 (Marcus) and 9 (Stella) tall,
+so Flicker can carry Stella and Alex (16), or Alex and Marcus (13), but
+never Stella and Marcus (19) and never all three. It is two trips at
+least, and the player has to sort the riders by height. The walkway
+stops short of the walls, so Flicker can step off an end and go back
+for the others. Its ends rise to a ladder of homes.
+
+The clock's least for the stage in the endless game is 48 seconds. The
+route takes 15.
+
+### What the solver needed
+
+The general search stalled, so this room was found in stages, each with
+its own goal and guide: Marcus and Alex aboard, the two home, Stella
+aboard, Stella home, Flicker home.
+
+That route was found on a test cartridge of two rooms, and failed in
+the real one. Characters nobody holds move every other frame, so a
+route depends on which frame it starts on. The real cartridge reached
+room 6 one frame off. The solver now has a move `wait` (one frame),
+and the route starts with it. A change to an earlier room's route can
+move room 6's start by a frame, and then `make` fails and `make routes`
+finds it again.
+
+The route also had Marcus step off his home into the static and come
+back to his own lamp, a wasted move the cartridge check caught ("nobody
+touched the static"). In a room with Flicker and static, the solver now
+refuses a move that sends anyone back, so it can't find such a route
+again. The last moves were found again without it.
+
+When a later room had no route, the solver used to lose the routes it
+had just found. It now keeps them and stops.
+
+### Checks
+
+- `make lessons`: no way to finish room 6 without Flicker in 1,500
+  states, which is evidence and not proof.
+- `make deadends`: none in room 6, from the places each of the four
+  can reach alone (99 to 791).
+- 75 checks pass.

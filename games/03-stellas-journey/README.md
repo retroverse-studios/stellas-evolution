@@ -17,8 +17,8 @@ with Flicker holding the way open while the player walks the others out.
 - **Bodies bump** (decisions.md #53): characters block each other sideways for the first time, taught by an early room and the eyes reacting — the awareness arc's step from sight to touch
 - **Dramatic turn:** the series' first true loss — see decisions.md #11
 
-**Status (2026-11-29):** in development. `build/journey.bin` plays from
-title to score with the six rooms built so far (five stages), and has the
+**Status (2026-11-30):** in development. `build/journey.bin` plays from
+title to score with the eight rooms built so far (seven stages), and has the
 series' shape (decision #76):
 
 - **The title** is the opening's first picture, held. Fire begins.
@@ -32,7 +32,7 @@ series' shape (decision #76):
   runs out: stages finished, and the time.
 
 Keys in Stella: F2 is RESET and F1 is SELECT (with Fn on a Mac laptop).
-`make` builds it and runs its 69 checks. The rooms still to come are in
+`make` builds it and runs its 75 checks. The rooms still to come are in
 [`ROOMS.md`](ROOMS.md); the design is in
 [`DESIGN-KICKOFF.md`](DESIGN-KICKOFF.md).
 

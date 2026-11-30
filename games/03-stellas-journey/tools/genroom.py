@@ -260,6 +260,97 @@ SECOND = {
 }
 
 # ---------------------------------------------------------------------
+# Room 4, "The Stutter": the static, met without Flicker.
+#
+# The static is a sea along the bottom of the room, wall to wall. Fall
+# in and you are back at your last lamp: where you started, or your
+# home once you have stood on it. Nothing is lost by it, so the first
+# fall is the lesson.
+#
+# The three start on a wide shelf. Stella's and Marcus's homes are steps
+# up from it. Alex's is under it, 16 du over a lower platform: he needs
+# Stella's head there (his jump is 10), and from under the shelf there
+# is no way back up, 48 du. So whoever lends Alex a head walks off the
+# platform into the static, on purpose, and is back on the shelf.
+#
+# The lower platform is wider than the shelf, so walking off the
+# shelf's end lands on it. Alex can't steer from there onto his home as
+# he falls: it is 40 px in from the shelf's end and only 24 du under
+# it, and he falls that in less time than he walks it. (`make lessons`
+# proves he can't get home alone by the solver's moves, and that nobody
+# finishes the room with the static switched off; tools/check_journey.py
+# tries the steering.)
+# ---------------------------------------------------------------------
+STUTTER = {
+    "boxes": {
+        "ground": (0, 160, 248, 256),
+        "low": (16, 144, 224, None),
+        "home_a": (72, 88, 208, None),
+        "shelf": (32, 128, 176, None),
+        "hm_l": (32, 48, 168, None), "hm_r": (112, 128, 168, None),
+        "hs_l": (48, 64, 152, None), "hs_r": (96, 112, 152, None),
+        "far": (40, 120, 8, None),
+    },
+    "homes": [("hs_l", "hs_r"), "home_a", ("hm_l", "hm_r")],
+    # Stella, Alex, Marcus. Bodies block (room 2), so the two who go down
+    # start at the ends, each with a clear way off
+    "spawns": [(52, "shelf"), (96, "shelf"), (72, "shelf")],
+    "sky": [0] * 16 + [2] * 16,
+    "walls": False,
+    "late_colour": False,
+    "corrupt": {"c30": (0, 160, 240, 248)},
+    "alone": ["Alex"],
+    "static": True,             # can't be finished with the static switched off
+    "clock": 20,
+}
+
+# ---------------------------------------------------------------------
+# Room 6, "Headroom": the stack's outline has to fit the gap.
+#
+# A band of static runs wall to wall over the floor, and the only way up
+# is Flicker's stack: from the floor to the launch step, and from the
+# step up through the static to the walkway (16 du each, Flicker's
+# jump). Over the step hangs a solid ceiling with 16 du of room under
+# it, so a stack taller than 16 bumps it and falls back (decision #78).
+# Flicker is 4 du, Stella 9, Marcus 6, Alex 3: Flicker carries Stella
+# and Alex (16), or Alex and Marcus (13), never Stella and Marcus (19),
+# never all three. So it is two trips at least, and the player has to
+# sort them by height.
+#
+# The walkway stops short of the walls, so Flicker can step off an end
+# to the floor and go back for the others. Its ends rise to a ladder of
+# homes on each side (a home is both ledges of a mirrored pair). The ceiling is narrower than the
+# walkway, so a stack climbing a ladder is 24 px clear of it: a rider
+# can't hang over the ceiling while Flicker falls past it.
+# ---------------------------------------------------------------------
+HEADROOM = {
+    "boxes": {
+        "ground": (0, 160, 248, 256),
+        "launch": (64, 96, 232, None),
+        "walk": (16, 144, 216, None),
+        "ceiling": (56, 104, 192, 200),
+        "up_l": (8, 32, 200, None), "up_r": (128, 152, 200, None),
+        "s24_l": (8, 24, 192, None), "s24_r": (136, 152, 192, None),
+        "ha_l": (24, 40, 184, None), "ha_r": (120, 136, 184, None),
+        "s22_l": (8, 24, 176, None), "s22_r": (136, 152, 176, None),
+        "hm_l": (24, 40, 168, None), "hm_r": (120, 136, 168, None),
+        "s20_l": (8, 24, 160, None), "s20_r": (136, 152, 160, None),
+        "hs_l": (24, 40, 152, None), "hs_r": (120, 136, 152, None),
+        "s18_l": (8, 24, 144, None), "s18_r": (136, 152, 144, None),
+        "hf_l": (24, 40, 136, None), "hf_r": (120, 136, 136, None),
+        "far": (40, 120, 8, None),
+    },
+    "homes": [("hs_l", "hs_r"), ("ha_l", "ha_r"), ("hm_l", "hm_r"), ("hf_l", "hf_r")],
+    "spawns": [(8, "ground"), (24, "ground"), (48, "ground"), (108, "ground")],   # S, A, M, F
+    "sky": [0] * 16 + [2] * 16,
+    "walls": False,
+    "late_colour": False,
+    "corrupt": {"c26": (0, 160, 208, 216)},
+    "needs": ["Flicker"],
+    "clock": 48,
+}
+
+# ---------------------------------------------------------------------
 # A room with a dead end in it, for the solver's own check
 # (tools/check_solver.py). It is not in the game. Two solid blocks 40 du
 # high with a pit between them, and the homes on a ledge over the pit.
@@ -337,7 +428,7 @@ STATIC["clock"] = 26
 GATE_A["clock"] = 32
 
 ROOMS = {"climb": CLIMB, "static": STATIC, "gated": GATED, "beyond": BEYOND, "bigger": BIGGER,
-         "second": SECOND, "three": THREE, "trap": TRAP, "gate_a": GATE_A, "gate_b": GATE_B}
+         "second": SECOND, "three": THREE, "stutter": STUTTER, "headroom": HEADROOM, "trap": TRAP, "gate_a": GATE_A, "gate_b": GATE_B}
 
 
 def consts(asm_path):

@@ -17,9 +17,9 @@ A room goes into the game only when:
 | 1 | A Bigger World | 3 | The world is taller than the screen. The view scrolls. Home is somewhere you travel to | Built |
 | 2 | In the Way | 3 | Touch: bodies are solid. The three start in a row, and the first step bumps a friend | Built |
 | 3 | Shoulders | 3 | Two of them can't get home alone. Alex needs Stella's head, and Stella needs Marcus's once he is home | Built |
-| 4 | The Stutter | 3 | The static, met without Flicker: touch it and you go back to your last lamp. Going back on purpose is a move | To do |
+| 4 | The Stutter | 3 | The static, met without Flicker: touch it and you go back to your last lamp. Going back on purpose is a move | Built |
 | 5 | Half Here | 4 | Flicker. It walks through the static to meet them, and whoever stands on it goes through too | Draft (the static room) |
-| 6 | All Aboard | 4 | The stack: three ride at once, and its outline has to fit the gap | To do |
+| 6 | Headroom | 4 | The stack's outline has to fit the gap: a ceiling over the way up lets Flicker carry two short riders, never two tall ones | Built |
 | 7 | Hold the Door | 4 | A gate and a switch: someone holds it for the others, in two rooms | Draft (the gate stage) |
 | 8 | The Edges | 4 | Flicker's own switch. Above, out of reach, structures of light nobody can read yet | To do |
 | 9 | The Question | 4 | Everything together: heads, the static, a gate | To do |
@@ -52,7 +52,7 @@ Built (decision #76): the title (the opening's first picture, no
 wordmark yet), the story's second time through with the world turned
 over, the score, and the endless game on its clock.
 
-- Rooms 4 to 10. Each new stage needs a `"clock"` in
+- Rooms 5 and 7 to 10. Each new stage needs a `"clock"` in
   `tools/genroom.py`: the least the endless game ever gives it, which
   the solver's route must fit in three quarters of.
 - A wordmark on the title, and the narration screens.

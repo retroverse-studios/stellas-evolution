@@ -19,8 +19,10 @@
   next room loads: the cast at its start, the room left gone grey, the
   view on the new homes and then down to the cast. After the last room
   the first comes round again.
-- THE WORLD TURNED OVER (the colour switch at B&W, for now): the rules
-  run the same, and the picture is the same picture top for bottom.
+- THE TITLE, THE ENDLESS GAME AND THE SCORE (decision #76), and the
+  story played again with the world turned over.
+- THE WORLD TURNED OVER: the rules run the same, and the picture is the
+  same picture top for bottom.
 - A SOAK of random play: every frame 262 lines, everyone drawn right.
 
     python3 tools/check_journey.py ROM SYM [--quiet] [--frames N] [--seed N]
@@ -289,13 +291,18 @@ def main():
     print("room 1 can be finished")
     routes = load_routes()
     g = Game(rom, sym)
-    live, took = [0], {}
+    ticks, took = {"due": 0, "wrong": []}, {}
     plain = g.r.step_frame
 
-    def counted(**kw):                               # frames the run's clock should count
-        if not (g.sc("OpenW") or g.sc("DoneW") or g.r.r("PanT") or g.in_score()):
-            live[0] += 1
-        return plain(**kw)
+    def counted(**kw):                               # the run's clock, frame by frame:
+        live = not (g.sc("OpenW") or g.sc("DoneW") or g.r.r("PanT") or g.in_score())
+        run0 = g.sc("RunLoW") + 256 * g.sc("RunHiW")  # a second on its frame of every 64,
+        out = plain(**kw)                            # if the stick was live then
+        due = int(live and g.r.r("FrameCtr") & 63 == 1)
+        ticks["due"] += due
+        if g.sc("RunLoW") + 256 * g.sc("RunHiW") - run0 != due:
+            ticks["wrong"].append((g.r.frame, g.room()))
+        return out
     g.r.step_frame = counted
     g.start()
     start = g.r.frame
@@ -360,12 +367,18 @@ def main():
                    g.room() == g.gate_to(room) and len(seen) >= 7 and through and through[-1] == want
                    and all(bin(y_).count("1") > bin(x_).count("1") for x_, y_ in zip(through, through[1:])),
                    f"{[(rm, format(h, '04b')) for rm, h in seen]}")
-        if static:
+        if static and len(cast) == 4:                # Flicker's stack goes through it
             c.that("and nobody touched the static on the way", g.r.r("BackN") == back0,
+                   f"sent back {g.r.r('BackN') - back0} times")
+        elif static:                                 # without Flicker, it is the way back
+            c.that("and someone went back to their lamp by the static, on purpose", g.r.r("BackN") > back0,
                    f"sent back {g.r.r('BackN') - back0} times")
         c.that("in frames of 262 lines, the frames of a gate too", not g.timing, f"{g.timing[:3]}")
         took[room] = g.r.frame - start
         print(f"  ({len(routes.get(str(room), []))} moves, {(g.r.frame - start) / 60:.0f} seconds of play)")
+        if not g.done():                             # (unfinished, it would never leave the room)
+            print(f"\n{c.n - len(c.fails)} of {c.n} checks pass")
+            sys.exit(1)
         g.next_room()
     c.that("after the last room's glow the world turns over: room 1 again, the three on the totem, Flicker gone",
            [(g.x(i), g.feet(i)) for i in range(3)] == [(76, 184), (72, 216), (76, 200)]
@@ -401,8 +414,9 @@ def main():
     c.that("the run's time alone, in white on black: three digits in the middle",
            len(ys) == 14 and back == {0} and xs and 67 <= xs[0] and xs[-1] < 91,
            f"rows {ys[:1]}..{ys[-1:]}, x {xs[:1]}..{xs[-1:]}, back {sorted(back)}")
-    c.that("its clock counted the seconds the stick was live (64 frames each), both ways up",
-           abs(run - live[0] / 64) <= 2, f"{run} s for {live[0]} live frames")
+    c.that("its clock counted a second every 64 frames the stick was live, and at no other time, both ways up",
+           not ticks["wrong"] and run == ticks["due"] and run > 60,
+           f"{run} s, {ticks['due']} due, wrong at {ticks['wrong'][:3]}")
     for _ in range(70):
         g.r.step_frame()
     g.r.step_frame(fire=True)
@@ -505,15 +519,15 @@ def main():
         g = Game(rom, sym)
         g.start()
         g.fast = True
-        for k in ("0", "1", "2"):
-            g.play_route(routes.get(k, []))
+        while not (len(g.cast()) == 4 and g.sc("PlainW") == 0xFF):   # to Flicker's room, on the
+            g.play_route(routes.get(str(g.room()), []))              # rules alone
             g.next_room()
         g.slow()
         if over:
             g.turn()
         g.run(2)
         g.timing.clear()
-        home = g.play_route(routes.get("3", []))
+        home = g.play_route(routes.get(str(g.room()), []))
         m = g.r.m.margins
         for t in ("VS_TIM", "VB_TIM", "OS_TIM"):
             m[sym[t]] = []
