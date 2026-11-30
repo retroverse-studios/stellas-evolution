@@ -4283,3 +4283,57 @@ route takes 18.
 - No lesson to search for: the gate opens only while a switch is held,
   so the room can't be finished without holding the door.
 - 75 checks pass.
+
+## 80. Game 3: Room 8, "The Edges"
+
+**Status:** DONE (2026-11-30). Flicker's own switch, and the first
+sight of the structures of light.
+
+### The room
+
+A stage of two rooms, as room 7, but the second room's switch answers
+only to Flicker. So the last one through needs Flicker on the far side
+holding the door. Whoever holds the first switch must not be Flicker,
+or must trade places with someone who comes back for it. Room 7 taught
+holding the door. Room 8 asks who holds it.
+
+- **The first room:** the cast on the floor, the gate at the right, and
+  a switch anyone can hold on a pyramid one step taller than room 7's.
+  High over it, out of reach of any stack, is a lattice of ledges: the
+  structures of light. The stage opens with the view on them, holds,
+  and comes down to the cast.
+- **The second room:** Flicker's switch on a pyramid, and from it a V
+  of 8 du steps that opens outwards and up to the four homes, which
+  alternate between the outer ends and the inner steps.
+
+The lattice was first over the homes in the second room. The view
+never went above du 84 there, and the lattice was at 8 to 72, so it
+was never seen. A room can now give its opening pan's top
+(`"pan_top"`), and the first room's is 0.
+
+The clock's least for the stage in the endless game is 36 seconds. The
+route takes 20.
+
+### What it costs
+
+The rules' bank (bank 1) has 220 bytes free, down from 466 before the
+two rooms. Every ledge costs it 4 bytes and every room 33 for its band
+table, even the ledges nobody reaches. Rooms 9 and 10 will need some of
+the rules' room tables moved to bank 3, which has 2,736 bytes free.
+
+### What changed in the tools
+
+- `tools/genroom.py` wrote a table of where each room's bands begin
+  (`BandAt`), one byte each. With ten rooms it passed 255. Nothing read
+  it, since the cartridge uses two-byte pointers, so it is gone.
+- `make film` counted rooms one at a time and stopped at the second
+  room of a gated stage, which has no route of its own. It now goes
+  stage by stage.
+
+### Checks
+
+- `make lessons`: no way to finish room 8 without Flicker in 1,500
+  states. That is also true by the rules: without Flicker, whoever
+  holds the first switch can never follow.
+- `make deadends`: none in room 8.
+- 78 checks pass.

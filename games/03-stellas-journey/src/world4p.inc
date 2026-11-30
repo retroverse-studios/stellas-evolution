@@ -40,7 +40,6 @@ HomeBands:  .byte 5,1,9,3,255,255,255,255
 SpawnXs:    .byte 20,60,76,120,0,0,0,0
 SpawnYs:    .byte 239,245,226,244,0,0,0,0
 PanTops:    .byte 0,160
-BandAt:     .byte 0,33
 ; who is in each room's cast: a bit each, one for every spawn
 RoomCast:   .byte 15,0
 ; each room's static: its top, bottom, left and right (copied into

@@ -614,9 +614,10 @@ def main():
     p.start()
     p.fast = True
     if a.film is not None:
-        for room in range(a.film - 1):
-            if not p.play_route(routes.get(str(room), [])):
-                sys.exit(f"solve: room {room + 1} has no route that finishes it")
+        while p.room() != a.film - 1:          # stage by stage: a gate's second room has no route
+            room = p.room()
+            if room > a.film - 1 or not p.play_route(routes.get(str(room), [])):
+                sys.exit(f"solve: room {a.film} does not start a stage, or room {room + 1} has no route")
             p.next_room()
         p.slow()
         path = os.path.join(os.path.dirname(os.path.abspath(a.rom)), f"room{a.film}.gif")

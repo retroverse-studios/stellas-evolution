@@ -418,6 +418,68 @@ GATE_B = {
     "gate": ("left", GATE_TOP),
 }
 
+# ---------------------------------------------------------------------
+# Room 8, "The Edges": Flicker's own switch. A stage of two rooms, as
+# room 7, but the second room's switch answers only to Flicker. So the
+# last one through needs Flicker on the far side holding the door, and
+# whoever holds the first switch must not be Flicker (or must trade
+# places with someone who comes back for it).
+#
+# The first room's switch tops a taller pyramid than room 7's, and high
+# over it, out of reach of any stack, is a lattice of ledges: the
+# structures of light nobody can read yet. The stage opens with the
+# view on them, and comes down to the cast. In the second, Flicker's
+# switch tops a pyramid, and from it a V of steps opens outwards and up
+# to the homes.
+# ---------------------------------------------------------------------
+_LATTICE = {"e1_l": (24, 40, 8, None), "e1_r": (120, 136, 8, None),
+            "e3_l": (48, 64, 24, None), "e3_r": (96, 112, 24, None),
+            "e5_l": (16, 32, 40, None), "e5_r": (128, 144, 40, None), "e5_c": (72, 88, 40, None),
+            "e7_l": (40, 56, 56, None), "e7_r": (104, 120, 56, None),
+            "e9": (64, 96, 72, None)}
+EDGES_A = {
+    "boxes": dict(_LATTICE, **{
+        "ground": (0, 160, 248, 256),
+        "p30": (40, 120, 240, None), "p29": (48, 112, 232, None), "p28": (56, 104, 224, None),
+        "p27": (64, 96, 216, None), "sw": (72, 88, 208, None),
+    }),
+    "pan_top": 0,               # the stage opens on the lattice, then the view comes down
+    "homes": [],
+    "spawns": [(8, "ground"), (24, "ground"), (48, "ground"), (124, "ground")],   # S, A, M, F
+    "sky": [0] * 16 + [2] * 16,
+    "walls": False,
+    "late_colour": False,
+    "corrupt": {},
+    "switch": ("sw", False),
+    "gate": ("right", GATE_TOP),
+    "needs": ["Flicker"],       # the far switch is Flicker's: without it, the last one can't follow
+}
+EDGES_B = {
+    "boxes": {
+        "ground": (0, 160, 248, 256),
+        "p30": (48, 112, 240, None), "p29": (56, 104, 232, None), "p28": (64, 96, 224, None),
+        "sw": (72, 88, 216, None),
+        "v26_l": (56, 72, 208, None), "v26_r": (88, 104, 208, None),
+        "v25_l": (40, 56, 200, None), "v25_r": (104, 120, 200, None),
+        "v24_l": (24, 40, 192, None), "v24_r": (120, 136, 192, None),
+        "ha_l": (8, 24, 184, None), "ha_r": (136, 152, 184, None),
+        "v22_l": (24, 40, 176, None), "v22_r": (120, 136, 176, None),
+        "hm_l": (40, 56, 168, None), "hm_r": (104, 120, 168, None),
+        "v20_l": (24, 40, 160, None), "v20_r": (120, 136, 160, None),
+        "hs_l": (8, 24, 152, None), "hs_r": (136, 152, 152, None),
+        "v18_l": (24, 40, 144, None), "v18_r": (120, 136, 144, None),
+        "hf_l": (40, 56, 136, None), "hf_r": (104, 120, 136, None),
+    },
+    "homes": [("hs_l", "hs_r"), ("ha_l", "ha_r"), ("hm_l", "hm_r"), ("hf_l", "hf_r")],
+    "spawns": [],
+    "sky": [0] * 16 + [2] * 16,
+    "walls": False,
+    "late_colour": False,
+    "corrupt": {},
+    "switch": ("sw", True),
+    "gate": ("left", GATE_TOP),
+}
+
 # The endless game: the least a stage's clock is ever set to, in seconds
 # of 64 frames (a stage of two rooms: its first room's). The solver's
 # route has to fit in three quarters of it (tools/check_journey.py).
@@ -426,9 +488,11 @@ SECOND["clock"] = 12
 THREE["clock"] = 12
 STATIC["clock"] = 26
 GATE_A["clock"] = 32
+EDGES_A["clock"] = 36
 
 ROOMS = {"climb": CLIMB, "static": STATIC, "gated": GATED, "beyond": BEYOND, "bigger": BIGGER,
-         "second": SECOND, "three": THREE, "stutter": STUTTER, "headroom": HEADROOM, "trap": TRAP, "gate_a": GATE_A, "gate_b": GATE_B}
+         "second": SECOND, "three": THREE, "stutter": STUTTER, "headroom": HEADROOM, "trap": TRAP, "gate_a": GATE_A, "gate_b": GATE_B,
+         "edges_a": EDGES_A, "edges_b": EDGES_B}
 
 
 def consts(asm_path):
@@ -596,7 +660,7 @@ def build(room, c):
                 right=right, band_start=band_start, solids=solids, homes=homes,
                 spawns=spawns, draw=draw, static=static, variants=variants,
                 corrupt=corrupt, cor_bands=cor_bands, switch=swt, gate=gate,
-                gate_bands=gate_bands,
+                gate_bands=gate_bands, **({"pan_top": room["pan_top"]} if "pan_top" in room else {}),
                 old_bands=[boxes[n][2] // 8 for n in room.get("old_homes", ())])
 
 
@@ -782,8 +846,8 @@ def emit_world(rs, kpath, ppath, pack=False, banks=None):
           row("HomeBands:", hs(3, pad255)),
           row("SpawnXs:", [v for r in rs for v in pad(s_[0] for s_ in r["spawns"])]),
           row("SpawnYs:", [v for r in rs for v in pad(s_[1] for s_ in r["spawns"])]),
-          row("PanTops:", [max(0, min(160, min([hm[3] * 8 for hm in r["homes"]] or [200]) - 40)) for r in rs]),
-          row("BandAt:", band_at),
+          row("PanTops:", [r["pan_top"] if "pan_top" in r else
+                           max(0, min(160, min([hm[3] * 8 for hm in r["homes"]] or [200]) - 40)) for r in rs]),
           "; who is in each room's cast: a bit each, one for every spawn",
           row("RoomCast:", [(1 << len(r["spawns"])) - 1 for r in rs])]
     assert all(len(r["corrupt"]) <= 1 for r in rs), "one box of static to a room, so far"
