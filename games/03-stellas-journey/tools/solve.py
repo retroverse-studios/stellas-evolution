@@ -181,9 +181,11 @@ class Player(Rooms):
 
     def table(self, name, n):
         """A table of the rules' bank, or of bank 0 if it is one of the
-        tables that are only read when a room is entered."""
+        tables that are only read when a room is entered, or of bank 3 if
+        it is a switch's."""
         if name not in self._tables:
-            self._tables[name] = self.r.table(name, n, 0 if name.startswith("Home") else 1)
+            bank = 0 if name.startswith("Home") else 3 if name.startswith("Sw") else 1
+            self._tables[name] = self.r.table(name, n, bank)       # (the switches' are bank 3's: #81)
         return self._tables[name]
 
     def gate_to(self, room):

@@ -18,7 +18,7 @@ with Flicker holding the way open while the player walks the others out.
 - **Dramatic turn:** the series' first true loss — see decisions.md #11
 
 **Status (2026-11-30):** in development. `build/journey.bin` plays from
-title to score with the ten rooms built so far (eight stages), and has the
+title to score with the twelve rooms built so far (nine stages), and has the
 series' shape (decision #76):
 
 - **The title** is the opening's first picture, held. Fire begins.
@@ -32,7 +32,7 @@ series' shape (decision #76):
   runs out: stages finished, and the time.
 
 Keys in Stella: F2 is RESET and F1 is SELECT (with Fn on a Mac laptop).
-`make` builds it and runs its 78 checks. The rooms still to come are in
+`make` builds it and runs its 81 checks. The rooms still to come are in
 [`ROOMS.md`](ROOMS.md); the design is in
 [`DESIGN-KICKOFF.md`](DESIGN-KICKOFF.md).
 
@@ -72,13 +72,13 @@ decision #69.
 - **The finish,** as in Games 1 and 2. When everyone is home at once
   the lamps hold, the sky glows gold and fades, and the next room
   loads with the cast at its start.
-- **The rooms** are planned in `ROOMS.md`: ten, easy first. Seven are
+- **The rooms** are planned in `ROOMS.md`: ten, easy first. Eight are
   built: "A Bigger World", "In the Way" (the three start in a row, and
   the first step bumps a friend), "Shoulders" (Alex and Stella can't
   get home alone), "The Stutter" (the static, met without Flicker),
   "Headroom" (the stack has to fit under a ceiling), "Hold the Door"
-  (two rooms joined by a gate) and "The Edges" (the far switch is
-  Flicker's). The static room, where Flicker
+  (two rooms joined by a gate), "The Edges" (the far switch is
+  Flicker's) and "The Question" (heads, a gate and the static). The static room, where Flicker
   joins, is a draft standing in for room 5. After the last, room 1
   comes round again.
 

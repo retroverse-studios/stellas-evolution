@@ -60,6 +60,7 @@
 
 BANK0HOT    = $FFF6     ; F6: reading $1FF6-$1FF9 maps bank 0-3
 BANK1HOT    = $FFF7
+BANK3HOT    = $FFF9
 PHYS_BANK   = 1         ; for the harness: where the physics tables are
 GFX_BANK    = 2         ; ...and the characters' pictures
 
@@ -2022,9 +2023,10 @@ OverscanJobs:
         jsr StackFollow         ; the carried sit on whoever carries them
         jsr NewStacks           ; who is in Flicker's stack now
         jsr TouchStatic         ; anyone else in the static goes back
-        jsr MarkLamps           ; and a home stood on is the new lamp,
-                                ; and a switch stood on holds the gate
-        jmp OverscanBack        ; (a jmp each way, not a jsr: the stack
+        jmp Annex3              ; and a home stood on is the new lamp,
+                                ; and a switch stood on holds the gate:
+                                ; MarkLamps, in bank 3, then back
+                                ; (a jmp each way, not a jsr: the stack
                                 ; has no two bytes to spare)
 
 
@@ -2540,28 +2542,6 @@ ClampBoxes:
         iny
         bne .loop
 .done:
-        rts
-
-; AtHome: X = char. Carry set if it stands on its home.
-AtHome:
-        SUBROUTINE
-        lda OnGround,x
-        beq .no
-        lda CharY,x
-        cmp HomeYR,x
-        bne .no
-        lda CharX,x
-        cmp HomeRR,x
-        bcs .no
-        clc
-        adc WidthTbl,x
-        cmp HomeLR,x
-        bcc .no
-        beq .no
-        sec
-        rts
-.no:
-        clc
         rts
 
 ; ---------------------------------------------------------------
@@ -3124,103 +3104,6 @@ TouchOne:
 .no:
         rts
 
-; MarkLamps: who stands on their home, one character a frame in
-; turn: its lamp steadies, and its home becomes the place the static
-; sends it back to. Four frames late at most, a fifteenth of a second.
-MarkLamps:
-        SUBROUTINE
-        lda FrameCtr
-        and #NUM_CHARS-1
-        tax
-        lda BitTbl1,x
-        eor #$FF
-        and HomeMask
-        sta HomeMask
-        jsr AtHome
-        bcc .sw
-        lda HomeMask
-        ora BitTbl1,x
-        sta HomeMask
-        lda CharX,x
-        sta CheckXW,x
-        lda CharY,x
-        sta CheckYW,x
-        lda HomeMask            ; everyone in the cast home at once: the
-        and CastR               ; room is finished (#26)
-        cmp CastR
-        bne .sw
-        lda #DONE_T
-        sta DoneW
-; The switch, the same character: does it stand on this room's? One in
-; the other room keeps the answer it had when it left: it stands where
-; it stood.
-.sw:
-        lda HereR
-        and BitTbl1,x
-        beq .look
-        ldy RoomR
-        lda BitTbl1,x
-        eor #$FF
-        and OnSwR
-        sta OnSwW
-        lda OnGround,x
-        beq .look
-        lda SwFlick,y           ; only Flicker holds this one?
-        beq .any
-        cpx #FLICKER
-        bne .look
-.any:
-        lda CharY,x
-        clc
-        adc HeightTbl1,x
-        cmp SwTop,y
-        bne .look
-        lda CharX,x
-        cmp SwR,y
-        bcs .look
-        adc WidthTbl,x          ; (carry clear)
-        cmp SwL,y
-        bcc .look
-        beq .look
-        lda OnSwR
-        ora BitTbl1,x
-        sta OnSwW
-; The switch lit in the colour of who holds it, and the gate: steady
-; shut, blinking open. Either room's switch holds it open.
-.look:
-        ldy RoomR
-        lda OnSwR
-        and HereR
-        beq .dark
-        ldx #$FF                ; the first holder here
-.who:
-        inx
-        lsr
-        bcc .who
-        lda ColTbl1,x
-        bne .lamp
-.dark:
-        lda #LAMP_OFF
-        ldx SwFlick,y
-        beq .lamp
-        lda #SW_FLICK
-.lamp:
-        ldx SwBand,y
-        bmi .noSw               ; (a room without a switch)
-        sta LampW,x
-.noSw:
-        lda #2                  ; shut: always drawn
-        ldx OnSwR
-        beq .gate
-        lda FrameCtr            ; open: blinking
-        and #BLINK
-        lsr
-        lsr
-        lsr
-.gate:
-        sta GateMW
-        rts
-
 ; GateCheck: X = the walker, or the bottom of Flicker's stack; Mine =
 ; who walks (one, or the stack). The gate is open (the caller looked).
 ; If the stick points at this room's gate, any of them is against that
@@ -3408,7 +3291,6 @@ SM      SET 0
 SM      SET SM + 1
         REPEND
 WidthTbl:   .byte STELLA_W, ALEX_W, MARCUS_W, FLICKER_W
-ColTbl1:    .byte $38, $CE, $84, $66    ; bank 0's ColTbl, for the switch
 SpeedTbl:   .byte 1, 2, 1, 1
 SpeedHalfTbl: .byte 0, 0, 1, 1
 MaxXTbl:    .byte 156-STELLA_W, 156-ALEX_W, 156-MARCUS_W, 156-FLICKER_W
@@ -3477,6 +3359,14 @@ Bank1End:
 OverscanBack:
         bit BANK0HOT
         ds 1, $EA               ; bank 0's rts
+; Annex3: MarkLamps, which is in bank 3 to leave this bank room for the
+; rooms' tables (decision #81). The bit switches banks, so the next
+; fetch, at $FFED, is bank 3's jsr; it comes back to bank 3's own bit,
+; which switches back, so the fetch at $FFF3 is this jmp.
+Annex3:
+        bit BANK3HOT
+        ds 6, $EA               ; bank 3's, never run from here
+        jmp OverscanBack
 
         ORG $1FF6
         RORG $FFF6
@@ -3786,6 +3676,14 @@ DrawEnd{1}:
         jsr DrawFrame{1}
         lda BANK0HOT
         ds 1, $EA               ; bank 0's rts
+        IF {1} == 3             ; bank 1's Annex3
+        ORG {1}*$1000+$0FEA
+        RORG $FFEA
+        ds 3, $EA               ; bank 1's bit
+        jsr MarkLamps
+        bit BANK1HOT
+        ds 3, $EA               ; bank 1's jmp
+        ENDIF
         ORG {1}*$1000+$0FF6
         RORG $FFF6
         .byte 0, 0, 0, 0
@@ -3798,6 +3696,135 @@ DrawEnd{1}:
         include "world2.inc"
         DRAWEND 2
         DRAWBANK 3
+; ---------------------------------------------------------------
+; Bank 3's annex: the end of the rules' frame, moved here from bank 1
+; (decision #81). Bank 1 calls it through Annex3, and its tables are
+; copies of bank 1's.
+; ---------------------------------------------------------------
+; MarkLamps: who stands on their home, one character a frame in
+; turn: its lamp steadies, and its home becomes the place the static
+; sends it back to. Four frames late at most, a fifteenth of a second.
+MarkLamps:
+        SUBROUTINE
+        lda FrameCtr
+        and #NUM_CHARS-1
+        tax
+        lda BitTbl3,x
+        eor #$FF
+        and HomeMask
+        sta HomeMask
+        jsr AtHome
+        bcc .sw
+        lda HomeMask
+        ora BitTbl3,x
+        sta HomeMask
+        lda CharX,x
+        sta CheckXW,x
+        lda CharY,x
+        sta CheckYW,x
+        lda HomeMask            ; everyone in the cast home at once: the
+        and CastR               ; room is finished (#26)
+        cmp CastR
+        bne .sw
+        lda #DONE_T
+        sta DoneW
+; The switch, the same character: does it stand on this room's? One in
+; the other room keeps the answer it had when it left: it stands where
+; it stood.
+.sw:
+        lda HereR
+        and BitTbl3,x
+        beq .look
+        ldy RoomR
+        lda BitTbl3,x
+        eor #$FF
+        and OnSwR
+        sta OnSwW
+        lda OnGround,x
+        beq .look
+        lda SwFlick,y           ; only Flicker holds this one?
+        beq .any
+        cpx #FLICKER
+        bne .look
+.any:
+        lda CharY,x
+        clc
+        adc HeightTbl3,x
+        cmp SwTop,y
+        bne .look
+        lda CharX,x
+        cmp SwR,y
+        bcs .look
+        adc WidthTbl3,x          ; (carry clear)
+        cmp SwL,y
+        bcc .look
+        beq .look
+        lda OnSwR
+        ora BitTbl3,x
+        sta OnSwW
+; The switch lit in the colour of who holds it, and the gate: steady
+; shut, blinking open. Either room's switch holds it open.
+.look:
+        ldy RoomR
+        lda OnSwR
+        and HereR
+        beq .dark
+        ldx #$FF                ; the first holder here
+.who:
+        inx
+        lsr
+        bcc .who
+        lda ColTbl3,x
+        bne .lamp
+.dark:
+        lda #LAMP_OFF
+        ldx SwFlick,y
+        beq .lamp
+        lda #SW_FLICK
+.lamp:
+        ldx SwBand,y
+        bmi .noSw               ; (a room without a switch)
+        sta LampW,x
+.noSw:
+        lda #2                  ; shut: always drawn
+        ldx OnSwR
+        beq .gate
+        lda FrameCtr            ; open: blinking
+        and #BLINK
+        lsr
+        lsr
+        lsr
+.gate:
+        sta GateMW
+        rts
+
+; AtHome: X = char. Carry set if it stands on its home.
+AtHome:
+        SUBROUTINE
+        lda OnGround,x
+        beq .no
+        lda CharY,x
+        cmp HomeYR,x
+        bne .no
+        lda CharX,x
+        cmp HomeRR,x
+        bcs .no
+        clc
+        adc WidthTbl3,x
+        cmp HomeLR,x
+        bcc .no
+        beq .no
+        sec
+        rts
+.no:
+        clc
+        rts
+
+HeightTbl3: .byte STELLA_H, ALEX_H, MARCUS_H, FLICKER_H
+BitTbl3:    .byte 1, 2, 4, 8
+WidthTbl3:  .byte STELLA_W, ALEX_W, MARCUS_W, FLICKER_W
+ColTbl3:    .byte $38, $CE, $84, $66    ; bank 0's ColTbl, for the switch
+
         include "world3.inc"
         DRAWEND 3
 

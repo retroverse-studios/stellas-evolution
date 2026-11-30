@@ -480,6 +480,61 @@ EDGES_B = {
     "gate": ("left", GATE_TOP),
 }
 
+# ---------------------------------------------------------------------
+# Room 9, "The Question": everything together. Heads, a gate, and the
+# static.
+#
+# In the first room the switch is 24 du over the pyramid's top step,
+# higher than anyone jumps (Stella 21, Marcus and Flicker 16, Alex 10),
+# so whoever holds it needs a friend's head to get there. In the second
+# a band of static runs wall to wall over the floor, and the switch,
+# anyone's, is under it. The homes are over it, and only Flicker's stack
+# crosses: from the switch up 16 du to a step inside the static, and up
+# 16 more to a deck clear of it. A ladder of 8 du steps climbs on from
+# the deck to the homes.
+# ---------------------------------------------------------------------
+QUESTION_A = {
+    "boxes": {
+        "ground": (0, 160, 248, 256),
+        "p30": (40, 120, 240, None), "p29": (48, 112, 232, None), "p28": (56, 104, 224, None),
+        "sw": (72, 88, 200, None),
+    },
+    "homes": [],
+    "spawns": [(8, "ground"), (24, "ground"), (48, "ground"), (124, "ground")],   # S, A, M, F
+    "sky": [0] * 16 + [2] * 16,
+    "walls": False,
+    "late_colour": False,
+    "corrupt": {},
+    "switch": ("sw", False),
+    "gate": ("right", GATE_TOP),
+    "needs": ["Flicker"],       # only its stack crosses the static
+}
+QUESTION_B = {
+    "boxes": {
+        "ground": (0, 160, 248, 256),
+        "p30": (48, 112, 240, None), "p29": (56, 104, 232, None), "p28": (64, 96, 224, None),
+        "sw": (72, 88, 216, None),
+        "launch": (56, 104, 200, None),
+        "deck": (40, 120, 184, None),
+        "r22_l": (24, 40, 176, None), "r22_r": (120, 136, 176, None),
+        "ha_l": (8, 24, 168, None), "ha_r": (136, 152, 168, None),
+        "r20_l": (24, 40, 160, None), "r20_r": (120, 136, 160, None),
+        "hm_l": (40, 56, 152, None), "hm_r": (104, 120, 152, None),
+        "r18_l": (24, 40, 144, None), "r18_r": (120, 136, 144, None),
+        "hs_l": (8, 24, 136, None), "hs_r": (136, 152, 136, None),
+        "r16_l": (24, 40, 128, None), "r16_r": (120, 136, 128, None),
+        "hf_l": (40, 56, 120, None), "hf_r": (104, 120, 120, None),
+    },
+    "homes": [("hs_l", "hs_r"), ("ha_l", "ha_r"), ("hm_l", "hm_r"), ("hf_l", "hf_r")],
+    "spawns": [],
+    "sky": [0] * 16 + [2] * 16,
+    "walls": False,
+    "late_colour": False,
+    "corrupt": {"c24": (0, 160, 192, 200)},
+    "switch": ("sw", False),
+    "gate": ("left", GATE_TOP),
+}
+
 # The endless game: the least a stage's clock is ever set to, in seconds
 # of 64 frames (a stage of two rooms: its first room's). The solver's
 # route has to fit in three quarters of it (tools/check_journey.py).
@@ -489,10 +544,12 @@ THREE["clock"] = 12
 STATIC["clock"] = 26
 GATE_A["clock"] = 32
 EDGES_A["clock"] = 36
+QUESTION_A["clock"] = 40
 
 ROOMS = {"climb": CLIMB, "static": STATIC, "gated": GATED, "beyond": BEYOND, "bigger": BIGGER,
          "second": SECOND, "three": THREE, "stutter": STUTTER, "headroom": HEADROOM, "trap": TRAP, "gate_a": GATE_A, "gate_b": GATE_B,
-         "edges_a": EDGES_A, "edges_b": EDGES_B}
+         "edges_a": EDGES_A, "edges_b": EDGES_B,
+         "question_a": QUESTION_A, "question_b": QUESTION_B}
 
 
 def consts(asm_path):
@@ -785,9 +842,6 @@ def emit_world(rs, kpath, ppath, pack=False, banks=None):
         k += [f"Room{i}PF0 = Block{n}PF0", f"Room{i}PF1 = Block{n}PF1",
               f"Room{i}PF2 = Block{n}PF2", f"Room{i}Sky = Block{n}Sky"]
     k += ["RoomPF0 = Room0PF0", "RoomSky = Room0Sky", f"ROOM0_BANK = {room_bank[0]}"]
-    if banks:
-        for path, o in zip(banks, outs):
-            open(path, "w").write("\n".join(o + [""]))
     if pack:
         assert where[0] == (0, 1) or rs[0]["variants"] == 1, "room 0 grows into version 1"
     base, tops, bots, lefts, rights, bands, sols, band_at, sol_at = 0, [], [], [], [], [], [], [], []
@@ -891,13 +945,16 @@ def emit_world(rs, kpath, ppath, pack=False, banks=None):
             i += 2
         else:
             i += 1
-    p += ["; each room's switch: the feet's y on it, its x extent, its band,",
+    # (in the game, bank 3's, with MarkLamps, the one routine that reads
+    # them: decision #81)
+    (outs[-1] if banks else p).extend(
+         ["; each room's switch: the feet's y on it, its x extent, its band,",
           "; and 1 if only Flicker holds it",
           "; (a room without one: band 255, which the game skips)",
           row("SwTop:", [w[0] for w in sws]), row("SwL:", [w[1] for w in sws]),
           row("SwR:", [w[2] for w in sws]), row("SwBand:", [w[3] for w in sws]),
-          row("SwFlick:", [w[4] for w in sws]),
-          "; each room's gate: 1 on the right, 0 on the left",
+          row("SwFlick:", [w[4] for w in sws])])
+    p += ["; each room's gate: 1 on the right, 0 on the left",
           row("GateSide:", [1 if g and g[0] == "right" else 0 for g in gates]),
           f"GATE_TOP = {next((g[1] for g in gates if g), 224)}",
           "; the room each room's gate leads to (255: no gate). Two rooms that",
@@ -928,6 +985,9 @@ def emit_world(rs, kpath, ppath, pack=False, banks=None):
     p.append("")
     open(kpath, "w").write("\n".join(k))
     open(ppath, "w").write("\n".join(p))
+    if banks:
+        for path, o in zip(banks, outs):
+            open(path, "w").write("\n".join(o + [""]))
 
 
 def show(r, walls):

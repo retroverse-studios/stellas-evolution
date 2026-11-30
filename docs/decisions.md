@@ -4337,3 +4337,66 @@ the rules' room tables moved to bank 3, which has 2,736 bytes free.
   holds the first switch can never follow.
 - `make deadends`: none in room 8.
 - 78 checks pass.
+
+## 81. Game 3: Room 9, "The Question", and Room for It
+
+**Status:** DONE (2026-11-30). Everything together: heads, a gate, the
+static and Flicker's stack.
+
+### Room for more rooms
+
+The rules' bank (bank 1) had 220 bytes left after room 8. Physics reads
+the room's ledges from it every frame, at 4 bytes a ledge and 33 a
+room, so rooms 9, 10 and the epilogue would not fit.
+
+`MarkLamps` (who stands on their home, and who holds the switch) runs
+once a frame, last, and is the only reader of the switch tables. It
+and its helper `AtHome` moved to bank 3, a drawing bank with room to
+spare, with the switch tables and copies of four 4-byte character
+tables. Bank 1 ends the rules' frame with a jump to a window at $FFEA.
+The window switches to bank 3, which calls `MarkLamps` and switches
+back. The stack goes no deeper than before, which matters: the stack
+has no two bytes to spare. Overscan's worst case is unchanged (8 ticks
+spare).
+
+Bank 1 went from 220 bytes free to 490. With room 9 it has 306. Bank 3
+has 1,268, enough for two more blocks of pictures.
+
+Going to a 32K cartridge was the other way. It would change Game 3's
+place in the series (4K, 8K, 16K), so it waits until 16K truly runs
+out.
+
+### The room
+
+- **The first room:** the gate on the right, and the switch, anyone's,
+  24 du over the pyramid's top step. Nobody jumps that high (Stella 21,
+  Marcus and Flicker 16, Alex 10), so whoever holds it stands on a
+  friend's head to get there.
+- **The second room:** a band of static wall to wall over the floor,
+  and under it the switch, anyone's. The homes are over the static, so
+  only Flicker's stack crosses: from the switch up 16 du to a step
+  inside the static, and 16 more to a deck clear of it. A ladder of
+  8 du steps climbs from the deck to the homes.
+
+The stage's least clock in the endless game is 40 seconds. The route
+takes 19.
+
+### How the route was found
+
+The solver's own search found nothing in 8,000 states. As for room 6,
+it was found in stages, each a search with its own goal and guide:
+someone on the first switch (Stella, from Alex's head), the other
+three through the gate, someone holding the second switch while
+Stella follows, Flicker carrying all three across the static, the
+three home, and Flicker home. 71 moves.
+
+These staged searches are scripts outside `tools/` for now, so `make
+routes` can't find rooms 6 and 9 again. It keeps their routes and
+stops. They should become part of the solver.
+
+### Checks
+
+- `make lessons`: no way to finish room 9 without Flicker. It is also
+  true by the rules: nobody else crosses the static.
+- `make deadends`: none in room 9.
+- 81 checks pass.
