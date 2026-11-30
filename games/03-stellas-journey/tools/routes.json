@@ -452,5 +452,28 @@
   "jump R",
   "jump",
   "jump"
+ ],
+ "14": [
+  "jump L",
+  "jump",
+  "take Alex",
+  "jump L",
+  "jump L8",
+  "jump",
+  "jump",
+  "jump",
+  "jump",
+  "jump",
+  "jump R",
+  "take Stella",
+  "jump R",
+  "jump R",
+  "jump",
+  "take Marcus",
+  "jump R",
+  "jump",
+  "jump",
+  "jump L",
+  "jump"
  ]
 }

@@ -4461,3 +4461,105 @@ sound, which may mean moving more of its room tables to bank 3.
 - `make lessons`: no way to finish room 10 without Flicker.
 - `make deadends`: none in room 10.
 - 86 checks pass.
+
+## 83. Game 3: the Epilogue, "Three"
+
+**Status:** DONE (2026-11-30). The three without Flicker. The story's
+last room, before the closing screen.
+
+### The room
+
+A band of static hangs in the middle of the room, under a small
+ziggurat of the three homes, an echo of room 10's. Under the static is
+the step a stack once jumped from, straight up through it. Now it leads
+only into the wall. The way is round, by stairs at the sides.
+
+The static's band can't hold a step, so the stairs have a gap of 16 du
+there. Stella (21) and Marcus (16) jump it. Alex (10) can't, and the
+step under the gap is wide enough for him to stand beside a friend and
+climb onto their head. That is room 3's lesson again, gently, with
+nobody to carry them.
+
+The first draft had a step only Alex's width. He could never stand
+beside a friend there, so nobody could lift him. The solver found no
+route, and a search of where each character reaches alone showed why.
+
+It is the last stage: after it, the world turns over and the rooms come
+again, and at the end the score. In the endless game it is a stage like
+any other. Its least clock is 20 seconds. The route takes 7.
+
+### The checks
+
+The cartridge check of a three-character room with static asked that
+someone go back through it on purpose, which was room 4's lesson. Here
+the static is a wall. `tools/genroom.py` now marks the rooms whose
+static is the way back (`BACK_ROOMS`, an equate, so no ROM), and the
+check asks it only of them. Everywhere else, nobody may touch it.
+
+As for rooms 6 and 9, the route was found in stages: Alex up the gap
+from Stella's head, then everyone home. 21 moves.
+
+- `make lessons`: Alex can't get home alone from any of the 146 places
+  he reaches.
+- `make deadends`: none.
+- 89 checks pass.
+
+### What is left, and the space for it
+
+| Bank | Free |
+| --- | --- |
+| 0, the frame | 341 bytes |
+| 1, the rules | 86 |
+| 2, drawing | 48 |
+| 3, drawing and annex | 214 |
+
+Still to build: the closing screen (static falling like snow), the
+narration between rooms, the wordmark and sound. The narration alone is
+about 600 characters of text. That does not fit in what is left of
+16K without moving or packing a great deal.
+
+## 84. Game 3 Goes to 32K
+
+**Status:** DECIDED and DONE (2026-11-30). The author chose it. Game 3
+is now a 32K cartridge, F4 bankswitching with the Superchip (F4SC), in
+place of 16K F6SC.
+
+### Why
+
+With the ten rooms and the epilogue built, 16K had 341 bytes left in
+bank 0, 86 in the rules' bank and 214 in bank 3. The closing screen,
+the narration (about 600 characters), the wordmark and sound need 1 to
+2K. Packing them into 16K would have meant cutting sound or the
+narration. The other choices were to stay at 16K and pack hard, or to
+drop the narration screens.
+
+It changes the series' line from 4K, 8K, 16K to 4K, 8K, 32K. It is
+still a plain bankswitched cartridge with extra RAM. There is no
+coprocessor doing the 2600's work, which the author ruled out on
+2026-11-29.
+
+### What changed
+
+- **Eight banks.** F4's hotspots are $1FF4 to $1FFB, two lower than
+  F6's, so each bank reserves eight bytes there. Banks 0 to 3 are as
+  they were. Banks 4 to 7 are empty, each with the Superchip's window,
+  ColdStart's bytes at its address, and the vectors: 3,784 bytes free
+  in each.
+- **Annex3**, the window bank 1 calls MarkLamps through, ended at $FFF5,
+  which is now a hotspot. It moved to $FFC4. Bank 1 loses the 28 bytes
+  under it (58 free), and the build now stops if bank 0, 1 or 3 runs
+  into its window.
+- **The tools:** the headless console picks its hotspots by the ROM's
+  size (the prototypes stay F6), and `make` expects 32K.
+
+All 89 checks pass, with the same timing as at 16K. The prototypes'
+checks and the solver's own check pass too.
+
+### What it leaves
+
+The new banks are for the closing screen, the narration, the wordmark
+and sound. The rooms' tables are another matter: physics reads them
+every frame from bank 1, which is nearly full. More rooms, or richer
+ones, need a second rules bank: the same rules code in another bank
+with the other half of the rooms' tables, chosen per room the way the
+drawing bank already is.

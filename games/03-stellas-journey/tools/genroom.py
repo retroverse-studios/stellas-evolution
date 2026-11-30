@@ -580,6 +580,36 @@ COST_B = {
     "gate": ("left", GATE_TOP),
 }
 
+# ---------------------------------------------------------------------
+# The epilogue, "Three": the three without Flicker. A band of static
+# hangs in the middle of the room, under a small ziggurat of their
+# three homes, and under it is the step a stack once jumped from,
+# straight up through it. Now it leads only into the wall. The way is
+# round by the stairs at the sides. The static's band can't hold a step,
+# so the stairs have a gap of 16 du there, and Alex (who jumps 10) needs
+# a friend's head to cross it.
+# ---------------------------------------------------------------------
+THREE_ALONE = {
+    "boxes": {
+        "ground": (0, 160, 248, 256),
+        "launch": (64, 96, 224, None),
+        "s30_l": (8, 24, 240, None), "s30_r": (136, 152, 240, None),
+        "s29_l": (24, 40, 232, None), "s29_r": (120, 136, 232, None),
+        "s28_l": (8, 24, 224, None), "s28_r": (136, 152, 224, None),
+        "s27_l": (8, 40, 216, None), "s27_r": (120, 152, 216, None),   # room for Alex beside a friend
+        "land_l": (24, 56, 200, None), "land_r": (104, 136, 200, None),
+        "home_a": (56, 104, 192, None), "home_m": (64, 96, 184, None), "home_s": (72, 88, 176, None),
+    },
+    "homes": ["home_s", "home_a", "home_m"],
+    "spawns": [(52, "ground"), (72, "ground"), (100, "ground")],   # S, A, M
+    "sky": [0] * 16 + [2] * 16,
+    "walls": False,
+    "late_colour": False,
+    "corrupt": {"c26": (40, 120, 208, 216)},
+    "alone": ["Alex"],          # the gap in the stairs is 16 du, and he jumps 10
+    "clock": 20,
+}
+
 # The endless game: the least a stage's clock is ever set to, in seconds
 # of 64 frames (a stage of two rooms: its first room's). The solver's
 # route has to fit in three quarters of it (tools/check_journey.py).
@@ -596,7 +626,8 @@ ROOMS = {"climb": CLIMB, "static": STATIC, "gated": GATED, "beyond": BEYOND, "bi
          "second": SECOND, "three": THREE, "stutter": STUTTER, "headroom": HEADROOM, "trap": TRAP, "gate_a": GATE_A, "gate_b": GATE_B,
          "edges_a": EDGES_A, "edges_b": EDGES_B,
          "question_a": QUESTION_A, "question_b": QUESTION_B,
-         "cost_a": COST_A, "cost_b": COST_B}
+         "cost_a": COST_A, "cost_b": COST_B,
+         "three_alone": THREE_ALONE}
 
 
 def consts(asm_path):
@@ -765,6 +796,7 @@ def build(room, c):
                 spawns=spawns, draw=draw, static=static, variants=variants,
                 corrupt=corrupt, cor_bands=cor_bands, switch=swt, gate=gate,
                 gate_bands=gate_bands, **({"pan_top": room["pan_top"]} if "pan_top" in room else {}),
+                static_lesson=room.get("static", False),
                 old_bands=[boxes[n][2] // 8 for n in room.get("old_homes", ())])
 
 
@@ -889,6 +921,9 @@ def emit_world(rs, kpath, ppath, pack=False, banks=None):
         k += [f"Room{i}PF0 = Block{n}PF0", f"Room{i}PF1 = Block{n}PF1",
               f"Room{i}PF2 = Block{n}PF2", f"Room{i}Sky = Block{n}Sky"]
     k += ["RoomPF0 = Room0PF0", "RoomSky = Room0Sky", f"ROOM0_BANK = {room_bank[0]}"]
+    # (for tools/check_journey.py: the rooms whose static is the way back
+    # to a lamp, used on purpose, and not a wall. An equate: no ROM)
+    k += [f"BACK_ROOMS = {sum(1 << i for i, r in enumerate(rs) if r.get('static_lesson'))}"]
     if pack:
         assert where[0] == (0, 1) or rs[0]["variants"] == 1, "room 0 grows into version 1"
     base, tops, bots, lefts, rights, bands, sols, band_at, sol_at = 0, [], [], [], [], [], [], [], []

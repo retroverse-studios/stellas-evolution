@@ -58,9 +58,9 @@
         processor 6502
         include "vcs.h"
 
-BANK0HOT    = $FFF6     ; F6: reading $1FF6-$1FF9 maps bank 0-3
-BANK1HOT    = $FFF7
-BANK3HOT    = $FFF9
+BANK0HOT    = $FFF4     ; F4: reading $1FF4-$1FFB maps bank 0-7
+BANK1HOT    = $FFF5
+BANK3HOT    = $FFF7
 PHYS_BANK   = 1         ; for the harness: where the physics tables are
 GFX_BANK    = 2         ; ...and the characters' pictures
 
@@ -1955,6 +1955,10 @@ DigitBlock:
 
 Bank0End:
         ECHO "bank 0:", ($FFD0 - Bank0End), "bytes free"
+        IF Bank0End > $FFD0
+          ECHO "bank 0 runs into DrawTramp"
+          ERR
+        ENDIF
 
 ; DrawTramp: the call into the room's bank, X = 2 or 3. The read of
 ; its hotspot switches banks, so the next fetch, at $FFD3, is that
@@ -1978,10 +1982,9 @@ Overscan:
         ds 6, $EA               ; bank 1's, never run from here
         rts
 
-        ORG $0FF6
-        RORG $FFF6
-        .byte 0, 0, 0, 0        ; the hotspots: never code, never data
-        .word 0
+        ORG $0FF4
+        RORG $FFF4
+        .byte 0, 0, 0, 0, 0, 0, 0, 0        ; the hotspots: never code, never data
         .word ColdStart         ; RESET
         .word ColdStart         ; IRQ/BRK
 
@@ -3350,7 +3353,23 @@ TitleInput:
         rts
 
 Bank1End:
-        ECHO "bank 1:", ($FFE0 - Bank1End), "bytes free"
+        ECHO "bank 1:", ($FFC4 - Bank1End), "bytes free"
+        IF Bank1End > $FFC4
+          ECHO "bank 1 runs into Annex3"
+          ERR
+        ENDIF
+
+; Annex3: MarkLamps, which is in bank 3 to leave this bank room for the
+; rooms' tables (decision #81). The bit switches banks, so the next
+; fetch, at $FFC7, is bank 3's jsr; it comes back to bank 3's own bit,
+; which switches back, so the fetch at $FFCD is this jmp. (Below $FFD0,
+; since F4's hotspots begin at $FFF4: decision #84.)
+        ORG $1FC4
+        RORG $FFC4
+Annex3:
+        bit BANK3HOT
+        ds 6, $EA               ; bank 3's, never run from here
+        jmp OverscanBack
 
         ORG $1FE0
         RORG $FFE0
@@ -3359,19 +3378,10 @@ Bank1End:
 OverscanBack:
         bit BANK0HOT
         ds 1, $EA               ; bank 0's rts
-; Annex3: MarkLamps, which is in bank 3 to leave this bank room for the
-; rooms' tables (decision #81). The bit switches banks, so the next
-; fetch, at $FFED, is bank 3's jsr; it comes back to bank 3's own bit,
-; which switches back, so the fetch at $FFF3 is this jmp.
-Annex3:
-        bit BANK3HOT
-        ds 6, $EA               ; bank 3's, never run from here
-        jmp OverscanBack
 
-        ORG $1FF6
-        RORG $FFF6
-        .byte 0, 0, 0, 0
-        .word 0
+        ORG $1FF4
+        RORG $FFF4
+        .byte 0, 0, 0, 0, 0, 0, 0, 0
         .word ColdStart
         .word ColdStart
 
@@ -3669,25 +3679,30 @@ EmberSky{1}:                    ; cross a page)
 
         MAC DRAWEND
 DrawEnd{1}:
+        IF {1} == 3             ; bank 1's Annex3, below the trampoline
+        ECHO "bank", [{1}]d, ":", ($FFC4 - DrawEnd{1}), "bytes free"
+        IF DrawEnd{1} > $FFC4
+          ECHO "bank 3 runs into Annex3"
+          ERR
+        ENDIF
+        ORG {1}*$1000+$0FC4
+        RORG $FFC4
+        ds 3, $EA               ; bank 1's bit
+        jsr MarkLamps
+        bit BANK1HOT
+        ds 3, $EA               ; bank 1's jmp
+        ELSE
         ECHO "bank", [{1}]d, ":", ($FFD0 - DrawEnd{1}), "bytes free"
+        ENDIF
         ORG {1}*$1000+$0FD0
         RORG $FFD0
         ds 3, $EA               ; bank 0's read of this bank's hotspot
         jsr DrawFrame{1}
         lda BANK0HOT
         ds 1, $EA               ; bank 0's rts
-        IF {1} == 3             ; bank 1's Annex3
-        ORG {1}*$1000+$0FEA
-        RORG $FFEA
-        ds 3, $EA               ; bank 1's bit
-        jsr MarkLamps
-        bit BANK1HOT
-        ds 3, $EA               ; bank 1's jmp
-        ENDIF
-        ORG {1}*$1000+$0FF6
-        RORG $FFF6
-        .byte 0, 0, 0, 0
-        .word 0
+        ORG {1}*$1000+$0FF4
+        RORG $FFF4
+        .byte 0, 0, 0, 0, 0, 0, 0, 0
         .word ColdStart
         .word ColdStart
         ENDM
@@ -3831,6 +3846,37 @@ ColTbl3:    .byte $38, $CE, $84, $66    ; bank 0's ColTbl, for the switch
 
         include "world3.inc"
         DRAWEND 3
+
+; ===============================================================
+; BANKS 4 TO 7: room to grow (decision #84). The cartridge went from
+; F6 (16K) to F4 (32K), with the Superchip as before, for the
+; narration, the closing screen, the wordmark and sound. Each has the
+; Superchip's window, ColdStart's bytes at its address, and the
+; hotspots and vectors; the rest is free.
+; ===============================================================
+
+        MAC SPAREBANK
+        SEG BANK{1}
+        ORG {1}*$1000
+        RORG $F000
+        ds 256, 0               ; the Superchip's window, as bank 0
+        sei                     ; ColdStart's bytes, at its address
+        cld
+        lda BANK0HOT
+        jmp Bank0Init
+SpareEnd{1}:
+        ECHO "bank", [{1}]d, ":", ($FFD0 - SpareEnd{1}), "bytes free"
+        ORG {1}*$1000+$0FF4
+        RORG $FFF4
+        .byte 0, 0, 0, 0, 0, 0, 0, 0
+        .word ColdStart
+        .word ColdStart
+        ENDM
+
+        SPAREBANK 4
+        SPAREBANK 5
+        SPAREBANK 6
+        SPAREBANK 7
 
 GfxPage = GfxPage2              ; (for the harness)
 EmberSky = EmberSky2

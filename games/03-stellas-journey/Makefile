@@ -4,7 +4,7 @@ ROM3 := build/proto3.bin
 ROM4 := build/proto4.bin
 GAME := build/journey.bin
 # the game's rooms, in order (tools/genroom.py has what each one is)
-WORLD := bigger second three stutter static headroom gate_a gate_b edges_a edges_b question_a question_b cost_a cost_b
+WORLD := bigger second three stutter static headroom gate_a gate_b edges_a edges_b question_a question_b cost_a cost_b three_alone
 
 all: $(GAME) checkgame $(ROM) check $(ROM2) check2 $(ROM3) check3 $(ROM4) check4
 
@@ -20,8 +20,8 @@ $(GAME): src/journey.asm $(WORLDINC) src/vcs.h
 	@mkdir -p build
 	cd src && dasm journey.asm -f3 -v0 -o../$(GAME) -l../build/journey.lst -s../build/journey.sym
 	@size=$$(wc -c < $(GAME)); \
-	if [ $$size -ne 16384 ]; then \
-		echo "ERROR: ROM is $$size bytes, expected 16384 (F6 = 4 x 4K)"; \
+	if [ $$size -ne 32768 ]; then \
+		echo "ERROR: ROM is $$size bytes, expected 32768 (F4 = 8 x 4K)"; \
 		rm -f $(GAME); exit 1; \
 	fi
 

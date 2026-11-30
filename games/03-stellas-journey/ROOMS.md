@@ -26,8 +26,8 @@ A room goes into the game only when:
 | 10 | The Cost | 4, then 3 | The last gate stays open only while Flicker holds its switch, inside the static. Three walk out. The checks prove all four can't | Built |
 
 After room 10: a short epilogue with three, where static that a stack
-could once cross is a wall again, and the closing screen, static that
-falls like snow (the glimpse of Game 4).
+could once cross is a wall again (built, decision #83: "Three"), and
+the closing screen, static that falls like snow (the glimpse of Game 4).
 
 ## The story between rooms
 
@@ -56,7 +56,7 @@ over, the score, and the endless game on its clock.
   `tools/genroom.py`: the least the endless game ever gives it, which
   the solver's route must fit in three quarters of.
 - A wordmark on the title, and the narration screens.
-- The ending: a gate that leads out of the game, and the epilogue.
+- The ending: the closing screen. (The epilogue room is built.)
 - Sound and music.
 - Two players.
 - The story's own clock on the left difficulty switch, as Games 1 and

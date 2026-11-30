@@ -1,6 +1,6 @@
 # Stella's Journey
 
-**Game 3 of 4 · 16K ROM · F6 bankswitching with the Superchip (F6SC)**
+**Game 3 of 4 · 32K ROM · F4 bankswitching with the Superchip (F4SC; 16K F6SC until decision #84)**
 
 The world grows taller and wider as it begins to fail. Rooms climb out of
 sight, and gates join them side by side. The trio gain no new abilities. What
@@ -18,7 +18,7 @@ with Flicker holding the way open while the player walks the others out.
 - **Dramatic turn:** the series' first true loss — see decisions.md #11
 
 **Status (2026-11-30):** in development. `build/journey.bin` plays from
-title to score with the fourteen rooms built so far (ten stages), and has the
+title to score with the fourteen rooms and the epilogue (eleven stages), and has the
 series' shape (decision #76):
 
 - **The title** is the opening's first picture, held. Fire begins.
@@ -32,7 +32,7 @@ series' shape (decision #76):
   runs out: stages finished, and the time.
 
 Keys in Stella: F2 is RESET and F1 is SELECT (with Fn on a Mac laptop).
-`make` builds it and runs its 86 checks. The rooms still to come are in
+`make` builds it and runs its 89 checks. The rooms still to come are in
 [`ROOMS.md`](ROOMS.md); the design is in
 [`DESIGN-KICKOFF.md`](DESIGN-KICKOFF.md).
 
@@ -79,7 +79,8 @@ decision #69.
   "Headroom" (the stack has to fit under a ceiling), "Hold the Door"
   (two rooms joined by a gate), "The Edges" (the far switch is
   Flicker's), "The Question" (heads, a gate and the static) and "The
-  Cost" (Flicker holds the last gate, and three walk out). The static room, where Flicker
+  Cost" (Flicker holds the last gate, and three walk out). Then the
+  epilogue, "Three". The static room, where Flicker
   joins, is a draft standing in for room 5. After the last, room 1
   comes round again.
 

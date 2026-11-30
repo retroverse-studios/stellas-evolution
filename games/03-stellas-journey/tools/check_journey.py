@@ -380,9 +380,9 @@ def main():
                    g.room() == g.gate_to(room) and len(seen) >= 2 * bin(want).count("1") - 1 and through and through[-1] == want
                    and all(x_ & ~y_ == 0 for x_, y_ in zip(through, through[1:])),
                    f"{[(rm, format(h, '04b')) for rm, h in seen]}")
-        if static and len(cast) == 4:                # Flicker's stack goes through it
-            c.that("and nobody touched the static on the way", g.r.r("BackN") == back0,
-                   f"sent back {g.r.r('BackN') - back0} times")
+        if static and not sym["BACK_ROOMS"] >> room & 1:   # Flicker's stack goes through it,
+            c.that("and nobody touched the static on the way", g.r.r("BackN") == back0,   # or it is
+                   f"sent back {g.r.r('BackN') - back0} times")                         # a wall
         elif static:                                 # without Flicker, it is the way back
             c.that("and someone went back to their lamp by the static, on purpose", g.r.r("BackN") > back0,
                    f"sent back {g.r.r('BackN') - back0} times")

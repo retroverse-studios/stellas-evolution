@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """A headless Atari 2600 for Game 3's tools: a 6502 with the console's
-address decoding, F6 bankswitching, the RIOT timer and the joysticks,
+address decoding, F6 and F4 bankswitching, the RIOT timer and the joysticks,
 driven a frame at a time. Nothing is drawn, but cycles are counted, so
 a frame that is not 262 lines shows, and so does a drawn line that runs
 past its 76 cycles. With `tia_log` set it records every TIA write, for
@@ -351,7 +351,7 @@ class Machine:
 # ---------------------------------------------------------------------
 TIA_INPUTS = {0x0C: "inpt4", 0x0D: "inpt5"}
 STICK0 = {"R": 0x80, "L": 0x40, "D": 0x20, "U": 0x10}   # SWCHA high nibble, active low
-HOT = range(0x1FF6, 0x1FFA)                               # F6: banks 0-3
+HOT_BASE = {2: 0x1FF8, 4: 0x1FF6, 8: 0x1FF4}               # F8, F6 (the prototypes), F4 (the game)
 
 
 class VCS(Machine):
@@ -384,8 +384,9 @@ class VCS(Machine):
             self.m[base:base + 4096] = img
 
     def _hot(self, a):
-        if a in HOT and a - 0x1FF6 < self.nbanks:
-            self.map_bank(a - 0x1FF6)
+        base = HOT_BASE[self.nbanks]
+        if base <= a < base + self.nbanks:
+            self.map_bank(a - base)
 
     def read(self, addr):
         a = addr & 0x1FFF
