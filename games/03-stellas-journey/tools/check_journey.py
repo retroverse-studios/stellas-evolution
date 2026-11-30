@@ -213,6 +213,7 @@ def main():
     t.poke("RunHiW", 312 >> 8)
     t.r.step_frame()
     ys, xs, back = digits(t.r)
+    c.that("the score is quiet", t.r.m.aud[4] == 0 and t.r.m.aud[5] == 0, f"{t.r.m.aud}")
     c.that("the stages finished and the run's time, in white on ember: two digits, a gap, three",
            len(ys) == 14 and back == {ember} and xs and xs[0] < 60 and xs[-1] > 90
            and not any(67 <= x < 75 for x in xs), f"rows {ys[:1]}..{ys[-1:]}, x {xs[:1]}..{xs[-1:]}, back {sorted(back)}")
@@ -240,7 +241,10 @@ def main():
     c.that("story: fire on the title begins the narration", n.sc("StoryW") == sym["STORY_OPEN"],
            f"Story {n.sc('StoryW')}, open {sym['STORY_OPEN']}")
     del n.r.lines[:]
-    shots = [text_rows(P.render(P.frame(n.r))) for _ in range(sym["REVEAL_T"] * 2 + 2)]
+    shots, loud = [], 0
+    for _ in range(sym["REVEAL_T"] * 2 + 2):
+        shots.append(text_rows(P.render(P.frame(n.r))))
+        loud |= n.r.m.aud[4] | n.r.m.aud[5]
     lows = [lit[-1] if lit else None for lit, _ in shots]
     highs = {lit[0] for lit, _ in shots if lit}
     step = [lows[0], lows[sym["REVEAL_T"] + 1], lows[2 * sym["REVEAL_T"] + 1]]
@@ -267,6 +271,7 @@ def main():
            n.sc("StoryW") == 0 and n.sc("TitleW") == 0 and n.sc("OpenW") == 1, f"Story {n.sc('StoryW')}, "
            f"Title {n.sc('TitleW')}, Open {n.sc('OpenW')}")
     c.that("every frame of it 262 lines", set(n.r.lines) == {262}, f"{sorted(set(n.r.lines))}")
+    c.that("and quiet, as the title is", not loud, f"volume {loud}")
     m = Teller(rom, sym)
     m.run(4)
     m.r.step_frame(select=True)
@@ -350,13 +355,15 @@ def main():
     print("room 1 can be finished")
     routes = load_routes()
     g = Game(rom, sym)
-    ticks, took = {"due": 0, "wrong": []}, {}
+    ticks, took, heard = {"due": 0, "wrong": []}, {}, []    # heard: each frame's room, glow,
+                                                             # audio registers and effect
     plain = g.r.step_frame
 
     def counted(**kw):                               # the run's clock, frame by frame:
         live = not (g.sc("OpenW") or g.sc("DoneW") or g.r.r("PanT") or g.in_score())
         run0 = g.sc("RunLoW") + 256 * g.sc("RunHiW")  # a second on its frame of every 64,
         out = plain(**kw)                            # if the stick was live then
+        heard.append((g.room(), g.sc("DoneW"), tuple(g.r.m.aud), g.sc("SoundIdW"), g.sc("SoundTW")))
         due = int(live and g.r.r("FrameCtr") & 63 == 1)
         ticks["due"] += due
         if g.sc("RunLoW") + 256 * g.sc("RunHiW") - run0 != due:
@@ -483,6 +490,69 @@ def main():
     firsts = [p_ for p_ in g.told if p_ == 1 or pages[p_ - 2]]   # each screen's first page
     c.that("the narration: the opening's, each room's that has one, the closing's, and none the second time",
            firsts == want, f"{firsts} against {want}")
+
+    print("the sound")
+    AC0, AC1, AF0, AF1, AV0, AV1 = range(6)          # the audio registers, as vcs.py keeps them
+    journey = g.r.table("Journey", 64, 7)
+    jbass = g.r.table("JourneyBass", 16, 7)
+    jbase = g.r.table("JumpBase", 4, 7)
+    note = g.r.table("HomeNote", 4, 7)
+    lament = [28, 28, 128, 23, 23, 128, 18, 18, 15, 15, 128, 17, 17, 128, 18, 18]
+    c.that("the journey begins with Game 1's lament, note for note", journey[:16] == lament, f"{journey[:16]}")
+    play = [h for h in heard if not h[1]]
+    strikes, prev = [], 0
+    for rm, _, a_, _, _ in play:                     # room 1: who strikes what
+        if rm != 0:
+            break
+        if a_[AV1] == 5 and prev != 5:
+            strikes.append(a_[AF1])
+        prev = a_[AV1]
+    tune = [v for v in journey if v < 128]
+    at = next((i for i in range(len(tune)) if strikes[:8] == (tune * 2)[i:i + 8]), None)
+    c.that("channel 1 plays the journey on a pure tone, struck loud then held soft",
+           at == 0 and len(strikes) > 20 and strikes == tune[:len(strikes)]
+           and all(a_[AC1] == 4 for _, _, a_, _, _ in play if a_[AV1]),
+           f"{strikes[:12]}... from note {at}")
+    bass = [a_ for _, _, a_, sid, st in play if a_[AV0] == 3 and a_[AC0] == 12]
+    c.that("channel 0 holds the bass under it between effects", bass and all(a_[AF0] in jbass for a_ in bass),
+           f"{len(bass)} frames")
+    jumps = [(sid - 8, st, a_) for _, _, a_, sid, st in play if 8 <= sid < 12 and a_[AC0] == 4 and st]
+    who = {c_ for c_, _, _ in jumps}
+    c.that("a jump is a rising tone pitched by who jumped, and Flicker's flickers",
+           who == {0, 1, 2, 3} and all(a_[AF0] == jbase[c_] + st for c_, st, a_ in jumps)
+           and {a_[AV0] for c_, st, a_ in jumps if c_ == 3} == {0, 6},
+           f"jumped: {sorted(who)}; first wrong: "
+           f"{next(((c_, st, a_) for c_, st, a_ in jumps if a_[AF0] != jbase[c_] + st), None)}, "
+           f"Flicker's volumes {sorted({a_[AV0] for c_, st, a_ in jumps if c_ == 3})}")
+    arrive = {sid - 16: a_[AF0] for _, _, a_, sid, st in play if sid >= 16 and a_[AV0] == 6}
+    c.that("a home reached is its owner's note: Stella G, Alex Bb, Marcus Eb, Flicker C (the last home plays "
+           "the homecoming instead)", {0, 1, 2} <= set(arrive) and all(arrive[i] == note[i] for i in arrive),
+           f"{arrive}")
+    c.that("the static sending someone back is noise", any(a_[AC0] == 8 and a_[AV0] for _, _, a_, _, _ in play))
+    gate = {a_[AF0] for _, _, a_, sid, st in play if sid == 6 and st and a_[AC0] == 4}
+    c.that("a switch stood on, the gate opening: G, then high Eb", gate == {18, 11}, f"{sorted(gate)}")
+
+    def coming(room):
+        """The notes channel 0 played as the room glowed, and the rests
+        between them (12 frames a slot)."""
+        out, last, run = [], None, 0
+        for rm, done, a_, _, _ in heard:
+            if rm != room or not done:
+                continue
+            v = a_[AF0] if a_[AV0] == 6 and a_[AC0] == 4 else ("chord" if a_[AV1] and a_[AC1] == 12 else None)
+            if v != last:
+                if last is not None or run >= 10:
+                    out.append((last if last is not None else "rest", run))
+                last, run = v, 0
+            run += 1
+        return [v for v, n in out if v == "rest" or n >= 10]
+    four = coming(4)                                 # room 5, the first with four home
+    c.that("the homecoming: each home's note in turn, Marcus to Flicker, then the chord",
+           four[:5] == [note[2], note[0], note[1], note[3], "chord"], f"room 5: {four}")
+    last = max(rm for rm, *_ in heard if rm < 14 and g.gate_to(rm) != 255)
+    cost = coming(last)
+    c.that("the last stage's: Flicker held the door, so a rest where its note was",
+           cost[:5] == [note[2], note[0], note[1], "rest", "chord"], f"room {last + 1}: {cost}")
     for _ in range(sym["DONE_T"] + 40):
         if g.in_score():
             break

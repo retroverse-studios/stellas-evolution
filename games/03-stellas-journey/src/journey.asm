@@ -50,13 +50,18 @@
 ;         ember. When the clock runs out, the stages finished and the
 ;         run's time.
 ;
+;   * THE SOUND (decision #89): the journey, Game 1's lament that
+;     climbs on where it used to stop, over Game 2's bass; a note for
+;     each home reached, and the homecoming, with a rest where
+;     Flicker's note was when it stays behind; jumps, landings, the
+;     static and the gates.
 ;   * THE NARRATION (decision #88): pages of small white text on
 ;     black, as in Games 1 and 2, after the title's fire, before the
 ;     first room of most stages, and after the epilogue. Rows appear one
 ;     at a time; fire shows the rest, then turns the page. The story
 ;     only, the first time through.
 ;
-; Not yet: a wordmark, the closing screen, sound, two players.
+; Not yet: a wordmark, the closing screen, two players.
 ;
 ; Controls: left and right walk, fire jumps, down and fire changes
 ; character, console RESET starts again.
@@ -70,6 +75,7 @@
 
 BANK0HOT    = $FFF4     ; F4: reading $1FF4-$1FFB maps bank 0-7
 BANK3HOT    = $FFF7
+BANK7HOT    = $FFFB
 PHYS_BANK   = 1         ; for the harness: where the physics tables are
 GFX_BANK    = 2         ; ...and the characters' pictures
 
@@ -145,7 +151,23 @@ RevealTW    = SC_W + 74 ; frames until the next row
 RevealTR    = SC_R + 74
 PageW       = SC_W + 75 ; the page last set up: a new one starts empty
 PageR       = SC_R + 75
-                        ; (76-99 are free. Until decision #74 a copy of
+TuneStepW   = SC_W + 76 ; the sound (decision #89): the music's step,
+TuneStepR   = SC_R + 76
+SoundIdW    = SC_W + 77 ; the effect on channel 0, and its frames left
+SoundIdR    = SC_R + 77
+SoundTW     = SC_W + 78
+SoundTR     = SC_R + 78
+HomePrevW   = SC_W + 79 ; last frame's HomeMask, BackN, OnSw, and the
+HomePrevR   = SC_R + 79 ; held character and whether it stood: what
+BackPrevW   = SC_W + 80 ; changed since is what sounds
+BackPrevR   = SC_R + 80
+SwPrevW     = SC_W + 81
+SwPrevR     = SC_R + 81
+GroundPrevW = SC_W + 82
+GroundPrevR = SC_R + 82
+MusicFCW    = SC_W + 83 ; the frame the music last saw, in its steps'
+MusicFCR    = SC_R + 83 ; units: a step crossed since is a step on
+                        ; (84-99 are free. Until decision #74 a copy of
                         ; the room's BandStart and solids was here, 42
                         ; bytes: physics reads BandStart through BandP
                         ; now, a cycle slower, and the solids in place)
@@ -245,6 +267,8 @@ PARK_X      = 200       ; where a character in the other room waits: off
 BLINK       = $10       ; an open gate blinks at 1.9 Hz
 COL_TEXT    = $0E       ; the narration: white on black (decision #28)
 REVEAL_T    = 24        ; frames between its rows appearing
+SOUND_TICKS = 7         ; the sound's worst (278 cycles) and DrawFrame's
+                        ; way in (about 70), in 64-cycle ticks, rounded up
 
 VS_TIM      = 25        ; VSYNC: 25 x 8 cycles from cycle 13 of its first
                         ; line ends at cycle 213 of 228 in its third,
@@ -633,6 +657,11 @@ MainLoop:
 .first:
         sta BandLine
         jsr UpdateCamera        ; the view moves for the next frame
+        lda INTIM               ; the sound, in bank 7, last in vertical
+        cmp #SOUND_TICKS        ; blank and only if there is time for it:
+        bcc .hush               ; on the heaviest frames it waits a frame
+        jsr SoundTramp          ; and catches up (decision #89)
+.hush:
         ldx DrawBankR           ; the room's bank draws it: its tables
         jsr DrawTramp           ; and the drawing loop are there. It
                                 ; comes back with overscan begun: its
@@ -1750,6 +1779,9 @@ ScoreStart:
         SUBROUTINE
         ldx #$FF                ; nothing to go back to
         txs
+        inx
+        stx AUDV0               ; the score is quiet
+        stx AUDV1
         lda #60                 ; a beat before fire counts
         sta PanT
         lda #0
@@ -2036,6 +2068,17 @@ Overscan:
         ldx RulesBankR
         lda BANK0HOT,x
         ds 6, $EA               ; the rules bank's, never run from here
+        rts
+
+; SoundTramp: the call into bank 7's UpdateSound, a frame's sound. The
+; bit switches banks, so the next fetch, at $FFED, is bank 7's jsr; it
+; comes back to bank 7's own bit, which switches back, so the fetch at
+; $FFF3 is this rts (decision #89).
+        ORG $0FEA
+        RORG $FFEA
+SoundTramp:
+        bit BANK7HOT
+        ds 6, $EA               ; bank 7's, never run from here
         rts
 
         ORG $0FF4
@@ -3976,7 +4019,10 @@ StoryFrame:
         sta VSYNC
         lda #VB_TIM
         sta TIM64T              ; (FrameCtr stands still: who moves on
-        cpy PageR               ; which frame is the game's, page or no)
+        lda #0                  ; which frame is the game's, page or no)
+        sta AUDV0               ; the narration is quiet
+        sta AUDV1
+        cpy PageR
         beq .same
         sty PageW               ; a new page: its first row, and fire
         lda #1                  ; must be let go before it counts
@@ -4159,6 +4205,7 @@ StoryKernel:
         ENDIF
         IF {1} == 7
         include "story7.inc"
+        include "sound.asm"
         ENDIF
 StoryEnd{1}:
         ECHO "bank", [{1}]d, ":", ($FFC3 - StoryEnd{1}), "bytes free"
@@ -4171,6 +4218,12 @@ StoryEnd{1}:
         jmp StoryFrame          ; from bank 0's StoryTramp
 StoryHome:
         bit BANK0HOT            ; back: bank 0's fetch at $FFC9 is its jmp
+        IF {1} == 7             ; bank 0's SoundTramp
+        ORG {1}*$1000+$0FED
+        RORG $FFED
+        jsr UpdateSound
+        bit BANK0HOT            ; back: bank 0's fetch at $FFF3 is its rts
+        ENDIF
         ORG {1}*$1000+$0FF4
         RORG $FFF4
         .byte 0, 0, 0, 0, 0, 0, 0, 0

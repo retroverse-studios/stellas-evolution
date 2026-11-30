@@ -4766,3 +4766,92 @@ a tip, it should be cut.
   shows each screen once, in order, and none the second time. All 96
   checks pass.
 
+## 89. Game 3's Sound, and the Lament as the Series' Theme
+
+**Status:** DECIDED and DONE (2026-11-30). The author chose by ear
+from rendered drafts, as for Game 2 (#58): C2 for the music, D and E
+for the homecomings. F's three effects are in too, and easy to take
+out.
+
+### The series' theme
+
+The author asked whether the music is consistent across the games, and
+wanted something like a brand theme. It already is one: Game 1's
+lament. Game 1 plays it alone, on one voice. Game 2 plays it note for
+note with a bass under it (#58). The author's rule for Game 3: a new
+tune is fine if the original is inside it. So the lament is the
+series' sound mark, as the STELLA logo is its visual one (#28), and
+every game keeps it recognisably:
+
+- Game 1: the lament, alone, ending low and unresolved.
+- Game 2: the lament held up by a second voice.
+- Game 3: the lament, and then, where it used to stop, it climbs on and
+  comes home.
+- Game 4 (to decide then): a fuller resolution, both voices and a
+  proper ending, as the logo blooms into colour.
+
+The chip's limits help. Only a few notes are in tune with each other
+(Eb, G, Ab, Bb, C, F), and every game uses the same ones on the same
+two sounds, so the series has one voice.
+
+### The drafts
+
+Rendered from the two channels' settings frame by frame: A, the
+lament with the world stuttering in it; B, the lament with Flicker's
+octave shimmer; C, a new climbing tune; C2, C rebuilt to begin with
+the lament itself; AB, A and B together; D, the homecoming with
+Flicker; E, the last stage's homecoming; F, the static, Flicker's
+jump and a gate.
+
+### What it plays
+
+- **The music, channel 1: "the journey" (C2).** Its first sixteen
+  steps are the lament exactly. Where the lament sinks and stops, the
+  journey climbs instead and comes home on Eb. Game 2's engine: a step
+  every 16 frames (8 while the endless game's clock is low), each note
+  struck loud for two frames and held soft.
+- **Channel 0:** a low root under each four steps, as Game 2's bass,
+  lent to an effect while one speaks.
+- **Effects:** a jump is a rising tone pitched by who jumped (Game
+  2's), and Flicker's flickers on and off a frame at a time. A landing
+  is Game 2's thump. A home reached is its owner's note: Marcus Eb,
+  Stella G, Alex Bb, and Flicker high C. The static sending someone
+  back is a burst of noise. A switch stood on plays two notes up.
+  Jumps and landings give way to anything else in the same frame.
+- **The homecoming (D and E):** each character in the cast has a
+  slot, low to high: its note if it has a home in the room, a rest if
+  it does not, then low Eb under high Eb, fading. In the last stage
+  Flicker stays holding the door, so its slot is a rest: the four-note
+  homecoming the player has heard since room 5, with one note missing.
+- **Quiet:** the title, the narration and the score.
+
+### How it is built
+
+- `src/sound.asm`, in bank 7 after its narration pages. Bank 0 calls
+  it through `SoundTramp` ($FFEA), last thing in vertical blank. It
+  reads RAM and writes the six audio registers.
+- **Only when there is time.** It takes about 205 cycles a frame, 278
+  at most. On the heaviest frames, four characters and Flicker's
+  stack, vertical blank had less than that to spare, and frames ran
+  263 lines. So it runs only when the timer has 7 ticks left (its
+  worst, plus the drawing bank's way in). On the heaviest room it sits
+  out 4.6% of frames. A skipped frame changes nothing that sounds:
+  the music counts its steps by the frame counter, not by its calls,
+  and events are found by comparing with last frame's values, so the
+  next frame catches up.
+- **RAM:** eight Superchip bytes (76-83).
+- **Checks:** eleven new ones read the audio registers frame by frame.
+  The journey begins with the lament; channel 1 plays it in order on a
+  pure tone; the bass is under it; each jump is its jumper's pitch and
+  Flicker's flickers; each arrival is its owner's note; the static is
+  noise; a gate is G then high Eb; room 5's homecoming is Marcus,
+  Stella, Alex, Flicker and the chord; the last stage's has a rest
+  for Flicker; the narration and the score are quiet. Writing them
+  found two faults: Flicker's jump was silent on every frame, and the
+  first frame of play heard the held character land. All 107 checks
+  pass.
+
+The drafts are a model of the TIA, not an emulation. The notes and the
+rhythm are right. The buzz of a real chip and a television's speaker
+are for Stella and hardware.
+

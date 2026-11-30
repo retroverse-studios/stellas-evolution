@@ -62,7 +62,6 @@ over, the score, and the endless game on its clock.
   three quarters of.
 - A wordmark on the title.
 - The ending: the closing screen. (The epilogue room is built.)
-- Sound and music.
 - Two players.
 - The story's own clock on the left difficulty switch, as Games 1 and
   2 have.
