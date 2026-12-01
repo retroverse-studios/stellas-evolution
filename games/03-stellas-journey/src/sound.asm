@@ -27,7 +27,9 @@
 ; in the cast has a slot, Marcus, Stella, Alex, Flicker: its note if
 ; it has a home in the room, a rest if not (Flicker holding the door
 ; in the last stage), then low Eb under high Eb, fading.
-; The title, the narration and the score are silent.
+; The title, the narration and the score are silent. The choices
+; (decision #90): NO MUSIC keeps the effects and the homecoming, OFF
+; is silence.
 ; ---------------------------------------------------------------
 SND_LAND    = 2
 SND_BACK    = 5
@@ -48,6 +50,14 @@ UpdateSound:
         sta GroundPrevW         ; (nobody held: the first frame of play
         rts                     ; hears nobody land)
 .on:
+        lda ChoicesR            ; the sound off: quiet
+        and #CH_QUIET
+        beq .sounding
+        lda #0
+        sta AUDV0
+        sta AUDV1
+        rts
+.sounding:
         lda DoneR
         beq .play
         jmp Homecoming
@@ -118,6 +128,16 @@ UpdateSound:
 .swSet:
         sta SwPrevW
 .music:
+        lda ChoicesR            ; no music: the effects alone
+        and #CH_NOMUSIC
+        beq .tune
+        lda #0
+        sta AUDV1
+        lda SoundTR
+        bne .effect
+        sta AUDV0
+        rts
+.tune:
         ; --- channel 1: the journey
         lda #4                  ; pure tone, divide by 2
         sta AUDC1

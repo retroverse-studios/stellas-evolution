@@ -31,8 +31,15 @@ series' shape (decision #76):
   least. Under sixteen seconds the sky pulses ember. When the clock
   runs out: stages finished, and the time.
 
+- **The choices** (decision #90): push the joystick on the title. The
+  game (story, endless, or JUST READ), the sound (on, no music, or
+  off) and the words (the narration on or off). JUST READ scrolls the
+  whole narration up the screen, page after page, then the title.
+  Above the rows: THE MENU HAS GROWN. SO HAS EVERYONE ELSE.
+
 Keys in Stella: F2 is RESET and F1 is SELECT (with Fn on a Mac laptop).
-`make` builds it and runs its 89 checks. The rooms still to come are in
+Push the joystick on the title for the choices. `make` builds it and
+runs its 120 checks. The rooms still to come are in
 [`ROOMS.md`](ROOMS.md); the design is in
 [`DESIGN-KICKOFF.md`](DESIGN-KICKOFF.md).
 
@@ -122,8 +129,8 @@ Banks 1 and 4 hold the rules, the same code in each with half the
 rooms' boxes, so the rules run in the bank their room is in. Banks 2
 and 3 do the same for the drawing: each holds the drawing loop and
 five rooms' pictures. Banks 5 to 7 hold the narration, the same code
-in each with the pages in order; bank 7 also holds the sound, with about
-1,400 bytes left for the closing screen.
+in each with the pages in order; bank 7 also holds the sound and the
+choices, with 436 bytes left for the closing screen. Bank 0 has 3.
 
 Not yet: a wordmark and the closing screen.
 

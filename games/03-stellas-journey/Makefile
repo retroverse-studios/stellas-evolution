@@ -22,7 +22,7 @@ STORYINC := src/story.inc src/story5.inc src/story6.inc src/story7.inc src/story
 $(STORYINC): tools/genstory.py Makefile
 	python3 tools/genstory.py src/story.inc src/storyat.inc $(WORLD)
 
-$(GAME): src/journey.asm src/sound.asm $(WORLDINC) $(STORYINC) src/vcs.h
+$(GAME): src/journey.asm src/sound.asm src/menu.asm $(WORLDINC) $(STORYINC) src/vcs.h
 	@mkdir -p build
 	cd src && dasm journey.asm -f3 -v0 -o../$(GAME) -l../build/journey.lst -s../build/journey.sym
 	@size=$$(wc -c < $(GAME)); \

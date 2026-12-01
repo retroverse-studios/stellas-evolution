@@ -2,7 +2,16 @@
 ; the page each room's narration starts on (0: none), read when the
 ; story enters the room the first time through
 StoryAt:    .byte 0,3,5,7,10,13,15,0,17,0,20,0,22,0,25
-; the bank each page is in
-PageBank:   .byte 5,5,5,5,5,5,5,5,5,5,5,6,6,6,6,6,6,6,6,6,6,6,6,7,7,7,7,7
+; the bank each page is in, and then the choices' (MENU_PAGE)
+PageBank:   .byte 5,5,5,5,5,5,5,5,5,5,5,6,6,6,6,6,6,6,6,6,6,6,6,7,7,7,7,7,7
+; each page's double lines (its rows and their gaps): just
+; reading scrolls it (bank 0)
+PageLen:    .byte 42,54,54,60,48,54,54,48,24,30,48,60,60,42,54,30,48,6,48,48,36,54,30,36,48,42,36,36
+MENU_PAGE = 29
 STORY_OPEN = 1
 STORY_CLOSE = 27
+MENU_THOUGHT = 5
+MROW_BLANK = 5
+MROW_GAME = 6
+MROW_SOUND = 9
+MROW_WORDS = 12

@@ -31,7 +31,7 @@ def run(*cmd, **kw):
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    for f in ("journey.asm", "sound.asm", "vcs.h"):
+    for f in ("journey.asm", "sound.asm", "menu.asm", "vcs.h"):
         shutil.copy(os.path.join(GAME, "src", f), OUT)
     g = run(sys.executable, "tools/genroom.py", "src/journey.asm", f"{OUT}/world.inc", f"{OUT}/worldp.inc",
             "--world", "bigger", "trap", "--pack", "--banks", f"{OUT}/world2.inc", f"{OUT}/world3.inc",

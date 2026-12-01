@@ -282,6 +282,107 @@ def main():
     c.that("the endless game has none", m.sc("ModeW") & 0x80 and m.sc("StoryW") == 0 and not m.told,
            f"Mode {m.sc('ModeW'):02X}, Story {m.sc('StoryW')}")
 
+    print("the choices (decision #90)")
+    CH = {k: sym[f"CH_{k}"] for k in ("READ", "NOMUSIC", "QUIET", "NOWORDS")}
+    MENU = sym["MENU_PAGE"]
+
+    def push(t, stick="", n=3, **kw):
+        t.r.step_frame(stick=stick, **kw)
+        for _ in range(n):
+            t.r.step_frame()
+
+    k = Teller(rom, sym)
+    k.run(4)
+    del k.r.lines[:]
+    push(k, "D")
+    rows = [k.sc("MenuRowsW", 8 - i) for i in range(9)]
+    want = list(range(sym["MENU_THOUGHT"])) + [sym["MROW_BLANK"], sym["MROW_GAME"], sym["MROW_SOUND"],
+                                               sym["MROW_WORDS"]]
+    lit, cols = text_rows(P.render(P.frame(k.r)))
+    c.that("the stick on the title opens the choices: THE MENU HAS GROWN. SO HAS EVERYONE ELSE., "
+           "then the game, the sound, the words, white on black",
+           k.sc("StoryW") == MENU and k.sc("MenuCurW") == 2 and rows == want and cols <= {0, COL_TEXT}
+           and len(lit) == 8 * 10, f"Story {k.sc('StoryW')}, rows {rows}, {len(lit)} lit lines")
+    games = []
+    for _ in range(3):
+        push(k, "R")
+        games.append((k.sc("ModeW"), k.sc("ChoicesW") & CH["READ"], k.sc("EmberW")))
+    c.that("right steps the game: endless (an ember sky), just reading, the story",
+           games == [(0x80, 0, 0xFF), (0, CH["READ"], 0), (0, 0, 0)], f"{games}")
+    push(k, "D")
+    sounds = []
+    for _ in range(3):
+        push(k, "R")
+        sounds.append(k.sc("ChoicesW") & (CH["NOMUSIC"] | CH["QUIET"]))
+    push(k, "D")
+    push(k, "R")
+    c.that("down to the sound: no music, off, on again; down to the words: off",
+           sounds == [CH["NOMUSIC"], CH["QUIET"], 0] and k.sc("ChoicesW") == CH["NOWORDS"]
+           and k.sc("MenuCurW") == 0, f"{sounds}, choices {k.sc('ChoicesW'):02X}")
+    push(k, reset=True)
+    push(k)
+    c.that("RESET keeps the choices", k.sc("ChoicesW") == CH["NOWORDS"] and k.sc("TitleW") == 1
+           and k.sc("StoryW") == 0, f"choices {k.sc('ChoicesW'):02X}")
+    push(k, "D")
+    push(k, "U")
+    c.that("up from the top row: the title again", k.sc("StoryW") == 0 and k.sc("TitleW") == 1)
+    push(k, fire=True)
+    c.that("the words off: fire begins the story with no page, the opening goes on",
+           k.sc("StoryW") == 0 and k.sc("TitleW") == 0 and not [p_ for p_ in k.told if p_ != MENU],
+           f"told {sorted(set(k.told))}")
+    c.that("the choices: every frame 262 lines", set(k.r.lines) <= {262}, f"{sorted(set(k.r.lines))}")
+
+    def heard(choices, frames=500):
+        """Volumes in play with these choices: (channel 0's, channel 1's)."""
+        h = Teller(rom, sym)
+        h.run(4)
+        h.poke("ChoicesW", choices | CH["NOWORDS"])
+        h.r.step_frame(fire=True)
+        v0, v1 = set(), set()
+        for i in range(frames):
+            h.r.step_frame(fire=i % 30 < 2)
+            v0.add(h.r.m.aud[4])
+            v1.add(h.r.m.aud[5])
+        return v0, v1
+    v0, v1 = heard(CH["NOMUSIC"])
+    c.that("no music: channel 1 silent, the effects still sound on channel 0", v1 == {0} and v0 - {0},
+           f"{sorted(v0)} {sorted(v1)}")
+    v0, v1 = heard(CH["QUIET"])
+    c.that("the sound off: silence", v0 == v1 == {0}, f"{sorted(v0)} {sorted(v1)}")
+
+    j = Teller(rom, sym)
+    j.run(4)
+    j.poke("ChoicesW", CH["READ"])
+    del j.r.lines[:]
+    j.r.step_frame(fire=True)
+    j.r.step_frame()
+    lows, loud = [], 0
+    for _ in range(40):
+        lit, _ = text_rows(P.render(P.frame(j.r)))
+        lows.append(lit[0] if lit else None)
+        loud |= j.r.m.aud[4] | j.r.m.aud[5]
+    c.that("just reading: the first page rises up the screen, a double line a frame",
+           j.sc("StoryW") == 1 and None not in lows and all(a_ - b_ == 2 for a_, b_ in zip(lows, lows[1:])),
+           f"tops {lows[:4]}...")
+    order, gone = [1], 0
+    for _ in range(20000):
+        j.r.step_frame()
+        p_ = j.sc("StoryW")
+        if p_ != order[-1]:
+            order.append(p_)
+        if p_ == 0:
+            break
+    c.that("every page in turn, through the three story banks, then the title (no room played)",
+           order == list(range(1, sym["NUM_PAGES"] + 1)) + [0] and j.sc("TitleW") == 1,
+           f"{order[:5]}...{order[-3:]}")
+    c.that("just reading: every frame 262 lines, and quiet", set(j.r.lines) == {262} and not loud,
+           f"{sorted(set(j.r.lines))}")
+    j.r.step_frame(fire=True)
+    j.r.step_frame()
+    j.r.step_frame(fire=True)
+    j.r.step_frame()
+    c.that("fire while reading: the next page now", j.sc("StoryW") == 2, f"Story {j.sc('StoryW')}")
+
     print("the opening")
     g = Game(rom, sym)
     g.run(4)

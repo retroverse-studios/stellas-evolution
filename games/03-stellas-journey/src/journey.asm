@@ -55,6 +55,9 @@
 ;     each home reached, and the homecoming, with a rest where
 ;     Flicker's note was when it stays behind; jumps, landings, the
 ;     static and the gates.
+;   * THE CHOICES (decision #90): the stick on the title. The game
+;     (story, endless, or just reading: the narration scrolling up the
+;     screen alone), the sound (on, no music, off), the words (on, off).
 ;   * THE NARRATION (decision #88): pages of small white text on
 ;     black, as in Games 1 and 2, after the title's fire, before the
 ;     first room of most stages, and after the epilogue. Rows appear one
@@ -167,7 +170,18 @@ GroundPrevW = SC_W + 82
 GroundPrevR = SC_R + 82
 MusicFCW    = SC_W + 83 ; the frame the music last saw, in its steps'
 MusicFCR    = SC_R + 83 ; units: a step crossed since is a step on
-                        ; (84-99 are free. Until decision #74 a copy of
+ChoicesW    = SC_W + 84 ; the choices (decision #90): CH_READ, the
+ChoicesR    = SC_R + 84 ; sound (CH_SOUND), CH_NOWORDS. Kept through
+                        ; RESET, as Mode is
+MenuCurW    = SC_W + 85 ; the choices' row, counted down: 2 the game,
+MenuCurR    = SC_R + 85 ; 1 the sound, 0 the words
+MenuPrevW   = SC_W + 86 ; the stick last frame (SWCHA's high nibble), on
+MenuPrevR   = SC_R + 86 ; the title and the choices
+ScrollW     = SC_W + 87 ; just reading: the page's top double line, from
+ScrollR     = SC_R + 87 ; SCROLL_TOP up past the top (signed)
+MenuRowsW   = SC_W + 88 ; the choices' rows this frame, last first (9)
+MenuRowsR   = SC_R + 88
+                        ; (97-99 are free. Until decision #74 a copy of
                         ; the room's BandStart and solids was here, 42
                         ; bytes: physics reads BandStart through BandP
                         ; now, a cycle slower, and the solids in place)
@@ -267,6 +281,14 @@ PARK_X      = 200       ; where a character in the other room waits: off
 BLINK       = $10       ; an open gate blinks at 1.9 Hz
 COL_TEXT    = $0E       ; the narration: white on black (decision #28)
 REVEAL_T    = 24        ; frames between its rows appearing
+CH_READ     = $01       ; the choices (decision #90): just reading,
+CH_SOUND    = $06       ; the sound (0 on, CH_NOMUSIC, CH_QUIET),
+CH_NOMUSIC  = $02
+CH_QUIET    = $04
+CH_NOWORDS  = $08       ; and the narration off
+SCROLL_TOP  = 94        ; just reading: a page starts one line on screen
+MENU_ROWS   = 9         ; the choices: the thought, a gap, three rows
+MENU_TOP    = (192 - MENU_ROWS * 12) / 2
 SOUND_TICKS = 7         ; the sound's worst (278 cycles) and DrawFrame's
                         ; way in (about 70), in 64-cycle ticks, rounded up
 
@@ -398,6 +420,16 @@ BandPhase   = CYH       ; what HopAfter adds to a du to find where in
                         ; its band it is: ViewY, or, the world turned
                         ; over, -ViewY
 Pad         = PrevTop   ; ReadInput: SWCHA, read once
+; The score's, the narration's and the choices' (no play in them)
+TPtr        = Q1Pos             ; twelve bytes: Q1Pos to Q2Nu
+Glyph       = DrawY             ; six: DrawY and half of DrawH
+TextTop     = RepoDU            ; the narration's: the double line its
+TextEnd     = Hop2              ; text starts on, and its last shown line
+TextStart   = CY                ; ...and its first (just reading scrolls
+                                ; the page up past the top)
+TextBot     = CYH               ; ...and one more than the blank double
+                                ; lines below it
+MenuRow     = NewX              ; the choices' kernel: the row, counted down
 
         IF RamEnd > $F6
           ECHO "RAM: variables end at ", RamEnd, ", leaving too little stack"
@@ -493,6 +525,9 @@ WarmInit:                       ; the score's fire: Y likewise, and the
         sta SC_W,x              ; (A = 0 from the clear above)
         dex
         bpl .clearSC
+        tya
+        and #$7F                ; the choices ride in Y's other bits
+        sta ChoicesW
         tya
         and #$80
         sta ModeW
@@ -600,7 +635,7 @@ MainLoop:
         lda SWCHB               ; console RESET: the title again
         lsr
         bcs .noReset
-        ldy ModeR
+        jsr KeepY
         jmp ResetInit
 .noReset:
         jsr VsyncJobs
@@ -680,12 +715,112 @@ MainLoop:
 FrameEnd:                       ; (a narration frame comes back here)
         ldy StoryR              ; a narration page: its bank draws the
         beq .wo                 ; next frame, from waiting out this one's
-        ldx PageBank-1,y        ; overscan to the end of its own work
-        jmp StoryTramp          ; (decision #88)
+        cpy #MENU_PAGE          ; overscan to the end of its own work
+        beq .tramp              ; (decision #88). Or the choices, in
+        lda #0                  ; bank 7 (decision #90). A page is drawn
+        sta TextStart           ; from its first line, unless
+        lda ChoicesR
+        lsr                     ; (CH_READ)
+        bcs .read
+        and #CH_NOWORDS / 2     ; the words off: no page, ever (the one
+        beq .tramp              ; place that decides: the story asks for
+        lda #0                  ; its pages as it always did)
+        sta StoryW
+        beq .wo
+.read:
+        jsr Reading             ; just reading: it scrolls
+        tya
+        beq .wo                 ; (the last page gone: the title)
+.tramp:
+        ldx PageBank-1,y
+        jmp StoryTramp
 .wo:
         bit TIMINT
         bpl .wo
         jmp MainLoop
+
+; ---------------------------------------------------------------
+; Reading: just reading (decision #90), Y = the page. Every page of
+; the narration in turn rises up the screen, a double line a frame,
+; from SCROLL_TOP until its last line is gone past the top; then the
+; next, across the story banks. Fire: the next page now. After the
+; last, the title again (Y = 0). Sets the story kernel's lines:
+; TextTop blank double lines, then the page's lines TextStart to
+; TextEnd, and TextBot, one more than the blank ones below.
+; ---------------------------------------------------------------
+Reading:
+        SUBROUTINE
+        cpy PageR               ; a new page: from the bottom
+        beq .old
+        sty PageW
+        lda #SCROLL_TOP
+        sta ScrollW
+.old:
+        lda INPT4
+        bmi .release
+        bit FirePrev
+        bpl .move
+        lda #0
+        sta FirePrev
+        beq .next
+.release:
+        lda #$80
+        sta FirePrev
+.move:
+        lda ScrollR             ; up a double line
+        sec
+        sbc #1
+        sta ScrollW
+        bpl .draw               ; its top still on the screen
+        clc
+        adc PageLen-1,y
+        beq .next               ; its last line gone past the top
+        bpl .draw
+.next:
+        iny
+        cpy #MENU_PAGE          ; the last page gone: the title
+        bcc .new
+        ldy #0
+        sty StoryW
+        rts
+.new:
+        sty StoryW
+        sty PageW
+        lda #SCROLL_TOP
+        sta ScrollW
+.draw:
+        lda ScrollR
+        bmi .above
+        sta TextTop             ; S blank lines, then as many of its
+        lda #SCREEN_DU - 1      ; lines as fit above the last (the
+        sec                     ; kernel's line that clears the
+        sbc TextTop             ; playfield)
+        cmp PageLen-1,y
+        bcc .clip
+        lda PageLen-1,y
+.clip:
+        sta TextEnd
+        clc
+        adc TextTop
+        bcc .rest               ; (always)
+.above:
+        eor #$FF                ; past the top: its lines from -S
+        clc
+        adc #1
+        sta TextStart
+        lda PageLen-1,y
+        sta TextEnd
+        lda #0
+        sta TextTop
+        lda ScrollR             ; S + L of it left
+        clc
+        adc PageLen-1,y
+.rest:
+        eor #$FF                ; 96 less the lines above them
+        sec
+        adc #SCREEN_DU
+        sta TextBot
+        rts
 
 ; ---------------------------------------------------------------
 ; UpdateCamera: the view follows the held character. It moves only
@@ -1770,10 +1905,16 @@ GfxLoTbl:   .byte 0, 10, 20, 30, 40
 ; It is a frame loop of its own: nothing of the game is drawn, so the
 ; kernel's inputs hold its six glyph pointers (TPtr) and its glyphs.
 ; ---------------------------------------------------------------
-TPtr        = Q1Pos             ; twelve bytes: Q1Pos to Q2Nu
-Glyph       = DrawY             ; six: DrawY and half of DrawH
-TextTop     = RepoDU            ; the narration's: the double line its
-TextEnd     = Hop2              ; text starts on, and its last shown line
+; (TPtr, Glyph and the narration's bytes are named with zero page)
+
+; KeepY: what a RESET keeps, in Y: the game (Mode's bit 7) and the
+; choices (decision #90)
+KeepY:
+        lda ModeR
+        and #$80
+        ora ChoicesR
+        tay
+        rts
 
 ScoreStart:
         SUBROUTINE
@@ -1805,7 +1946,7 @@ ScoreFrame:
         lda SWCHB               ; console RESET: the title
         lsr
         bcs .on
-        ldy ModeR
+        jsr KeepY
         jmp ResetInit
 .on:
         ; --- the six glyphs
@@ -1938,7 +2079,7 @@ ScoreFrame:
         sta VBLANK              ; dark, and the title is set up in it. A
         lda #LEAVE_TIM          ; set-up between frames would be fifty
         sta TIM64T              ; lines with no sync
-        ldy ModeR               ; the title, the same game chosen
+        jsr KeepY               ; the title, the same game chosen
         jmp WarmInit
 .stay:
         ldx #SCORE_BOTTOM
@@ -3436,10 +3577,25 @@ TitleInput:
         sbc #0
         eor #$FF
         sta EmberW
+        lda ChoicesR            ; the story or the endless game: not
+        and #~CH_READ & $FF     ; just reading
+        sta ChoicesW
         jmp .fire
 .selUp:
         lda #$80
         sta SelW
+        lda SWCHA               ; the stick, a fresh push any way: the
+        and #$F0                ; choices (decision #90), on their top row
+        tax
+        eor #$F0
+        and MenuPrevR
+        stx MenuPrevW
+        beq .fire
+        lda #2
+        sta MenuCurW
+        lda #MENU_PAGE
+        sta StoryW
+        rts
 .fire:
         lda INPT4
         bmi .up
@@ -3447,9 +3603,19 @@ TitleInput:
         bpl .out
         lda #0
         sta FirePrev
-        sta TitleW
         sta RunLoW
         sta RunHiW
+        lda ChoicesR            ; just reading: the narration, and the
+        lsr                     ; title after it
+        bcc .play
+        lda #0
+        sta PageW
+        lda #1
+        sta StoryW
+        rts
+.play:
+        lda #0
+        sta TitleW
         sta EmberW
         bit ModeR
         bmi .pick
@@ -4022,6 +4188,9 @@ StoryFrame:
         lda #0                  ; which frame is the game's, page or no)
         sta AUDV0               ; the narration is quiet
         sta AUDV1
+        lda ChoicesR            ; just reading (decision #90): bank 0 has
+        lsr                     ; placed the page and turns them
+        bcs .input
         cpy PageR
         beq .same
         sty PageW               ; a new page: its first row, and fire
@@ -4091,6 +4260,9 @@ StoryFrame:
         inx
         cpx #10
         bcc .ptr
+        lda ChoicesR            ; just reading: bank 0's lines
+        lsr
+        bcs .wv
         ldx ShownR              ; the rows shown: their planes' lines,
         lda Times6,x            ; from the page's top double line, and
         sta TextEnd             ; the blank double lines below them
@@ -4101,7 +4273,7 @@ StoryFrame:
         eor #$FF
         sec
         adc #SCREEN_DU
-        sta Temp                ; 96 - top - lines
+        sta TextBot             ; 96 - top - lines
 .wv:
         bit TIMINT
         bpl .wv
@@ -4143,13 +4315,15 @@ StoryKernel:
         sta PF0
         sta PF1
         sta PF2
-        ldx TextTop             ; (never 0: a page is centred)
+        ldx TextTop             ; (0 when a page scrolls past the top)
+        beq .text
 .top:
         sta WSYNC
         sta WSYNC
         dex
         bne .top
-        ldy #0
+.text:
+        ldy TextStart
 .sloop:
         sta WSYNC               ; ---- line 1
         lda (TPtr),y
@@ -4188,13 +4362,15 @@ StoryKernel:
         sta PF1
         sta PF2
         sta WSYNC
-        ldx Temp                ; (at least 2: the text is centred)
+        ldx TextBot             ; (at least 1)
         dex
+        beq .done
 .rest:
         sta WSYNC
         sta WSYNC
         dex
         bne .rest
+.done:
         rts
 
         IF {1} == 5
@@ -4206,6 +4382,7 @@ StoryKernel:
         IF {1} == 7
         include "story7.inc"
         include "sound.asm"
+        include "menu.asm"
         ENDIF
 StoryEnd{1}:
         ECHO "bank", [{1}]d, ":", ($FFC3 - StoryEnd{1}), "bytes free"
@@ -4215,7 +4392,11 @@ StoryEnd{1}:
         ENDIF
         ORG {1}*$1000+$0FC3
         RORG $FFC3
+        IF {1} == 7
+        jmp Bank7Entry          ; from bank 0's StoryTramp: the choices too
+        ELSE
         jmp StoryFrame          ; from bank 0's StoryTramp
+        ENDIF
 StoryHome:
         bit BANK0HOT            ; back: bank 0's fetch at $FFC9 is its jmp
         IF {1} == 7             ; bank 0's SoundTramp

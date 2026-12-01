@@ -100,3 +100,90 @@ Page28:      ; close: IT WAS / NEVER THE / END. IT / WAS HOW / YOU MOVED / THROU
         .byte $00,$00,$00,$00,$00,$00,$07,$01,$03,$01,$07,$00,$00,$00,$00,$00
         .byte $00,$00,$00,$00,$00,$00,$00,$00,$03,$05,$05,$05,$03,$00,$00,$00
         .byte $00,$00,$02,$00,$00
+; the choices (decision #90): THE MENU / HAS GROWN. / SO HAS / EVERYONE / ELSE. /  / STORY / ENDLESS / JUST READ / SOUND ON / NO MUSIC / SOUND OFF / WORDS ON / WORDS OFF / >
+MENU_MARK = <(MenuP0 + 10)
+MenuO0: .byte <(MenuP0+0),<(MenuP0+5),<(MenuP0+0),<(MenuP0+0),<(MenuP0+0),<(MenuP0+0),<(MenuP0+0),<(MenuP0+0),<(MenuP0+0),<(MenuP0+0),<(MenuP0+0),<(MenuP0+0),<(MenuP0+0),<(MenuP0+0)
+MenuO1: .byte <(MenuP1+0),<(MenuP1+5),<(MenuP1+10),<(MenuP1+15),<(MenuP1+20),<(MenuP1+25),<(MenuP1+30),<(MenuP1+35),<(MenuP1+40),<(MenuP1+45),<(MenuP1+50),<(MenuP1+45),<(MenuP1+55),<(MenuP1+55)
+MenuO2: .byte <(MenuP2+0),<(MenuP2+5),<(MenuP2+10),<(MenuP2+15),<(MenuP2+20),<(MenuP2+25),<(MenuP2+30),<(MenuP2+35),<(MenuP2+40),<(MenuP2+45),<(MenuP2+50),<(MenuP2+45),<(MenuP2+55),<(MenuP2+55)
+MenuO3: .byte <(MenuP3+0),<(MenuP3+5),<(MenuP3+10),<(MenuP3+15),<(MenuP3+20),<(MenuP3+25),<(MenuP3+15),<(MenuP3+20),<(MenuP3+25),<(MenuP3+30),<(MenuP3+35),<(MenuP3+30),<(MenuP3+40),<(MenuP3+40)
+MenuO4: .byte <(MenuP4+0),<(MenuP4+5),<(MenuP4+10),<(MenuP4+15),<(MenuP4+20),<(MenuP4+25),<(MenuP4+25),<(MenuP4+30),<(MenuP4+35),<(MenuP4+40),<(MenuP4+45),<(MenuP4+40),<(MenuP4+40),<(MenuP4+40)
+MenuO5: .byte <(MenuP5+0),<(MenuP5+5),<(MenuP5+10),<(MenuP5+15),<(MenuP5+10),<(MenuP5+10),<(MenuP5+10),<(MenuP5+10),<(MenuP5+20),<(MenuP5+25),<(MenuP5+30),<(MenuP5+35),<(MenuP5+25),<(MenuP5+35)
+; each plane's pieces in one page: one high byte for each pointer
+        IF >* != >(* + 14)
+        ALIGN 256
+        ENDIF
+MenuP0:
+        .byte $00,$00,$00,$00,$00
+        .byte $50,$50,$70,$50,$50
+        .byte $10,$20,$40,$20,$10
+        IF >* != >(* + 59)
+        ALIGN 256
+        ENDIF
+MenuP1:
+        .byte $ea,$4a,$4e,$4a,$4a
+        .byte $46,$a8,$e4,$a2,$ac
+        .byte $06,$08,$04,$02,$0c
+        .byte $ea,$8a,$ca,$8a,$e4
+        .byte $0e,$08,$0c,$08,$0e
+        .byte $00,$00,$00,$00,$00
+        .byte $6e,$84,$44,$24,$c4
+        .byte $ea,$8e,$ce,$8e,$ea
+        .byte $2a,$2a,$2a,$aa,$4e
+        .byte $64,$8a,$4a,$2a,$c4
+        .byte $a4,$ea,$ea,$ea,$a4
+        .byte $a4,$aa,$ea,$ea,$a4
+        IF >* != >(* + 59)
+        ALIGN 256
+        ENDIF
+MenuP2:
+        .byte $07,$01,$03,$01,$07
+        .byte $60,$10,$50,$50,$60
+        .byte $02,$05,$05,$05,$02
+        .byte $37,$51,$33,$51,$57
+        .byte $61,$11,$21,$41,$37
+        .byte $00,$00,$00,$00,$00
+        .byte $32,$55,$35,$55,$52
+        .byte $13,$15,$15,$15,$73
+        .byte $76,$21,$22,$24,$23
+        .byte $55,$75,$75,$75,$57
+        .byte $50,$70,$70,$50,$50
+        .byte $33,$55,$53,$55,$35
+        IF >* != >(* + 44)
+        ALIGN 256
+        ENDIF
+MenuP3:
+        .byte $50,$70,$70,$50,$50
+        .byte $30,$50,$30,$50,$50
+        .byte $50,$50,$70,$50,$50
+        .byte $50,$50,$20,$20,$20
+        .byte $70,$10,$30,$10,$70
+        .byte $00,$00,$00,$00,$00
+        .byte $30,$50,$50,$50,$30
+        .byte $50,$50,$50,$50,$70
+        .byte $60,$10,$20,$40,$30
+        IF >* != >(* + 49)
+        ALIGN 256
+        ENDIF
+MenuP4:
+        .byte $ea,$8e,$ce,$8e,$ea
+        .byte $4a,$aa,$ae,$ae,$4a
+        .byte $46,$a8,$e4,$a2,$ac
+        .byte $4a,$ae,$ae,$ae,$4a
+        .byte $00,$00,$00,$00,$40
+        .byte $00,$00,$00,$00,$00
+        .byte $66,$88,$44,$22,$cc
+        .byte $ce,$a8,$cc,$a8,$ae
+        .byte $04,$0a,$0a,$0a,$04
+        .byte $6e,$84,$44,$24,$ce
+        IF >* != >(* + 39)
+        ALIGN 256
+        ENDIF
+MenuP5:
+        .byte $05,$05,$05,$05,$07
+        .byte $05,$07,$07,$07,$25
+        .byte $00,$00,$00,$00,$00
+        .byte $07,$01,$03,$01,$07
+        .byte $32,$55,$57,$55,$35
+        .byte $05,$07,$07,$07,$05
+        .byte $06,$01,$01,$01,$06
+        .byte $77,$11,$33,$11,$11

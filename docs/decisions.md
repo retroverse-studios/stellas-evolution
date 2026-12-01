@@ -4859,8 +4859,8 @@ are for Stella and hardware.
 
 ## 90. The Menu Grows With the Cartridge, and Notices
 
-**Status:** DECIDED (2026-12-01). Game 2's menu is built. Game 3's is
-next.
+**Status:** DECIDED (2026-12-01). Game 2's menu is built, and Game
+3's.
 
 **Question:** Many people play these games on emulators, where the
 console's switches are keys few people know. Should Games 2 and 3 have
@@ -4886,7 +4886,9 @@ because 4K had no room for one, which is the story the series tells.
   clock (as the left difficulty switch has it, or the other way). Fire
   begins. The switches still work, and RESET keeps every choice, as it
   keeps the game.
-- **Game 3:** a larger menu, with what Game 3 has to offer. To build.
+- **Game 3:** a larger menu. The game (the story, the endless game, or
+  just reading), the sound (on, no music, or off), and the words (the
+  narration on or off). Its just reading scrolls (below).
 - **Game 4:** full settings.
 
 ### The menu notices
@@ -4898,7 +4900,7 @@ people who made it; and #21 still holds (thoughts, not instructions).
 Game 1 says nothing. It has no menu, and its silence sets up the rest.
 
 - **Game 2:** CHOICES. NOBODY MENTIONED CHOICES. (the author's pick)
-- **Game 3 (draft):** THE MENU HAS GROWN. SO HAS EVERYONE ELSE.
+- **Game 3:** THE MENU HAS GROWN. SO HAS EVERYONE ELSE.
 - **Game 4 (draft):** ALL OF IT CAN BE SET NOW. EVEN THE QUIET.
 
 The line sits on the menu page itself, above the rows. The manual says
@@ -4911,9 +4913,13 @@ their own, so there should be a way to read them as one.
 
 - **Every manual gets a section of the narration in order,** inside
   the spoilers, since it gives the story away.
-- **Games 2 and 3 can just read:** a choice on the menu pages through
-  the narration, fire for the next page, and comes back to the title
-  after the last. No floor is played.
+- **Games 2 and 3 can just read:** a choice on the menu shows the
+  narration alone, and comes back to the title after the last page. No
+  floor or room is played. The way it reads grows too, as one more
+  sign the world is bigger (the author's idea): Game 1 shows a screen
+  at a time, Game 2 turns pages with fire, and Game 3 scrolls, every
+  page rising up the screen in turn like a film's credits, fire for the
+  next page now.
 - **Game 1:** the manual only.
 - **Game 4, later:** perhaps revisiting the earlier games, or memories
   (short scenes from them). Parked.
@@ -4966,3 +4972,43 @@ quiet line, "They can see each other now."
   and every frame is 262 lines. `tools/check_levels.py` now leaves
   local labels out of its table bounds: a bank 1 local label had
   landed inside a bank 0 table's range.
+
+### How Game 3's is built
+
+- **A frame of bank 7's.** The narration's frames are already the
+  story banks' own (#88): bank 0 hands a frame over when StoryR is a
+  page. The choices are one more page number, `MENU_PAGE` (after the
+  last), whose bank is 7. Bank 7's entry (`Bank7Entry`, at the address
+  bank 0 jumps to) sends it to `MenuFrame`, in `src/menu.asm`, and
+  every other page to the narration as before.
+- **The rows** are put together each frame as Game 2's: nine of them,
+  the five-row thought, a gap and the three settings, from pieces
+  `tools/genstory.py` draws once each and appends to bank 7's pages.
+  Each plane's pieces sit in one page. The thought starts in the first
+  column, so that plane has its own table too.
+- **Just reading scrolls.** Bank 0 does it (`Reading`, from
+  `FrameEnd`), because the pages are in three banks and only bank 0
+  chooses which one draws: a page starts with one line showing at the
+  bottom and rises a double line a frame until it is gone past the
+  top, then the next page, in whichever bank. Fire: the next page now.
+  The story kernel gained a first line (`TextStart`) and skips a blank
+  stretch of none, so a page can be cut off at either edge; it takes
+  its lines from bank 0 when reading. `PageLen` (each page's double
+  lines) is a new bank 0 table.
+- **The words off** is decided in one place: `FrameEnd` drops any page
+  the story asks for, so the story asks as it always did.
+- **The sound:** no music keeps the effects and the homecoming; off is
+  silence (`src/sound.asm`).
+- **RAM:** Superchip bytes 84-96: the choices, the row, the stick, the
+  scroll, and the nine rows. The choices ride RESET in Y beside Mode's
+  bit 7 (`KeepY`).
+- **Room:** bank 0 has 3 bytes left, banks 5 and 6 about 75 each, bank
+  7 436 (the closing screen's room, about 1,400 before).
+- **Checks:** 13 new ones in `tools/check_journey.py`: the stick opens
+  the page and its rows are right, white on black; the game, sound and
+  words rows step; RESET keeps them; up from the top is the title; the
+  words off begins the story with no page; no music leaves channel 1
+  silent and the effects sounding; off is silence; just reading rises
+  a double line a frame, goes through every page in all three banks
+  and back to the title, quiet and 262 lines; fire turns to the next
+  page. All 120 pass.
