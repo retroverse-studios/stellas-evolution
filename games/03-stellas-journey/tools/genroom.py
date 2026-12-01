@@ -987,6 +987,44 @@ def rules_groups(rs, n):
     return [g for g, (a, b) in enumerate(zip(edges, edges[1:])) for _ in range(a, b)]
 
 
+# THE SKY (decision #91): Game 2's dawn, faltering. Game 2's sky grew
+# lighter act by act, the hour before dawn (#57). Game 3 opens on Game
+# 2's last picture, under its last sky, and the dawn that was coming
+# holds for a while, then falters as the world does: the light pulls
+# back down to the horizon, stage by stage, until in the last stages it
+# is nearly black. Each is the bottom screen's twelve bands, zenith
+# first, as Game 2's ramps are; above them a tall room's sky is black.
+# Lumas 0-8, as Game 2's: A is the platforms' (#27).
+DAWN = [
+    [0, 0, 2, 4, 6, 6, 8, 8, 8, 8, 8, 8],       # Game 2's Act 4, its summit
+    [0, 0, 2, 4, 6, 6, 8, 8, 8, 8, 8, 8],
+    [0, 0, 2, 4, 6, 6, 8, 8, 8, 8, 8, 8],
+    [0, 0, 2, 2, 4, 4, 6, 6, 8, 8, 8, 8],       # the world stutters: Act 3's
+    [0, 0, 2, 2, 2, 4, 4, 6, 6, 8, 8, 8],       # Act 2's
+    [0, 0, 0, 2, 2, 2, 4, 4, 6, 6, 8, 8],       # Act 1's
+    [0, 0, 0, 0, 2, 2, 2, 4, 4, 6, 6, 6],
+    [0, 0, 0, 0, 0, 2, 2, 2, 4, 4, 4, 4],
+    [0, 0, 0, 0, 0, 0, 0, 2, 2, 2, 2, 2],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2, 2],
+    [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2],       # the last: nearly black
+]
+
+
+def stage_of(rs):
+    """Each room's stage: a room, or two joined by a gate."""
+    gated = [bool(r["gate"]) for r in rs]
+    out, i, s = [], 0, 0
+    while i < len(rs):
+        n = 2 if i + 1 < len(rs) and gated[i] and gated[i + 1] else 1
+        out += [s] * n
+        i, s = i + n, s + 1
+    return out
+
+
+def dawn_sky(stage):
+    return [0] * 20 + DAWN[min(stage, len(DAWN) - 1)]
+
+
 def emit_world(rs, kpath, ppath, pack=False, banks=None, rules=None):
     """Prototype 4: several rooms, the drawing's tables in bank 0 and
     physics' in bank 1. Each room's playfield is a block of its own,
@@ -1009,21 +1047,38 @@ def emit_world(rs, kpath, ppath, pack=False, banks=None, rules=None):
     # own version (RoomSlot) where a static room shows all four in turn.
     # Without `pack` (prototype 4) a plain room is its block's four
     # versions, all the same.
+    # Each version of a block has a sky of its own (a page and a half on,
+    # 32 bytes a version): the drawing points at the one its version is
+    # (RoomPtrs), so rooms sharing a block keep their own skies. The
+    # game (`banks`) has the dawn's skies; the prototypes, each room's.
+    if banks:
+        rs = [dict(r, sky=dawn_sky(st)) for r, st in zip(rs, stage_of(rs))]
     blocks, where = [], []                         # where[i] = (block, slot or None)
     for i, r in enumerate(rs):
         pf = r["pf"]
         if r["corrupt"] or not pack:
             v = [[t[q * 32:(q + 1) * 32] for t in pf] for q in range(r["variants"])]
-            blocks.append({"v": (v * 4)[:4], "sky": r["sky"]})
+            blocks.append({"v": (v * 4)[:4], "skies": [r["sky"]] * 4})
             where.append((len(blocks) - 1, None))
             continue
         vs = [[t[q * 32:(q + 1) * 32] for t in pf] for q in range(2 if r["variants"] == 4 else 1)]
-        b = next((b for b in blocks if b.get("open") and len(b["v"]) + len(vs) <= 4 and b["sky"] == r["sky"]), None)
+        b = next((b for b in blocks if b.get("open") and len(b["v"]) + len(vs) <= 4), None)
         if b is None:
-            b = {"v": [], "sky": r["sky"], "open": True}
+            b = {"v": [], "skies": [], "open": True}
             blocks.append(b)
         where.append((blocks.index(b), len(b["v"]) + len(vs) - 1))   # its last version: grown
         b["v"] += vs
+        b["skies"] += [r["sky"]] * len(vs)
+    if banks and len(blocks) > BLOCKS_A_BANK:
+        # A block's skies run to its end, so the one a drawing bank ends
+        # on is the one whose skies cost: bank 2 ends on the block with
+        # the fewest (room 0's stays first: the opening grows it)
+        small = min(range(1, len(blocks)), key=lambda n: (len(blocks[n]["skies"]), n))
+        others = [n for n in range(1, len(blocks)) if n != small]
+        order = [0] + others[:BLOCKS_A_BANK - 2] + [small] + others[BLOCKS_A_BANK - 2:]
+        new_of = {o: k_ for k_, o in enumerate(order)}
+        blocks = [blocks[o] for o in order]
+        where = [(new_of[n], q) for n, q in where]
     empty = [[0] * 32] * 3
     # `banks` (the game): the blocks go to the drawing banks, 2 then 3,
     # each in a file of its own, and this file keeps only what bank 0
@@ -1036,7 +1091,7 @@ def emit_world(rs, kpath, ppath, pack=False, banks=None, rules=None):
         o = outs[n // BLOCKS_A_BANK] if banks else k
         v = (b["v"] + [empty] * 4)[:4]
         o += [f"        ALIGN 256"] + [row(f"Block{n}PF{t}:", [x for q in v for x in q[t]], h) for t in range(3)]
-        o += [row(f"Block{n}Sky:", b["sky"], h)]
+        o += [row(f"Block{n}Sky:", [x for sk in b["skies"] for x in sk], h)]
     room_bank = [2 + n // BLOCKS_A_BANK if banks else 0 for n, _ in where]
     for i, (n, _) in enumerate(where):
         k += [f"Room{i}PF0 = Block{n}PF0", f"Room{i}PF1 = Block{n}PF1",

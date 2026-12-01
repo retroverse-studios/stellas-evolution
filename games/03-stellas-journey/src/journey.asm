@@ -1315,8 +1315,9 @@ VsyncJobs:
 ; are no longer offset to the view's top band. Run in
 ; VSYNC, so it must stay short. A room's tables are a page-aligned
 ; block (tools/genroom.py): PF0, PF1 128 bytes on, PF2 a page on, the
-; sky a page and a half on. So the room's page number finds them all,
-; and the sky and the colours (LampR, $F080) share a low byte.
+; skies a page and a half on, 32 bytes for each version (decision
+; #91). So the room's page number finds them all, and the version's
+; sky has PF1's low byte.
 RoomPtrs:
         SUBROUTINE
         lda ViewY
@@ -1325,7 +1326,6 @@ RoomPtrs:
         lsr
         sta BandTop
         lda #$80
-        sta SkyPtr
         sta PFColPtr
         lda Static              ; the version's 32 bands: Static x 32
         lsr
@@ -1335,7 +1335,8 @@ RoomPtrs:
         sta PF0Ptr
         sta PF2Ptr
         ora #$80                ; PF1, half a page on (96 + 128 + a
-        sta PF1Ptr              ; band's 31 never leaves the page)
+        sta PF1Ptr              ; band's 31 never leaves the page), and
+        sta SkyPtr              ; the version's sky, a page on from it
         ldx RoomHiR
         stx PF0Ptr+1
         stx PF1Ptr+1

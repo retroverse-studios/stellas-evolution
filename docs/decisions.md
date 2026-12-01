@@ -5012,3 +5012,66 @@ quiet line, "They can see each other now."
   a double line a frame, goes through every page in all three banks
   and back to the title, quiet and 262 lines; fire turns to the next
   page. All 120 pass.
+
+## 91. Game 3's Sky: Game 2's Dawn, Faltering
+
+**Status:** DECIDED (2026-12-01). Built.
+
+**Question:** The author noticed that Game 1's sky is black, Game 2's
+is a grey gradient, and Game 3 had gone back to black. Every room had
+the same flat sky: black above, dark grey below. Should Game 3 keep
+Game 2's gradient? Full colour is Game 4's.
+
+**Decision: keep it, and let it tell Game 3's story.**
+
+- **The opening is Game 2's last picture** (#15), so its sky is now
+  Game 2's last sky, band for band: Act 4's ramp, the summit, the hour
+  before dawn (#57).
+- **The dawn holds, then falters.** For the first three stages the
+  light stays where Game 2 left it. From the stutter on, as the world
+  starts to fail, it pulls back down towards the horizon a stage at a
+  time: Act 3's ramp, Act 2's, Act 1's, then dimmer than Game 2 ever
+  was, until the last stage is nearly black. Game 2's sky said how
+  high you were. Game 3's says how much of the world is left.
+- **Tall rooms show it.** Each ramp is the bottom screen's twelve
+  bands, and a tall room's sky above is black, so climbing a room
+  climbs into the dark, and the view's scroll shows the light change.
+- **The series:** Game 1 black, Game 2 a dawn coming, Game 3 the dawn
+  failing, Game 4 colour. Black at Game 3's end now means something.
+
+**How.** Every room already had its own 32-band sky in ROM, but a
+drawing block (four versions of a playfield, which rooms share) held
+one, so rooms that shared a block had to share a sky. Now a block
+holds a sky for each version, 32 bytes each, a page and a half on,
+and the sky pointer's low byte is the version's PF1 pointer's (RoomPtrs
+stores it twice): no new code in bank 0. The skies come from
+`DAWN` and `stage_of` in `tools/genroom.py`, for the game only (the
+prototypes keep each room's own). A block's skies run to its end, so
+the block a drawing bank ends on costs the most; bank 2 now ends on
+the block with the fewest versions (rooms 10 and 13). Bank 2 has 16
+bytes left, bank 3 106.
+
+**Readability.** Lumas 0-8, as Game 2's; A stays the platforms' (#27).
+As in Game 2, Stella's luma (8) meets the brightest bands at the
+horizon; colour tells her apart, and the last stages' skies are dark.
+
+### The teases (proposed, for the author)
+
+Game 1 ends with the next game's newcomer under the run's number: the
+blue square, Marcus (#15). Game 2 ends without one. Its last picture
+carries straight on into Game 3's opening, but nothing on its score
+screen points forward. A pattern for all three, each under the number:
+
+- **Game 1:** the blue square (Marcus), breathing. Done.
+- **Game 2:** a small dot that is there every other frame: Flicker,
+  Game 3's newcomer, whose nature is the flicker. About 20 bytes in
+  Game 2's bank 1, which has 10, so a few bytes found elsewhere, and a
+  release candidate 3.
+- **Game 3:** a sliver of colour: a few bands of a real hue under the
+  number on the closing screen, the first colour in the series that
+  belongs to nobody (#27), and Game 4's world. The closing screen is
+  still to build, in bank 7's 429 bytes.
+
+The tall room was the other candidate for Game 2's tease. Flicker is
+the stronger one: each game's tease is then the next thing that
+arrives (a friend, a friend, then the light).

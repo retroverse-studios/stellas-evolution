@@ -130,7 +130,12 @@ rooms' boxes, so the rules run in the bank their room is in. Banks 2
 and 3 do the same for the drawing: each holds the drawing loop and
 five rooms' pictures. Banks 5 to 7 hold the narration, the same code
 in each with the pages in order; bank 7 also holds the sound and the
-choices, with 436 bytes left for the closing screen. Bank 0 has 3.
+choices, with 429 bytes left for the closing screen. Bank 0 has 3.
+
+**The sky** (decision #91): Game 2's dawn, faltering. The opening has
+Game 2's last sky, band for band; the light holds for three stages,
+then pulls back towards the horizon stage by stage, until the last is
+nearly black. Each version of a drawing block has its own sky now.
 
 Not yet: a wordmark and the closing screen.
 
