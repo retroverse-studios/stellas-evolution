@@ -692,7 +692,7 @@ class Checks:
 # ---------------------------------------------------------------------
 # What must be true.
 # ---------------------------------------------------------------------
-STATES = ("TITLE", "PLAY", "STORY", "WAKE", "DONE", "LOAD", "OPEN", "SCORE")
+STATES = ("TITLE", "PLAY", "STORY", "WAKE", "DONE", "LOAD", "OPEN", "SCORE", "MENU")
 
 
 def ram_top(asm_path):
@@ -1229,6 +1229,97 @@ def the_music(rom, sym, c):
     a = step()
     c.that("the narration is silent", r.r("State") == S["STORY"] and a[4] == a[5] == 0, f"{a}")
 
+def the_choices(rom, sym, c):
+    """Decision #90: the choices page. The stick on the title opens it;
+    up and down choose a row, left and right change it; fire begins.
+    The sound off is silence in play; the clock follows the switch or,
+    chosen, the other way; just reading pages through the narration
+    alone and comes back to the title; RESET keeps every choice; and
+    every frame, on the page and leaving it, is 262 lines."""
+    S = {name: sym[f"STATE_{name}"] for name in STATES}
+    CH = {k: sym[f"CH_{k}"] for k in ("QUIET", "CLOCK", "READ")}
+    r = Run(rom, sym)
+    settle(r, 20)
+    press(r, stick0="D")
+    c.that("the stick on the title opens the choices", r.r("State") == S["MENU"]
+           and r.r("MenuCur") == 2, f"State {r.r('State')}, row {r.r('MenuCur')}")
+    rows = [r.r("SkyGrad", 7 - i) for i in range(8)]
+    want = [sym[k] for k in ("MROW_T0", "MROW_T1", "MROW_T2", "MROW_T0", "MROW_BLANK", "MROW_GAME",
+                             "MROW_SOUND", "MROW_CLOCK")]
+    c.that("the page: CHOICES. NOBODY MENTIONED CHOICES., then the game, the sound, the clock",
+           rows == want, f"{rows}")
+    games = []
+    for _ in range(5):
+        press(r, stick0="R")
+        games.append((r.r("Mode") & 0xC0, bool(r.r("Choices") & CH["READ"]), r.r("Active2")))
+    c.that("right steps the game: two players, endless one, endless two, just reading, one player",
+           games == [(0x40, False, 1), (0x80, False, 0xFF), (0xC0, False, 1), (0, True, 0xFF),
+                     (0, False, 0xFF)], f"{games}")
+    press(r, stick0="L")
+    c.that("left steps back, round to just reading", r.r("Choices") & CH["READ"], f"{r.r('Choices'):02X}")
+    press(r, stick0="R")
+    press(r, stick0="D")
+    press(r, stick0="R")
+    press(r, stick0="D")
+    press(r, stick0="D")
+    press(r, stick0="R")
+    c.that("down to the sound and the clock, and right turns each",
+           r.r("MenuCur") == 0 and r.r("Choices") == CH["QUIET"] | CH["CLOCK"]
+           and r.r("SkyGrad", 1) == sym["MROW_SOUND"] + 1 and r.r("SkyGrad", 0) == sym["MROW_CLOCK"] + 1,
+           f"row {r.r('MenuCur')}, choices {r.r('Choices'):02X}")
+    press(r, reset=True)
+    settle(r, 5)
+    c.that("RESET keeps the choices (as it keeps the game)",
+           r.r("State") == S["TITLE"] and r.r("Choices") == CH["QUIET"] | CH["CLOCK"])
+    press(r, stick0="U")
+    press(r, fire0=True)
+    c.that("fire on the choices begins: the waking", r.r("State") == S["WAKE"], f"State {r.r('State')}")
+    vols = []
+    for _ in range(900):
+        if r.r("State") == S["PLAY"]:
+            break
+        press(r, fire0=True)
+    c.that("the clock chosen the other way: switch B, the floor is timed", r.r("TimerSec") < 0x80,
+           f"TimerSec {r.r('TimerSec'):02X}")
+    for _ in range(200):
+        r.m.tia_log = []
+        r.step_frame(fire0=(len(vols) % 40 == 0), stick0="R")
+        vols += [v for _, reg, v in r.m.tia_log if reg in (0x19, 0x1A)]
+        r.m.tia_log = None
+    c.that("the sound off: play writes no volume but 0", vols and not any(v & 15 for v in vols),
+           f"{sorted(set(vols))}")
+    lines = list(r.lines)
+    press(r, reset=True)
+    settle(r, 5)
+    press(r, stick0="D")
+    press(r, stick0="L")                        # one player -> just reading
+    press(r, fire0=True)
+    pages = []
+    for i in range(sym["NUM_FLOORS"] + 1):
+        pages.append((r.r("State"), r.r("FloorSeq")))
+        if i < sym["NUM_FLOORS"]:
+            press(r, fire0=True)
+    c.that("just reading: the narration's pages in turn, then the title, and no floor",
+           pages == [(S["STORY"], n) for n in range(1, sym["NUM_FLOORS"] + 1)] + [(S["TITLE"], sym["NUM_FLOORS"])]
+           and S["PLAY"] not in [b for a, b, n, rs in r.frames[-40:]], f"{pages}")
+    press(r, select=True)
+    c.that("SELECT on the title: one of the four games, not just reading",
+           not r.r("Choices") & CH["READ"] and r.r("Mode") & 0xC0 == 0x40, f"{r.r('Choices'):02X}")
+    press(r, stick0="D")
+    press(r, stick0="D")
+    press(r, stick0="D")
+    press(r, stick0="L")                        # the clock back with the switch
+    press(r, fire0=True)
+    for _ in range(900):
+        if r.r("State") == S["PLAY"]:
+            break
+        press(r, fire0=True)
+    c.that("the clock with the switch: switch B, untimed", r.r("TimerSec") == 0xFF,
+           f"TimerSec {r.r('TimerSec'):02X}")
+    bad = [(a, b, n) for a, b, n, rs in r.frames if n != 262 and not rs]
+    c.that("the choices, just reading and leaving them: every frame 262 lines", not bad, f"{bad[:6]}")
+
+
 def clock_runs_out(r, sym, c):
     """A timed floor whose clock reaches zero starts over: through
     STATE_LOAD, so the reload runs in the next frame's vblank."""
@@ -1268,7 +1359,12 @@ def soak(r, frames, seed, sym, each=None):
         b0, b1 = q.random() < 0.3, q.random() < 0.3
         timed = q.random() < 0.3
         for _ in range(n):
-            r.step_frame(s0, b0 and q.random() < 0.5, s1, b1 and q.random() < 0.5, timed=timed)
+            # no stick on the title or the choices: the choices would
+            # change the game under the checks that count players (the
+            # choices have their own, the_choices)
+            menu = r.r("State") in (sym["STATE_TITLE"], sym.get("STATE_MENU", -1))
+            r.step_frame("" if menu else s0, b0 and q.random() < 0.5, "" if menu else s1,
+                         b1 and q.random() < 0.5, timed=timed)
             if each:
                 each()
         f += n
@@ -1567,6 +1663,8 @@ def main():
         the_meeting(rom, sym, c)
     if "Lament" in sym:
         the_music(rom, sym, c)
+    if "MenuFrame" in sym:
+        the_choices(rom, sym, c)
     soak(r, args.frames - args.frames // 2, 2, sym, duo)
     c.that("two players never hold the same character", seen["clash"] == 0 and seen["two"] > 0,
            f"{seen['clash']} of {seen['two']} play frames")
@@ -1593,7 +1691,7 @@ def main():
     steady = [(a, n) for a, b, n, rs in r.frames if a == b and not rs]
     turns = [(a, b, n) for a, b, n, rs in r.frames if a != b and not rs]
     play = [n for a, n in steady if names.get(a) in ("PLAY", "DONE", "WAKE")]
-    annex = [n for a, n in steady if names.get(a) in ("TITLE", "STORY")]
+    annex = [n for a, n in steady if names.get(a) in ("TITLE", "STORY", "MENU")]
     long_play = sum(1 for n in play if n != 262)
     c.that("every play frame is 262 lines", long_play == 0,
            f"{long_play} of {len(play)} ({100 * long_play / max(1, len(play)):.1f}%) are "

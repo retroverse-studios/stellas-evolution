@@ -4856,3 +4856,113 @@ The drafts are a model of the TIA, not an emulation. The notes and the
 rhythm are right. The buzz of a real chip and a television's speaker
 are for Stella and hardware.
 
+
+## 90. The Menu Grows With the Cartridge, and Notices
+
+**Status:** DECIDED (2026-12-01). Game 2's menu is built. Game 3's is
+next.
+
+**Question:** Many people play these games on emulators, where the
+console's switches are keys few people know. Should Games 2 and 3 have
+a simple menu on the title (sound, just reading the narration, and so
+on)? Should Game 1 get one too, for consistency? The author's rule:
+the cartridge's size is the only limit. If 4K can't fit something,
+that is fine; it should not be left out for a reason of style.
+
+**This revisits #22.** #22 already set the growth: Game 1 switches,
+Game 2 a title screen still driven by switches, Game 3 the first menu
+you move through, Game 4 full settings. It kept Game 1 to switches
+partly for the look of a 4K game. The reason now is only room: Game 1
+has 13 bytes free, and a menu needs hundreds. So Game 1 has no menu
+because 4K had no room for one, which is the story the series tells.
+
+### What each game gets
+
+- **Game 1:** the switches. Its manual gets the settings table and the
+  story section (below).
+- **Game 2:** a small menu, "the choices": push the stick on the title.
+  Three rows: the game (one player, two players, endless with one,
+  endless with two, or just reading), the sound (on or off), and the
+  clock (as the left difficulty switch has it, or the other way). Fire
+  begins. The switches still work, and RESET keeps every choice, as it
+  keeps the game.
+- **Game 3:** a larger menu, with what Game 3 has to offer. To build.
+- **Game 4:** full settings.
+
+### The menu notices
+
+The menus break the fourth wall, once a game, as the eyes did (#23):
+the characters notice the menu the way they notice the world growing.
+Rules: one line a game; a character's thought, never a wink about the
+people who made it; and #21 still holds (thoughts, not instructions).
+Game 1 says nothing. It has no menu, and its silence sets up the rest.
+
+- **Game 2:** CHOICES. NOBODY MENTIONED CHOICES. (the author's pick)
+- **Game 3 (draft):** THE MENU HAS GROWN. SO HAS EVERYONE ELSE.
+- **Game 4 (draft):** ALL OF IT CAN BE SET NOW. EVEN THE QUIET.
+
+The line sits on the menu page itself, above the rows. The manual says
+it plainly: the menu grows from game to game as the cartridge does.
+
+### Just reading
+
+The author's idea: the narration screens almost tell the story on
+their own, so there should be a way to read them as one.
+
+- **Every manual gets a section of the narration in order,** inside
+  the spoilers, since it gives the story away.
+- **Games 2 and 3 can just read:** a choice on the menu pages through
+  the narration, fire for the next page, and comes back to the title
+  after the last. No floor is played.
+- **Game 1:** the manual only.
+- **Game 4, later:** perhaps revisiting the earlier games, or memories
+  (short scenes from them). Parked.
+
+### The eyes
+
+#23 stands: no narration about the eyes. Game 2's manual gets #23's one
+quiet line, "They can see each other now."
+
+### How Game 2's is built
+
+- **The page is put together each frame.** `MenuKernel` draws eight
+  rows: the thought (CHOICES. twice is one row), a gap, and the three
+  settings. Before each row it points the six playfield planes at that
+  row's pieces. `tools/gentext.py` draws each of the 13 rows once and
+  keeps each five-line piece of a plane only once, 300 bytes in all.
+  The pieces sit in bank 1's last page, so one high byte serves every
+  pointer. The first plane is only ever blank or the marker (every
+  row's first letter is blank), so the marked row costs nothing to
+  draw.
+- **RAM:** one byte, `Choices` ($F7): the sound off, the clock the
+  other way, just reading. It rides through RESET in Y beside Mode's
+  two bits. The stick's last state, the chosen row and the kernel's
+  row use physics scratch, unused on the title.
+- **Bank 0:** 14 bytes (Choices from Y, RESET keeping it, and the
+  clock read as the switch or the other way). 1 byte is left.
+- **Bank 1:** the menu's code and rows. It was paid for by one frame
+  top for the four bank 1 screens, one fire handler for the title and
+  the menu, and two small tables in the last bytes after the rows.
+  10 bytes are left.
+- **Changing screens.** Each bank 1 screen's last lines go straight to
+  the next screen. Every cycle there writes the next VSYNC later, and
+  going through the shared dispatcher made the title's last frame
+  before the waking 263 lines. The narration's way out to the next
+  floor had about two cycles to spare: the first try at a way back to
+  the title after just reading cost five and made a frame in twelve
+  263 lines; a branch on the carry of the compare already there costs
+  two. The shared frame top calls in with VSYNC already written, so
+  its first WSYNC comes six cycles later; the screens bank 0 hands
+  over (title, narration, score), whose VSYNC can come at cycle 69,
+  sync that line themselves.
+- **The soak** (random input) no longer pushes the stick on the title
+  or the choices: the choices changed the game under the checks that
+  count players. The choices have their own checks.
+- **Checks:** 13 new ones in `tools/headless.py` (`the_choices`): the
+  stick opens the page; its rows; the game's five steps and back; the
+  sound and clock rows; RESET keeps the choices; fire begins; the
+  clock either way; the sound off in play; just reading pages 1 to 11
+  and returns to the title with no floor; SELECT leaves just reading;
+  and every frame is 262 lines. `tools/check_levels.py` now leaves
+  local labels out of its table bounds: a bank 1 local label had
+  landed inside a bank 0 table's range.

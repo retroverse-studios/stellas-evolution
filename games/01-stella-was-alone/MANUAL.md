@@ -241,16 +241,19 @@ With the switch at B there is no limit at all.
 
 ---
 
-## CONSOLE SWITCHES
+## SETTINGS AND SWITCHES
 
-| Switch | Effect |
-|---|---|
-| SELECT (title screen) | Choose the story game (a black sky) or the endless game (an ember sky) |
-| SELECT (during play) | Start the room over |
-| RESET | Return to the title screen |
-| LEFT DIFFICULTY → A | A one-minute clock on each room of the story game |
-| LEFT DIFFICULTY → B | No clock |
-| RIGHT DIFFICULTY, COLOR / B-W | Not used |
+Every setting is a console switch. There is no menu: 4,096 bytes held
+the game and had no room for one. On a console the switches are under
+your hand. On an emulator they are keys, and these are Stella's.
+
+| Setting | Console switch | In Stella |
+|---|---|---|
+| Which game | SELECT, on the title: the story game (a black sky) or the endless game (an ember sky) | F1 |
+| Start the room over | SELECT, during play | F1 |
+| Back to the title | RESET | F2 |
+| The clock | LEFT DIFFICULTY: A, a one-minute clock on each room of the story game; B, no clock | F5 (A), F6 (B) |
+| Not used | RIGHT DIFFICULTY, COLOR / B-W | |
 
 The rooms are grey and the shapes are red and green, so the game plays
 on a black-and-white set. Alex is always the brighter of the two shapes,
@@ -300,7 +303,7 @@ The whole game is open: the source, the tools, the design documents, and a recor
 
 Everything after this page gives the game away.
 
-Behind the Design explains what the cartridge does that it never tells you: what changes when the world turns over, what happens on the title screen after the ending, and why. The Walkthrough is every room's answer, both ways up.
+Behind the Design explains what the cartridge does that it never tells you: what changes when the world turns over, what happens on the title screen after the ending, and why. Stella's Thoughts is the story in her words, in order. The Walkthrough is every room's answer, both ways up.
 
 Play first if you would like to find these things yourself. Read on if you would rather know. Both are good ways to meet a game, and the second is not cheating. Some of the best moments here are easy to miss, and a moment you never found is one you never had.
 
@@ -350,6 +353,22 @@ The endless game always uses the first set of lights. Its clock falls to twelve 
 ### Four kilobytes
 
 “Four kilobytes of existence, though she did not have words for that yet” is literally true. The cartridge is 4,096 bytes and there is no extra memory to switch in. All of this fits, with 29 bytes to spare.
+
+</details>
+
+<details>
+<summary><strong>Stella's Thoughts</strong> (the story in her words, open to read)</summary>
+
+Now and then, between rooms, Stella thinks. Read in order, her
+thoughts are the story of the game.
+
+| When | Stella thinks |
+|---|---|
+| Before room 1 | STELLA WAS ALONE. |
+| Before room 2 | THERE HAD TO BE MORE |
+| Before room 3 | AND THEN THERE WERE TWO. |
+| Before room 6 | TOGETHER, THOUGH... |
+| After room 10, and again at the very end | THE WORLD SHIFTED. CHANGED. |
 
 </details>
 

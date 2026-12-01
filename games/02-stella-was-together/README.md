@@ -11,6 +11,27 @@ puzzles, and a spatial toolkit that grows across the game.
 - **Spatial ladder (decision #18):** **wrap → portal → world-swap**, wrap always-on.
   Acts: 1 = wrap, 2 = portal, 3 = world-swap, 4 = finale (composes them).
 
+## Status (2026-12-01): the choices, for release candidate 3
+
+- **The choices** (decision #90): push the joystick on the title for
+  the series' first menu. The game (one player, two players, endless
+  with one or two, or JUST READ), the sound on or off, and the clock
+  (as the left difficulty switch has it, or the other way). Fire
+  begins. The switches still work, and RESET keeps every choice.
+- **The menu notices:** CHOICES. NOBODY MENTIONED CHOICES. sits above
+  the rows, a thought of Stella's, as Game 3's and 4's menus will
+  have theirs.
+- **JUST READ** pages through Stella's eleven thoughts and returns to
+  the title, with no floor played. The manual has them in order too,
+  in the spoilers.
+- **Room:** bank 0 has 1 byte free, bank 1 10.
+- **Checks:** 13 new ones (`the_choices` in `tools/headless.py`).
+- **Not yet released:** the series page still offers rc2. rc3 is this
+  build once it has been played.
+- **Keys in Stella:** F2 resets (Fn+F2 on a Mac laptop), F1 is SELECT,
+  F5 and F6 the left difficulty switch. Push the joystick on the title
+  for the choices.
+
 ## Status (2026-11-29): release candidate 2, the tower turned over
 
 - **v1.0-rc2** is on the series page:

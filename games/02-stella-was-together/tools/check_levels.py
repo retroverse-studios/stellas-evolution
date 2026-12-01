@@ -147,8 +147,12 @@ def load(bin_path, sym_path, asm_path):
         bank (FloorSkyTbl lives in bank 1, beside SkyJob)."""
         base = syms[name]
         mine = name in bank1
+        # Local labels ("51.loop") are left out: their scope number
+        # doesn't say which bank they are in, and a table ends at the
+        # next global label, never at a subroutine's inner one.
         nxt = [a for n, a in syms.items()
-               if (n in bank1) == mine and 0xF000 <= a and a > base]
+               if "." not in n and (n in bank1) == mine
+               and 0xF000 <= a and a > base]
         return min(nxt) - base if nxt else 0x1000
 
     def need(name, count, why):

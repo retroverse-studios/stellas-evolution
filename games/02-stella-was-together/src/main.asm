@@ -91,6 +91,7 @@ STATE_DONE  = 4         ; floor complete: the beat before the narration
 STATE_LOAD  = 5         ; one frame: load floor FloorSeq, then PLAY
 STATE_OPEN  = 6         ; one frame: set up the opening, then WAKE
 STATE_SCORE = 7         ; the run's numbers (annex), fire for the title
+STATE_MENU  = 8         ; the choices (annex, decision #90)
                         ; (both do their setup inside a frame's vblank,
                         ; so a screen change is a 262-line frame too)
                         ; (game kernel — decision #26's closing image is
@@ -116,6 +117,14 @@ JOB_WAKEPOST  = 2
 JOB_SOUND     = 3
 JOB_NEXTFLOOR = 4       ; endless: count the floor, draw the next one
 JOB_SKY       = 5       ; BuildSky: paint the 12-band sky (SkyJob)
+
+; The choices (decision #90), bits of Choices. They ride through a
+; console RESET in Y beside Mode's two (KeepReset), so they sit clear
+; of bits 7 and 6.
+CH_QUIET    = $20       ; the sound off
+CH_CLOCK    = $10       ; the clock the other way from the left
+                        ; difficulty switch (the switch still works)
+CH_READ     = $08       ; just read: the narration, page after page
 
 ; THE WORLD IS GREYSCALE; COLOUR MEANS AGENCY (decision #27).
 ; Hue 0 is the neutral ramp, so every hue on screen belongs to
@@ -359,6 +368,12 @@ RunLo       = WakePhase ; ...and low: the opening's phase byte, dead
 Mode        ds 1        ; bit 7 endless, bit 6 two players (the title's
                         ; SELECT, kept across RESET), bits 5-0 floors
                         ; survived in the endless game (capped at 63)
+Choices     ds 1        ; the choices page's settings (CH_*), kept
+                        ; across RESET as Mode is (decision #90)
+MenuPrev    = RV        ; the choices: the stick last frame (SWCHA's
+MenuCur     = BoxIdx    ; high nibble) and the row chosen, 0-2, and the
+MenuRow     = NewX      ; kernel's row. Physics scratch, dead on the
+                        ; title and the choices
 SkyDim      = LV        ; BuildSky's working copy of it. LV is physics
                         ; scratch, and BuildSky never runs inside physics
 
@@ -421,6 +436,9 @@ Bank0Init:
         tya
         and #$C0        ; the choice, not the count
         sta Mode
+        tya
+        and #CH_QUIET|CH_CLOCK|CH_READ
+        sta Choices     ; and the choices page's (decision #90)
         jsr SetPlayers  ; Active2 from Mode's bit 6
 
         lda #$80
@@ -507,7 +525,10 @@ Bank0Entry:
         lda SWCHB       ; console RESET returns to the title
         lsr
         bcs .noReset
-        ldy Mode
+        lda Mode        ; keeping the game and the choices (as the
+        and #$C0        ; annex's KeepReset)
+        ora Choices
+        tay
         jmp WarmStart
 .noReset:
         lda State
@@ -769,9 +790,12 @@ LoadFloor:
 
         lda Mode                ; the endless game is always timed,
         bmi .endless            ; and tighter every floor
-        lda SWCHB               ; left difficulty A arms the clock (#22:
-        and #$40                ; switch-driven, no menu). Sampled here
-        beq .untimed            ; so a mid-floor flip doesn't reset it.
+        lda Choices             ; left difficulty A arms the clock (#22),
+        asl                     ; or B does, if the choices say so (#90).
+        asl                     ; Sampled here so a mid-floor flip
+        eor SWCHB               ; doesn't reset it.
+        and #$40
+        beq .untimed
         lda #45                 ; 45 seconds: G1's endless opening,
         bne .setClock           ; which is where a player meets a clock.
 .untimed:                       ; Untimed is $FF: bit 7 tells ClockTick
@@ -3430,9 +3454,8 @@ Bank1Entry:
 
 ; ---------------------------------------------------------------
 ; TitleFrame: the title's whole frame, in the annex. The dusk
-; gradient, the big mark, the game's one word beneath, fire to start
-; (no menu — decision #22). Behaviour-identical to the bank-0
-; original; only the bank changed.
+; gradient, the big mark, the game's one word beneath, fire to start.
+; The stick, pushed any way, opens the choices (decision #90).
 ; ---------------------------------------------------------------
 
 TitleFrame:
@@ -3440,20 +3463,8 @@ TitleFrame:
         lda #2
         sta VBLANK
         sta VSYNC
-        sta WSYNC
-        sta WSYNC
-        sta WSYNC
-        lda #0
-        sta VSYNC
-        lda #49
-        sta TIM64T
-        inc FrameCtr
-        lda SWCHB               ; console RESET (cold start, as bank 0)
-        lsr
-        bcs .noReset
-        ldy Mode
-        jmp WarmStart
-.noReset:
+        sta WSYNC               ; (entered from bank 0, VSYNC late)
+        jsr FrameTop2           ; VSYNC's lines, the timer, RESET
         lda #TITLE_SKY          ; the dusk gradient, banded (the annex
         bit Mode                ; has its own copy of GradOfs — the
         bpl .dusk               ; two banks can't read each other's
@@ -3483,6 +3494,9 @@ TitleFrame:
         and #$C0
         sta Mode
         jsr SetPlayers1
+        lda Choices             ; one of the four games: not just reading
+        and #~CH_READ & $FF
+        sta Choices
         jmp .selDone
 .selUp:
         lda #$80
@@ -3510,35 +3524,19 @@ TitleFrame:
         jsr SetHorizPos1
         sta WSYNC
         sta HMOVE
-        lda INPT4               ; fire: begin (at the waking opening)
-        and #$80
-        bne .release
-        bit FirePrev
-        bpl .inputDone
-        lda #0
-        sta FirePrev
-        sta RunHi               ; a fresh run: the clock and the count
-        lda Mode                ; (the story zeroes RunLo after the
-        and #$C0                ; opening, whose phase byte it is)
-        sta Mode
-        bmi .endless
-        lda #0
-        sta FloorSeq            ; start at the first floor,
-        sta Flip                ; the right way up
-        lda #STATE_OPEN         ; bank 0 sets the opening up next frame
-        bne .begin
-.endless:
-        lda #0                  ; the endless game skips the opening
-        sta RunLo               ; and the narration: a floor at random,
-        jsr PickFloor           ; loaded by bank 0 next frame
-        lda #STATE_LOAD
-.begin:
+        lda SWCHA               ; the stick, a fresh push any way: the
+        and #$F0                ; choices (decision #90)
+        tax
+        eor #$F0
+        and MenuPrev
+        stx MenuPrev
+        beq .noMenu
+        lda #2                  ; the top row (rows count down)
+        sta MenuCur
+        lda #STATE_MENU
         sta State
-        jmp .inputDone
-.release:
-        lda #$80
-        sta FirePrev
-.inputDone:
+.noMenu:
+        jsr FireBegins          ; fire: begin (at the waking opening)
 .wv:
         bit TIMINT
         bpl .wv
@@ -3548,12 +3546,102 @@ TitleFrame:
         sta CTRLPF              ; asymmetric playfield for the logo
         jsr TitleKernel
         jsr AnnexOverscan
-        lda State
-        cmp #STATE_TITLE
-        bne .toWake
-        jmp TitleFrame
+        lda State               ; the next frame's, straight there: each
+        bne .toWake             ; cycle here is one later that its VSYNC
+        jmp TitleFrame          ; is written
 .toWake:
+        cmp #STATE_LOAD
+        bcs .notStory
+        jmp StoryFrame          ; just reading
+.notStory:
+        cmp #STATE_MENU
+        bne .bank0
+        jmp MenuFrame
+.bank0:
         jmp GoBank0             ; fire was pressed: to bank 0's wake
+
+; ---------------------------------------------------------------
+; BeginGame: fire on the title or the choices. A fresh run: the clock
+; and the count (the story zeroes RunLo after the opening, whose phase
+; byte it is), then the waking opening, a random floor for the
+; endless game, or, just reading, the narration from its first page.
+; ---------------------------------------------------------------
+
+FireBegins:                     ; a fresh press of fire: BeginGame
+        SUBROUTINE
+        lda INPT4
+        bmi .release
+        bit FirePrev
+        bpl .done
+        jmp BeginGame
+.release:
+        lda #$80
+        sta FirePrev
+.done:
+        rts
+
+BeginGame:
+        SUBROUTINE
+        lda #0
+        sta FirePrev
+        sta RunHi
+        sta Flip                ; the right way up
+        lda Choices
+        and #CH_READ
+        beq .play
+        lda #1                  ; after floor 1, screen 1
+        sta FloorSeq
+        lda #STATE_STORY
+        bne .begin
+.play:
+        lda Mode
+        and #$C0
+        sta Mode
+        bmi .endless
+        lda #0
+        sta FloorSeq            ; start at the first floor
+        lda #STATE_OPEN         ; bank 0 sets the opening up next frame
+        bne .begin
+.endless:
+        lda #0                  ; the endless game skips the opening
+        sta RunLo               ; and the narration: a floor at random,
+        jsr PickFloor           ; loaded by bank 0 next frame
+        lda #STATE_LOAD
+.begin:
+        sta State
+        rts
+
+; FrameTop1: the annex frames' VSYNC lines, the vertical blank's
+; timer and the frame count, and console RESET. VSYNC is written
+; before the jsr, so its first WSYNC comes six cycles later than
+; inline: the choices use it (the title hands over early in a line).
+; The title, the narration and the score sync their first line
+; themselves and call FrameTop2: bank 0 hands them over with VSYNC
+; late in its line (cycle 69 into the narration), and the jsr's six
+; cycles pushed that WSYNC into the next line, a 263-line frame.
+FrameTop1:
+        sta WSYNC
+FrameTop2:                      ; (the first line synced by the caller:
+        sta WSYNC               ; the screens bank 0 hands over, whose
+        sta WSYNC               ; VSYNC can come late in its line)
+        lda #0
+        sta VSYNC
+        lda #49
+        sta TIM64T
+        inc FrameCtr
+        lda SWCHB
+        lsr
+        bcc KeepReset
+        rts
+
+; KeepReset: console RESET from the annex. Mode's game and the
+; choices ride through the cold start in Y (Bank0Init).
+KeepReset:
+        lda Mode
+        and #$C0
+        ora Choices
+        tay
+        jmp WarmStart
 
 ; ---------------------------------------------------------------
 ; StoryFrame: the narration state, held until fire — then back to
@@ -3567,20 +3655,8 @@ StoryFrame:
         lda #2
         sta VBLANK
         sta VSYNC
-        sta WSYNC
-        sta WSYNC
-        sta WSYNC
-        lda #0
-        sta VSYNC
-        lda #49
-        sta TIM64T
-        inc FrameCtr
-        lda SWCHB               ; console RESET returns to the title
-        lsr
-        bcs .noReset
-        ldy Mode
-        jmp WarmStart           ; this bank's own copy: maps bank 0
-.noReset:
+        sta WSYNC               ; (entered from bank 0, VSYNC late)
+        jsr FrameTop2           ; VSYNC's lines, the timer, RESET
         lda FloorSeq            ; after floor n, screen n (bank 0 has
         jsr LoadStory1          ; already counted it); re-point TPtr
                                 ; every frame
@@ -3594,10 +3670,23 @@ StoryFrame:
         lda FloorSeq            ; the last narration leads to the title
         cmp #NUM_FLOORS
         bcs .toTitle
+        lda Choices             ; just reading (decision #90): the next
+        and #CH_READ            ; page, no floor between
+        beq .load
+        inc FloorSeq
+        jmp .inputDone
+.load:
         lda #STATE_LOAD         ; bank 0 loads the floor next frame
         sta State
         jmp .inputDone
 .toTitle:
+        lda Choices             ; just reading: the end of the words is
+        and #CH_READ            ; the title again
+        beq .played
+        lda #STATE_TITLE
+        sta State
+        jmp .inputDone
+.played:
         bit Flip                ; the first time through, the world
         bvc .turn               ; turns over instead (below)
         lda #60                 ; the run's time, a beat before fire
@@ -3625,11 +3714,14 @@ StoryFrame:
                                 ; cost a line (every narration frame
                                 ; was 263)
         beq StoryFrame
+        bcc .title              ; below it, the title: just reading ends
         cmp #STATE_SCORE        ; the last narration gives way to the
         bne .toBank0            ; score: same bank, straight there. Via
         jmp ScoreFrame          ; bank 0's handover its VSYNC fell past
 .toBank0:                       ; cycle 42, and the frame ran 263
-        jmp GoBank0
+        jmp GoBank0             ; (two cycles more than before the
+.title:                         ; choices; five were too many)
+        jmp TitleFrame
 .turn:                          ; the last narration, the first time:
         lda #$7F                ; the world turns over and the floors
         sta Flip                ; come again, as Game 1's rooms do (the
@@ -3654,20 +3746,8 @@ ScoreFrame:
         lda #2
         sta VBLANK
         sta VSYNC
-        sta WSYNC
-        sta WSYNC
-        sta WSYNC
-        lda #0
-        sta VSYNC
-        lda #49
-        sta TIM64T
-        inc FrameCtr
-        lda SWCHB               ; console RESET returns to the title
-        lsr
-        bcs .noReset
-        ldy Mode
-        jmp WarmStart
-.noReset:
+        sta WSYNC               ; (entered from bank 0, VSYNC late)
+        jsr FrameTop2           ; VSYNC's lines, the timer, RESET
         ; --- the six glyphs, into SkyGrad+0..5 (the title rebuilds it)
         lda RunLo               ; seconds, capped at 999
         sta CY
@@ -4369,6 +4449,13 @@ UpdateSound:                    ; JOB_SOUND, in the annex since
         SUBROUTINE              ; decision #51: RAM and TIA only
         lda #0
         sta AUDV1               ; channel 1 speaks only when told to
+        lda Choices             ; the sound off (decision #90): both
+        and #CH_QUIET           ; voices quiet, nothing counted
+        beq .on
+        lda #0
+        sta AUDV0
+        jmp GoBackBank0
+.on:
         lda State
         cmp #STATE_PLAY
         bne .effects
@@ -4804,8 +4891,250 @@ SetHorizPos1:
         sta RESP0,x
         rts
 
+; ---------------------------------------------------------------
+; MenuFrame: the choices (decision #90), Game 2's small menu and the
+; series' first. White text on black, as the narration: a thought,
+; then three rows, the chosen one marked. Up and down choose a row,
+; left and right change it, up from the top row is the title again,
+; fire begins, as on the title.
+;   the game:  1 PLAYER, 2 PLAYERS, ENDLESS 1, ENDLESS 2 (SELECT's
+;              four, Mode), or JUST READ: the narration alone
+;   the sound: on or off
+;   the clock: as the left difficulty switch has it, or the other way
+;              (the endless game is always timed, and says so)
+; ---------------------------------------------------------------
+
+MENU_ROWS   = 8         ; the thought, a gap, the three settings
+MENU_TOP    = (192 - MENU_ROWS * 12) / 2
+
+MenuFrame:
+        SUBROUTINE
+        lda #2
+        sta VBLANK
+        sta VSYNC
+        jsr FrameTop1           ; VSYNC's lines, the timer, RESET
+        lda SWCHA               ; the stick: a fresh push
+        and #$F0
+        tax
+        eor #$F0
+        and MenuPrev
+        stx MenuPrev
+        asl                     ; right
+        bcs .right
+        asl                     ; left
+        bcs .left
+        asl                     ; down
+        bcs .down
+        asl                     ; up
+        bcc .stickDone
+        lda MenuCur             ; (rows count down: 2 the game, 1 the
+        cmp #2                  ; sound, 0 the clock)
+        bcs .stickDone
+        inc MenuCur
+        bne .stickDone
+.down:
+        lda MenuCur
+        beq .stickDone
+        dec MenuCur
+        bpl .stickDone
+.right:
+        ldx #1
+        bne .change
+.left:
+        ldx #4                  ; back one, of five
+.change:
+        lda MenuCur
+        cmp #2
+        beq .game
+        lsr                     ; row 1: C set, the sound; row 0: the clock
+        lda #CH_QUIET
+        bcs .flip
+        lda #CH_CLOCK
+.flip:
+        eor Choices
+        sta Choices
+        jmp .stickDone
+.game:
+        stx Temp
+        jsr GameNo
+        clc
+        adc Temp
+        cmp #5
+        bcc .wrapped
+        sbc #5
+.wrapped:
+        tay
+        lda Choices
+        and #~CH_READ & $FF
+        cpy #4
+        bne .notRead
+        ora #CH_READ
+        ldy #0                  ; just reading is one player's story
+.notRead:
+        sta Choices
+        lda GameMode,y
+        sta Mode
+        jsr SetPlayers1
+.stickDone:
+        jsr FireBegins
+        ; --- this frame's rows, into SkyGrad (the title rebuilds it),
+        ; the last first: the kernel counts down
+        ldx #3
+.thought:
+        lda Thought,x
+        sta SkyGrad+4,x
+        dex
+        bpl .thought
+        lda #MROW_BLANK
+        sta SkyGrad+3
+        jsr GameNo
+        clc
+        adc #MROW_GAME
+        sta SkyGrad+2
+        ldx #MROW_SOUND
+        lda Choices
+        and #CH_QUIET
+        beq .loud
+        inx
+.loud:
+        stx SkyGrad+1
+        ldx #MROW_CLOCK
+        lda Mode                ; the endless game: always timed
+        bmi .timed
+        lda Choices             ; else the switch, or the other way
+        asl
+        asl
+        eor SWCHB
+        and #$40
+        beq .untimed
+.timed:
+        inx
+.untimed:
+        stx SkyGrad+0
+        lda #>MenuP             ; the slices sit in one page
+        ldx #10
+.hi:
+        sta TPtr+1,x
+        dex
+        dex
+        bpl .hi
+.wv:
+        bit TIMINT
+        bpl .wv
+        lda #0
+        sta WSYNC
+        sta VBLANK
+        sta CTRLPF              ; asymmetric playfield for text
+        sta COLUBK
+        lda #COL_TEXT
+        sta COLUPF
+        jsr MenuKernel
+        jsr AnnexOverscan
+        lda State               ; the next frame's, straight there
+        cmp #STATE_MENU
+        bne .out
+        jmp MenuFrame
+.out:
+        cmp #STATE_LOAD
+        bcs .bank0
+        jmp StoryFrame          ; just reading
+.bank0:
+        jmp GoBank0             ; fire: to bank 0's wake
+
+; GameNo: A = which game, 0-4: Mode's four, or 4, just reading.
+GameNo:
+        lda Choices
+        and #CH_READ
+        beq .mode
+        lda #4
+        rts
+.mode:
+        lda Mode                ; bits 7 and 6, down to 1 and 0
+        asl
+        rol
+        rol
+        and #3
+        rts
+
+
+; MenuKernel: 192 lines (the playfield is clear: AnnexOverscan left
+; it so). MENU_ROWS rows of twelve lines, counted down in MenuRow: a
+; blank one that points the six planes at the row's slices (SkyGrad,x
+; = the row; MenuCur = the marked one, whose first letter is the
+; marker), a blank one, and five font lines drawn twice each with the
+; story kernel's feed (X counts the ten lines, Y is half of it).
+MenuKernel:
+        SUBROUTINE
+        ldx #MENU_ROWS - 1
+        stx MenuRow
+        ldx #MENU_TOP
+        jsr BlankLines1
+.row:
+        sta WSYNC               ; ---- blank: the row's pointers
+        ldx MenuRow
+        lda #0
+        sta PF0
+        sta PF1
+        sta PF2                 ; @11, before the first pixel
+        ldy SkyGrad,x
+        lda MenuO1,y
+        sta TPtr+2
+        lda MenuO2,y
+        sta TPtr+4
+        lda MenuO3,y
+        sta TPtr+6
+        lda MenuO4,y
+        sta TPtr+8
+        lda MenuO5,y
+        sta TPtr+10
+        lda #MENU_BLANK         ; the first letter: blank, or the marker
+        cpx MenuCur
+        bne .unmarked
+        lda #MENU_MARK
+.unmarked:
+        sta TPtr                ; @67
+        sta WSYNC               ; ---- blank
+        ldx #0
+        ldy #0
+.line:
+        sta WSYNC               ; ---- a font line
+        lda (TPtr),y
+        sta PF0
+        lda (TPtr+2),y
+        sta PF1
+        lda (TPtr+4),y
+        sta PF2
+        lda (TPtr+6),y
+        sta PF0
+        lda (TPtr+8),y
+        sta PF1
+        nop
+        lda (TPtr+10),y
+        sta PF2                 ; @50
+        inx
+        txa
+        lsr
+        tay
+        cpy #5
+        bne .line               ; @63
+        dec MenuRow
+        bpl .row                ; @70
+        sta WSYNC               ; ---- the rest blank
+        lda #0
+        sta PF0
+        sta PF1
+        sta PF2
+        ldx #192 - MENU_TOP - MENU_ROWS * 12 - 1
+        jmp BlankLines1
+
+
         include "text.inc"      ; every screen, including the title's
         include "storytab.inc"  ; LoadStory1's pointer tables
+        include "menu.inc"      ; the choices' rows, and their slices in
+                                ; the bank's last page
+; and two of the choices' tables, in the last bytes after them
+GameMode:   .byte $00, $40, $80, $C0
+Thought:    .byte MROW_T0, MROW_T2, MROW_T1, MROW_T0  ; counted down
 
 ; ---------------------------------------------------------------
 ; Bank 1 hotspots + vectors (identical to bank 0's: whichever bank is
@@ -4813,7 +5142,7 @@ SetHorizPos1:
 ; bank 0).
 ; ---------------------------------------------------------------
 
-        ECHO "bank 1 free:", [$FFF8 - *]d
+        ECHO "bank 1 free:", [MENU_FREE + $FFF8 - *]d
         ORG $1FF8
         RORG $FFF8
         .byte 0, 0              ; $1FF8/$1FF9: the hotspots

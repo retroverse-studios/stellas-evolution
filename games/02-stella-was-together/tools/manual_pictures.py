@@ -10,7 +10,7 @@ sky exactly right.)
 
     python3 tools/manual_pictures.py ROM SYM OUTDIR
 
-Writes title*.png, waking.png, the-cast.png, floor-NN-<name>.png (world
+Writes title*.png, choices.png, waking.png, the-cast.png, floor-NN-<name>.png (world
 A, and -b for world B on floors 7-11), story-*.png, clock-low.png and
 score*.png. Needs Pillow. Not part of `make`: see `make pictures`.
 """
@@ -74,6 +74,12 @@ def main():
     for name in ("title", "title-2p", "title-endless", "title-endless-2p"):
         shot(r, out, name)
         H.press(r, select=True)
+
+    # --- the choices (decision #90): the stick on the title
+    c = H.Run(rom, sym)
+    H.settle(c, 20)
+    H.press(c, stick0="D")
+    shot(c, out, "choices")
 
     # --- the waking: Marcus's eyes open in the dark
     H.press(r, fire0=True)

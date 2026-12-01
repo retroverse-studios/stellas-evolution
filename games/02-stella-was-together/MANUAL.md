@@ -47,7 +47,7 @@ thoughts.*
 
 <img src="manual/pictures/the-cast.png" width="480" alt="Stella, a tall red rectangle; Alex, a wide flat green rectangle; and Marcus, a small blue square, standing on one grey floor">
 
-*Stella, Alex and Marcus, drawn to scale.*
+*Stella, Alex and Marcus, drawn to scale. They can see each other now.*
 
 ### STELLA
 
@@ -80,7 +80,8 @@ quietly under a number. This game opens on him.
 
 Insert the cartridge with the power OFF, then switch the console ON. Use
 the **left joystick controller**, or both joysticks for two players.
-Press the **red controller button** at the title screen to begin.
+Press the **red controller button** at the title screen to begin. Push
+the joystick at the title for the choices (see THE CHOICES).
 
 <img src="manual/pictures/title.png" width="320" alt="Title screen: STELLA in tall grey letters, the word TOGETHER beneath, on a grey sky, Stella standing alone below">
 
@@ -90,6 +91,7 @@ Press the **red controller button** at the title screen to begin.
 |---|---|
 | Joystick LEFT / RIGHT | Walk |
 | Fire button | Jump. On the title, start. On a screen of Stella's thoughts, go on |
+| Joystick, on the title | The choices |
 | DOWN + Fire | Change who you control: Stella, then Alex, then Marcus, then Stella again |
 | UP | Go through a door, or change the world (see THE TOWER'S TRICKS) |
 
@@ -301,15 +303,47 @@ character at a time.
 
 ---
 
-## CONSOLE SWITCHES
+## THE CHOICES
 
-| Switch | Effect |
+Push the joystick any way at the title screen and the choices appear.
+
+<img src="manual/pictures/choices.png" width="320" alt="White text on black: CHOICES. NOBODY MENTIONED CHOICES. Below it three lines, 1 PLAYER, SOUND ON and CLOCK OFF, with a marker beside the first">
+
+Push **UP** or **DOWN** to pick a line, and **LEFT** or **RIGHT** to
+change it. Press fire to begin.
+
+| Line | Choices |
 |---|---|
-| SELECT (title screen) | Steps through four games: one player, two players, endless with one player, endless with two. Stella stands alone for one player and Alex joins her for two; the sky turns ember for endless |
-| RESET | Back to the title screen, keeping the game you chose |
-| LEFT DIFFICULTY → A | A 45-second clock on each floor of the story game |
-| LEFT DIFFICULTY → B | No clock |
-| RIGHT DIFFICULTY, COLOR / B-W | Not used |
+| The game | 1 PLAYER, 2 PLAYERS, ENDLESS 1, ENDLESS 2, or JUST READ |
+| The sound | On or off |
+| The clock | Off or on. It starts as the left difficulty switch has it; change it here and it goes the other way. The endless game is always timed |
+
+**JUST READ** plays no floors. It shows Stella's thoughts in order, a
+press of fire for each, and then the title again. Together they tell
+the story nearly on their own.
+
+The switches still work, and they and the choices agree. RESET keeps
+everything you chose.
+
+The first game had no choices. It had no room for them: 4,096 bytes
+held the game and nothing more. This cartridge has room for a few, so
+it has a few. They will grow as the cartridges do.
+
+---
+
+## SETTINGS AND SWITCHES
+
+On a console the switches are under your hand. On an emulator they are
+keys, and these are Stella's.
+
+| Setting | On the choices | Console switch | In Stella |
+|---|---|---|---|
+| Which game | The game line | SELECT, on the title: one player, two players, endless with one, endless with two. Stella stands alone for one player and Alex joins her for two; the sky turns ember for endless | F1 |
+| Back to the title | | RESET, keeping the game and the choices | F2 |
+| The clock | The clock line | LEFT DIFFICULTY: A, a 45-second clock on each floor of the story game; B, no clock | F5 (A), F6 (B) |
+| The sound | The sound line | | |
+| Just reading | The game line | | |
+| Not used | | RIGHT DIFFICULTY, COLOR / B-W | |
 
 The tower is grey and only the characters and their homes have colour,
 so it plays on a black-and-white set. Alex is always the brightest of
@@ -347,8 +381,8 @@ So there is twice the room. It went on the things a game of 1981 would
 spend it on: a title screen, a story told between floors, a second
 player, a second voice in the music, and a world that joins at the edges
 and has two truths. The console is the same one. It still has 128 bytes
-of memory, and the options are still the console's own switches, as
-they were.
+of memory. The options are still the console's own switches, and now
+there is a page of choices as well, the series' first.
 
 One half of the cartridge plays the game. The other holds the words, the
 title, the music and the sky. The game calls on it every frame for the
@@ -402,7 +436,8 @@ a record of every design decision and why it was made, at
 Everything after this page gives the game away.
 
 Behind the Design explains what the cartridge does without telling you,
-and why. The Walkthrough is every floor's answer.
+and why. Stella's Thoughts is the story in her words, in order. The
+Walkthrough is every floor's answer.
 
 Play first if you would like to find these things yourself. Read on if
 you would rather know. Both are good ways to meet a game, and the second
@@ -470,8 +505,32 @@ once a frame, and for the sky whenever it changes, and straight back.
 
 ### Eight kilobytes
 
-All of it fits in 8,192 bytes. There are 71 bytes to spare in the half
-that plays the game, and 805 in the other.
+All of it fits in 8,192 bytes. There is 1 byte to spare in the half
+that plays the game, and 10 in the other. The choices took most of
+what was left.
+
+</details>
+
+<details>
+<summary><strong>Stella's Thoughts</strong> (the story in her words, open to read)</summary>
+
+Between floors Stella thinks a line or two. Read in order, they are the
+story of the game. JUST READ on the choices page shows them the same
+way.
+
+| After | Stella thinks |
+|---|---|
+| 1. Together Again | NOT EVERY CLIMB IS MADE ALONE |
+| 2. The Low Door | THE DOOR KNEW WHO IT WAS FOR |
+| 3. The Wall | THEY WENT THE OTHER WAY AROUND |
+| 4. The Fold | IT FOLDED. |
+| 5. The High Door | TOO HIGH. |
+| 6. The Cross | SIDEWAYS. |
+| 7. Two Truths | TWO TRUTHS ONE PLACE. |
+| 8. The Handoff | EACH TRUE IN TURN. |
+| 9. The Way Home | THE WAY HOME WAS THROUGH. |
+| 10. The Seam | IT WAS ONE DOOR. |
+| 11. Where They Meet | STELLA WAS TOGETHER. |
 
 </details>
 
