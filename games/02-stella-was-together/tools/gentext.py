@@ -219,7 +219,6 @@ def main(out_dir):
     lines.append("StoryLo:     .byte " + ",".join(f"<Story{i}" for i in range(len(SCREENS))))
     lines.append("StoryHi:     .byte " + ",".join(f">Story{i}" for i in range(len(SCREENS))))
     lines.append("StoryLen:    .byte " + ",".join(str(s - 1) for s in strides))
-    lines.append("StoryStride: .byte " + ",".join(str(s) for s in strides))
     with open(f"{out_dir}/storytab.inc", "w") as f:
         f.write("\n".join(lines) + "\n")
 

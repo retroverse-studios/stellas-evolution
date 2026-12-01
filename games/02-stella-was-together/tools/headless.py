@@ -1229,6 +1229,42 @@ def the_music(rom, sym, c):
     a = step()
     c.that("the narration is silent", r.r("State") == S["STORY"] and a[4] == a[5] == 0, f"{a}")
 
+def flickers_dot(rom, sym, c):
+    """Decision #91: under the story's number, Flicker's dot (Game 3's
+    newcomer), as Game 1's blue square was under its: two playfield
+    pixels in Flicker's colour, mirrored to the middle, there every
+    other frame. Not under the endless game's."""
+    r = Run(rom, sym)
+    settle(r, 20)
+    press(r, select=True)
+    press(r, select=True)                        # endless, one player
+    press(r, fire0=True)
+    while r.r("State") != sym["STATE_PLAY"]:
+        r.step_frame()
+    r.w("TimerSec", 0)
+    while r.r("State") != sym["STATE_SCORE"]:
+        r.step_frame()
+    settle(r, 2)
+
+    def dots(n=6):
+        seen = []
+        for _ in range(n):
+            r.m.tia_log = []
+            r.step_frame()
+            log = r.m.tia_log
+            r.m.tia_log = None
+            seen.append(any(reg == 0x0F and v == 0x80 for _, reg, v in log)
+                        and any(reg == 0x08 and v == sym["COL_FLICKER"] for _, reg, v in log))
+        return seen
+    endless = dots()
+    r.w("Mode", 0)                              # the story's ending
+    story = dots()
+    c.that("the story's number has Flicker's dot under it, every other frame; the endless game's has none",
+           story in ([True, False] * 3, [False, True] * 3) and not any(endless), f"{story} {endless}")
+    bad = [(a, b, n) for a, b, n, rs in r.frames if n != 262]
+    c.that("and every frame into the score and on it is 262 lines", not bad, f"{bad}")
+
+
 def the_choices(rom, sym, c):
     """Decision #90: the choices page. The stick on the title opens it;
     up and down choose a row, left and right change it; fire begins.
@@ -1665,6 +1701,8 @@ def main():
         the_music(rom, sym, c)
     if "MenuFrame" in sym:
         the_choices(rom, sym, c)
+    if "COL_FLICKER" in sym:
+        flickers_dot(rom, sym, c)
     soak(r, args.frames - args.frames // 2, 2, sym, duo)
     c.that("two players never hold the same character", seen["clash"] == 0 and seen["two"] > 0,
            f"{seen['clash']} of {seen['two']} play frames")

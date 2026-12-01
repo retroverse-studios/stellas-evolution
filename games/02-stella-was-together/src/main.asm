@@ -149,6 +149,9 @@ ENDLESS_T   = 45        ; endless: seconds on the first floor, two
 ENDLESS_MIN = 12        ; fewer each floor, never under twelve (Game 1)
 SCORE_TOP   = 88        ; the score: blank, 15 lines of digits (14 and
 SCORE_BOTTOM = 89       ; the clear), blank: 88 + 15 + 89 = 192
+DOT_GAP     = 16        ; Flicker's dot (decision #91): lines below the
+DOT_H       = 6         ; number, and how tall
+COL_FLICKER = $66       ; Game 3's Flicker: there every other frame
 PFA_COLOR   = $0A       ; platforms: the one luma no character owns
 COL_TEXT    = $0E       ; narration text: white
 COL_STELLA  = $38       ; == ColBriTbl (the annex can't read bank 0)
@@ -3440,10 +3443,7 @@ Bank1Top:
 ; ---------------------------------------------------------------
 
 Bank1Entry:
-        lda #0                  ; title, narration, score: silence
-        sta AUDV0               ; (UpdateSound runs only in play and
-        sta AUDV1               ; the completion beat)
-        lda State
+        lda State               ; (silence: FrameTop1, after VSYNC)
         cmp #STATE_TITLE
         beq TitleFrame
         cmp #STATE_SCORE
@@ -3624,6 +3624,13 @@ FrameTop1:
 FrameTop2:                      ; (the first line synced by the caller:
         sta WSYNC               ; the screens bank 0 hands over, whose
         sta WSYNC               ; VSYNC can come late in its line)
+        lda #0                  ; title, narration, score, choices:
+        sta AUDV0               ; silence (UpdateSound runs only in play
+        sta AUDV1               ; and the completion beat). Here, not at
+                                ; Bank1Entry: there it made every frame
+                                ; bank 0 hands over write VSYNC 8 cycles
+                                ; later, and the last frame of an
+                                ; endless run ran 263 lines
         lda #0
         sta VSYNC
         lda #49
@@ -3661,8 +3668,7 @@ StoryFrame:
         jsr LoadStory1          ; already counted it); re-point TPtr
                                 ; every frame
         lda INPT4
-        and #$80
-        bne .release
+        bmi .release
         bit FirePrev
         bpl .inputDone
         lda #0
@@ -3818,6 +3824,9 @@ ScoreFrame:
         lda #1
         sta VDELP0
         sta VDELP1
+        sta CTRLPF              ; mirrored: Flicker's dot, below, in the middle
+        lda #COL_FLICKER
+        sta COLUPF
         lda #48
         ldx #0
         jsr SetHorizPos1
@@ -3839,15 +3848,13 @@ ScoreFrame:
         jmp .inputDone
 .armed:
         lda INPT4
-        and #$80
-        bne .release
+        bmi .release
         bit FirePrev
         bpl .inputDone
         lda #0
         sta FirePrev
-        lda #STATE_TITLE
-        sta State
-        bne .inputDone
+        sta State               ; (STATE_TITLE)
+        beq .inputDone
 .release:
         lda #$80
         sta FirePrev
@@ -3862,7 +3869,20 @@ ScoreFrame:
         ldx #SCORE_TOP
         jsr BlankLines1
         jsr DigitBlock1         ; 15 lines
-        ldx #SCORE_BOTTOM
+        ldx #DOT_GAP
+        jsr BlankLines1
+        lda FrameCtr            ; FLICKER'S DOT (decision #91): under the
+        lsr                     ; story's number, as Game 1's blue square
+        lda #0                  ; was under its, the next game's newcomer:
+        bit Mode                ; two playfield pixels, mirrored to the
+        bmi .noDot              ; middle, there every other frame
+        ror
+.noDot:
+        sta PF2
+        ldx #DOT_H
+        jsr BlankLines1
+        stx PF2                 ; (X = 0)
+        ldx #SCORE_BOTTOM - DOT_GAP - DOT_H
         jsr BlankLines1
         jsr AnnexOverscan
         lda State
@@ -4019,12 +4039,11 @@ LoadStory1:
         sta TPtr+1
         lda StoryLen,y
         sta TextEnd
-        lda StoryStride,y
-        sta Temp
+        sta Temp                ; each plane is one more than that on
         ldx #0
 .mk:
         lda TPtr,x
-        clc
+        sec
         adc Temp
         sta TPtr+2,x
         lda TPtr+1,x
@@ -4452,8 +4471,7 @@ UpdateSound:                    ; JOB_SOUND, in the annex since
         lda Choices             ; the sound off (decision #90): both
         and #CH_QUIET           ; voices quiet, nothing counted
         beq .on
-        lda #0
-        sta AUDV0
+        sta AUDV0               ; (CH_QUIET's low nibble, the volume, is 0)
         jmp GoBackBank0
 .on:
         lda State
@@ -4668,8 +4686,7 @@ WakeSetup:
 WakePre:
         SUBROUTINE
         lda INPT4               ; a fresh fire press skips the opening
-        and #$80
-        bne .arm
+        bmi .arm
         bit FirePrev
         bpl .run                ; still held from the title: ignore
         lda #0

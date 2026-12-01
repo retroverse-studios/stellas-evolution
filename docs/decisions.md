@@ -5055,7 +5055,7 @@ bytes left, bank 3 106.
 As in Game 2, Stella's luma (8) meets the brightest bands at the
 horizon; colour tells her apart, and the last stages' skies are dark.
 
-### The teases (proposed, for the author)
+### The teases
 
 Game 1 ends with the next game's newcomer under the run's number: the
 blue square, Marcus (#15). Game 2 ends without one. Its last picture
@@ -5064,9 +5064,16 @@ screen points forward. A pattern for all three, each under the number:
 
 - **Game 1:** the blue square (Marcus), breathing. Done.
 - **Game 2:** a small dot that is there every other frame: Flicker,
-  Game 3's newcomer, whose nature is the flicker. About 20 bytes in
-  Game 2's bank 1, which has 10, so a few bytes found elsewhere, and a
-  release candidate 3.
+  Game 3's newcomer, whose nature is the flicker. Built (the author
+  chose Flicker over the tall room): two playfield pixels in Flicker's
+  colour ($66), mirrored to the middle, 16 lines under the story's
+  number, on odd frames; none under the endless game's. Room came from
+  one narration height table instead of two (13 bytes), shorter fire
+  checks (6), and two smaller trims; bank 1 has 22 bytes left. Moving
+  bank 1's silence from its entry to after VSYNC gave every frame bank
+  0 hands over 8 cycles: the last frame of an endless run had 6 to
+  spare and the move of a few routines took them. Two checks
+  (`flickers_dot`). In release candidate 3, with the choices.
 - **Game 3:** a sliver of colour: a few bands of a real hue under the
   number on the closing screen, the first colour in the series that
   belongs to nobody (#27), and Game 4's world. The closing screen is

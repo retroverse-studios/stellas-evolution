@@ -24,8 +24,12 @@ puzzles, and a spatial toolkit that grows across the game.
 - **JUST READ** pages through Stella's eleven thoughts and returns to
   the title, with no floor played. The manual has them in order too,
   in the spoilers.
-- **Room:** bank 0 has 1 byte free, bank 1 10.
-- **Checks:** 13 new ones (`the_choices` in `tools/headless.py`).
+- **Flicker's dot** (decision #91): under the story's number, as Game
+  1's blue square was under its, a small purple dot that is there every
+  other frame: Game 3's newcomer. Not under the endless game's.
+- **Room:** bank 0 has 1 byte free, bank 1 22.
+- **Checks:** 15 new ones (`the_choices` and `flickers_dot` in
+  `tools/headless.py`).
 - **Not yet released:** the series page still offers rc2. rc3 is this
   build once it has been played.
 - **Keys in Stella:** F2 resets (Fn+F2 on a Mac laptop), F1 is SELECT,

@@ -218,7 +218,9 @@ your time, in seconds, for the whole climb, both ways up. Lower is
 better. The clock only runs while a floor is on the screen; reading
 Stella's thoughts and watching the opening are free.
 
-<img src="manual/pictures/score-story.png" width="320" alt="The end screen: the number 312 in white on black">
+Below the number is something that is only there half the time.
+
+<img src="manual/pictures/score-story.png" width="320" alt="The end screen: the number 312 in white on black, and below it a small purple dot">
 
 ---
 
@@ -480,6 +482,13 @@ isn't good enough, so a second program plays them in the cartridge
 itself, a move at a time, and checks that the order in the walkthrough
 is real. It also checks that the shortcuts don't work.
 
+### The dot under the number
+
+The first game ended with a small blue square under its number. It was
+Marcus, and this game opened on him. The purple dot under this game's
+number is there on one frame and gone the next. It is the next one to
+arrive.
+
 ### Floor 11 is in order
 
 The world swap is for everyone. On the last floor the totem is true only
@@ -506,7 +515,7 @@ once a frame, and for the sky whenever it changes, and straight back.
 ### Eight kilobytes
 
 All of it fits in 8,192 bytes. There is 1 byte to spare in the half
-that plays the game, and 10 in the other. The choices took most of
+that plays the game, and 22 in the other. The choices took most of
 what was left.
 
 </details>
