@@ -42,6 +42,15 @@ STELLA, ALEX, MARCUS, FLICKER = range(4)
 COL_TEXT = 0x0E
 
 
+def specks(r):
+    """The closing screen's frame: where its gold is, and its sliver's
+    (rows and x of hue A)."""
+    rows = P.render(P.frame(r))
+    gold = {(x, y) for y, row in enumerate(rows) for x, col in enumerate(row) if col == 0x1C}
+    hue_a = [(x, y) for y, row in enumerate(rows) for x, col in enumerate(row) if col is not None and col >> 4 == 0xA]
+    return gold, hue_a
+
+
 def digits(r):
     """The score's frame: (rows with white in them, the x of its white,
     the background's colours)."""
@@ -64,8 +73,7 @@ class Game(Player):
         self.r.m.sc[(self.sym[name] & 0x7F) + i] = v
 
     def in_score(self):
-        m = self.r.m
-        return m.bank == 0 and self.sym["ScoreStart"] <= m.pc < self.sym["Tens"]
+        return self.sc("StoryW") == self.sym["SCORE_PAGE"]
 
     def sky(self, **kw):
         """A frame's background colours (no check of who is drawn)."""
@@ -113,6 +121,10 @@ def main():
     a = ap.parse_args()
     rom, sym = open(a.rom, "rb").read(), vcs.symbols(a.sym)
     c = Checks(a.quiet)
+    page = lambda lo, hi: sym[lo] >> 8 == (sym[hi] if isinstance(hi, str) else sym[lo] + hi) >> 8
+    c.that("the score's digits and the closing screen's specks each in one page (a crossing costs a cycle)",
+           page("DigitFont", 76) and page("Noise", "NoiseLast"),
+           f"DigitFont ${sym['DigitFont']:04X}, Noise ${sym['Noise']:04X}..${sym['NoiseLast']:04X}")
     grey = sym["PFA_COLOR"]
     old = {STELLA: 23, ALEX: 27, MARCUS: 25}         # the totem's bands
     new = {STELLA: 9, ALEX: 13, MARCUS: 11}          # the new homes'
@@ -663,8 +675,25 @@ def main():
     g.r.step_frame()
     ys, xs, back = digits(g.r)
     c.that("the run's time alone, in white on black: three digits in the middle",
-           len(ys) == 14 and back == {0} and xs and 67 <= xs[0] and xs[-1] < 91,
+           len(ys) == 14 and back <= {0, 0x1C} | set(range(0xA0, 0xB0)) and xs and 67 <= xs[0] and xs[-1] < 91,
            f"rows {ys[:1]}..{ys[-1:]}, x {xs[:1]}..{xs[-1:]}, back {sorted(back)}")
+    gold, sliver = specks(g.r)
+    for _ in range(3):
+        g.r.step_frame()
+    gold2, _ = specks(g.r)
+    fell = {(x, y + 1) for x, y in gold} & gold2
+    c.that("the closing screen: the static, falling, a line every 4 frames, above the number and below it",
+           len(gold) > 100 and len(fell) > 0.8 * len(gold)
+           and any(y < ys[0] for _, y in gold) and any(y > ys[-1] for _, y in gold)
+           and not any(ys[0] <= y <= ys[-1] for _, y in gold),
+           f"{len(gold)} gold pixels, {len(fell)} of them a line lower 4 frames on")
+    sy = sorted({y for _, y in sliver})
+    sx = sorted({x for x, _ in sliver})
+    c.that("and under the number a sliver of colour: hue A, nobody's (#27), 16 lines down, 8 tall, as wide as the digits",
+           sy == list(range(ys[-1] + 18, ys[-1] + 26)) and sx and abs(sx[0] - xs[0]) <= 2 and abs(sx[-1] - xs[-1]) <= 2
+           and not {(x, y) for x, y in gold if sy and sy[0] <= y <= sy[-1]},
+           f"rows {sy[:1]}..{sy[-1:]} (digits end {ys[-1]}), x {sx[:1]}..{sx[-1:]} (digits {xs[0]}..{xs[-1]})")
+    c.that("every frame of it 262 lines", set(g.r.lines[-8:]) == {262}, f"{g.r.lines[-8:]}")
     c.that("its clock counted a second every 64 frames the stick was live, and at no other time, both ways up",
            not ticks["wrong"] and run == ticks["due"] and run > 60,
            f"{run} s, {ticks['due']} due, wrong at {ticks['wrong'][:3]}")

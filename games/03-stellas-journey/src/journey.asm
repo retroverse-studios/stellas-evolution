@@ -64,7 +64,7 @@
 ;     at a time; fire shows the rest, then turns the page. The story
 ;     only, the first time through.
 ;
-; Not yet: a wordmark, the closing screen, two players.
+; Not yet: a wordmark, two players.
 ;
 ; Controls: left and right walk, fire jumps, down and fire changes
 ; character, console RESET starts again.
@@ -716,8 +716,9 @@ FrameEnd:                       ; (a narration frame comes back here)
         ldy StoryR              ; a narration page: its bank draws the
         beq .wo                 ; next frame, from waiting out this one's
         cpy #MENU_PAGE          ; overscan to the end of its own work
-        beq .tramp              ; (decision #88). Or the choices, in
-        lda #0                  ; bank 7 (decision #90). A page is drawn
+        bcs .tramp              ; (decision #88). Or the choices, or the
+        lda #0                  ; closing screen, in bank 7 (decision
+                                ; #90). A page is drawn
         sta TextStart           ; from its first line, unless
         lda ChoicesR
         lsr                     ; (CH_READ)
@@ -1903,8 +1904,11 @@ GfxLoTbl:   .byte 0, 10, 20, 30, 40
 ; sprite text. The story shows its time, "  312 ": seconds for the
 ; rooms both ways up. The endless game shows the stages it finished and
 ; its time, "14 312", on ember. After a beat, fire is the title again.
-; It is a frame loop of its own: nothing of the game is drawn, so the
-; kernel's inputs hold its six glyph pointers (TPtr) and its glyphs.
+; Its frame is bank 7's closing screen (closing.asm, decision #91):
+; ScoreStart works the six glyph pointers out once (TPtr: nothing of
+; the game is drawn, so the kernel's inputs hold them), and bank 7
+; calls back for the players' places (ScorePlace) and the number
+; (DigitBlock).
 ; ---------------------------------------------------------------
 ; (TPtr, Glyph and the narration's bytes are named with zero page)
 
@@ -1924,32 +1928,10 @@ ScoreStart:
         inx
         stx AUDV0               ; the score is quiet
         stx AUDV1
+        stx FirePrev
+        stx Hop2                ; not leaving yet
         lda #60                 ; a beat before fire counts
         sta PanT
-        lda #0
-        sta FirePrev
-        sta Hop2                ; not leaving yet
-.wo:
-        bit TIMINT              ; the overscan this was called in
-        bpl .wo
-ScoreFrame:
-        sta WSYNC
-        lda #2
-        sta VBLANK
-        sta VSYNC
-        sta WSYNC
-        sta WSYNC
-        sta WSYNC
-        lda #0
-        sta VSYNC
-        lda #VB_TIM
-        sta TIM64T
-        lda SWCHB               ; console RESET: the title
-        lsr
-        bcs .on
-        jsr KeepY
-        jmp ResetInit
-.on:
         ; --- the six glyphs
         lda RunLoR              ; seconds, to 999
         sta CY
@@ -2023,7 +2005,20 @@ ScoreFrame:
         dex
         dex
         bpl .glyph
-        ; --- the 48 pixels: three close copies of each player, delayed
+        lda #SCORE_PAGE         ; bank 7 draws it from the next frame on
+        sta StoryW              ; (Bank7Entry)
+        jmp FrameEnd
+
+; ScoreLeave: bank 7's closing screen, done (fire or RESET), in a frame
+; it has darkened and timed to its end: the title, the same game chosen
+ScoreLeave:
+        jsr KeepY
+        jmp WarmInit
+
+; ScorePlace: the score's 48 pixels, set up in each of its frames'
+; vertical blanks (bank 7's PlaceTramp): three close copies of each
+; player, delayed, at 48 and 56
+ScorePlace:
         lda #$03
         sta NUSIZ0
         sta NUSIZ1
@@ -2038,64 +2033,7 @@ ScoreFrame:
         jsr SetHorizPos
         sta WSYNC
         sta HMOVE
-        lda #0                  ; the story's black, or ember
-        bit ModeR
-        bpl .bg
-        lda #EMBER
-.bg:
-        sta COLUBK
-        ; --- fire, after a beat
-        lda PanT
-        beq .armed
-        dec PanT
-        bne .inputDone
-.armed:
-        lda INPT4
-        bmi .release
-        bit FirePrev
-        bpl .inputDone
-        lda #1                  ; fire: this is the score's last frame
-        sta Hop2
-        bne .inputDone
-.release:
-        lda #$80
-        sta FirePrev
-.inputDone:
-        sta HMCLR
-.wv:
-        bit TIMINT
-        bpl .wv
-        lda #0
-        sta WSYNC
-        sta VBLANK
-        ldx #SCORE_TOP
-.top:
-        sta WSYNC
-        dex
-        bne .top
-        jsr DigitBlock          ; 15 lines
-        lda Hop2
-        beq .stay
-        lda #2                  ; leaving: the rest of this frame goes
-        sta VBLANK              ; dark, and the title is set up in it. A
-        lda #LEAVE_TIM          ; set-up between frames would be fifty
-        sta TIM64T              ; lines with no sync
-        jsr KeepY               ; the title, the same game chosen
-        jmp WarmInit
-.stay:
-        ldx #SCORE_BOTTOM
-.bottom:
-        sta WSYNC
-        dex
-        bne .bottom
-        lda #2
-        sta VBLANK
-        lda #OS_TIM
-        sta TIM64T
-.os:
-        bit TIMINT
-        bpl .os
-        jmp ScoreFrame
+        rts
 
 ; Tens: A = 0..99. Returns Y = tens, A = ones.
 Tens:
@@ -2113,7 +2051,7 @@ Tens:
 ; DigitBlock: fourteen scanlines of six-glyph 48px sprite text and a
 ; line to clear it, rows from the TPtr glyph pointers. Game 1's, by way
 ; of Game 2: its stores land where the copies are drawn only with the
-; players at 48 and 56.
+; players at 48 and 56. Bank 7's closing screen calls it (DigitTramp).
 DigitBlock:
         SUBROUTINE
         lda #$0E
@@ -2188,6 +2126,7 @@ StoryTramp:
         lda BANK0HOT,x
         ds 6, $EA               ; the story bank's, never run from here
         jmp FrameEnd
+        jmp ScoreLeave          ; from bank 7's ScoreHome, at $FFC9
 
 ; DrawTramp: the call into the room's bank, X = 2 or 3. The read of
 ; its hotspot switches banks, so the next fetch, at $FFD3, is that
@@ -2197,8 +2136,9 @@ StoryTramp:
         RORG $FFD0
 DrawTramp:
         lda BANK0HOT,x
-        ds 6, $EA               ; the drawing bank's, never run from here
-        rts
+        jsr DigitBlock          ; the drawing bank's, never run from here;
+        bit BANK7HOT            ; but bank 7's DigitTramp lands here: the
+        rts                     ; score's number, and back to its rts
 
 ; Overscan: the call into the room's rules bank, 1 or 4. The read of
 ; its hotspot switches banks, so the next fetch, at $FFE3, is that
@@ -2209,8 +2149,9 @@ DrawTramp:
 Overscan:
         ldx RulesBankR
         lda BANK0HOT,x
-        ds 6, $EA               ; the rules bank's, never run from here
-        rts
+        jsr ScorePlace          ; the rules bank's, never run from here;
+        bit BANK7HOT            ; but bank 7's PlaceTramp lands here: the
+        rts                     ; score's players, and back to its rts
 
 ; SoundTramp: the call into bank 7's UpdateSound, a frame's sound. The
 ; bit switches banks, so the next fetch, at $FFED, is bank 7's jsr; it
@@ -4384,6 +4325,7 @@ StoryKernel:
         include "story7.inc"
         include "sound.asm"
         include "menu.asm"
+        include "closing.asm"
         ENDIF
 StoryEnd{1}:
         ECHO "bank", [{1}]d, ":", ($FFC3 - StoryEnd{1}), "bytes free"
@@ -4400,8 +4342,23 @@ StoryEnd{1}:
         ENDIF
 StoryHome:
         bit BANK0HOT            ; back: bank 0's fetch at $FFC9 is its jmp
-        IF {1} == 7             ; bank 0's SoundTramp
-        ORG {1}*$1000+$0FED
+        IF {1} == 7
+ScoreHome:
+        bit BANK0HOT            ; the closing screen, done: bank 0's fetch
+                                ; at $FFCC is its jmp to ScoreLeave
+        ORG {1}*$1000+$0FD0
+        RORG $FFD0
+DigitTramp:                     ; the closing screen's number: bank 0's
+        bit BANK0HOT            ; fetch at $FFD3 is its jsr to DigitBlock,
+        ds 6, $EA               ; and its bit back lands on this rts
+        rts
+        ORG {1}*$1000+$0FE0
+        RORG $FFE0
+PlaceTramp:                     ; its players: bank 0's fetch at $FFE3 is
+        bit BANK0HOT            ; its jsr to ScorePlace, and back here
+        ds 6, $EA
+        rts
+        ORG {1}*$1000+$0FED     ; bank 0's SoundTramp
         RORG $FFED
         jsr UpdateSound
         bit BANK0HOT            ; back: bank 0's fetch at $FFF3 is its rts

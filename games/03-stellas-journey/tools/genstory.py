@@ -274,12 +274,14 @@ def main(banks_inc, at_inc, rooms):
           "; the page each room's narration starts on (0: none), read when the",
           "; story enters the room the first time through",
           row("StoryAt:", [first.get(r, 0) for r in rooms]),
-          "; the bank each page is in, and then the choices' (MENU_PAGE)",
-          row("PageBank:", bank_of + [STORY_BANKS[-1]]),
+          "; the bank each page is in, and then the choices' (MENU_PAGE) and",
+          "; the closing screen's (SCORE_PAGE)",
+          row("PageBank:", bank_of + [STORY_BANKS[-1]] * 2),
           "; each page's double lines (its rows and their gaps): just",
           "; reading scrolls it (bank 0)",
           row("PageLen:", [6 * len(r) for _, r, _ in pages]),
           f"MENU_PAGE = {len(pages) + 1}",
+          f"SCORE_PAGE = {len(pages) + 2}",
           f"STORY_OPEN = {first['open']}",
           f"STORY_CLOSE = {first['close']}"] + consts + [""]
     open(at_inc, "w").write("\n".join(at))

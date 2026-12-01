@@ -5076,8 +5076,21 @@ screen points forward. A pattern for all three, each under the number:
   (`flickers_dot`). In release candidate 3, with the choices.
 - **Game 3:** a sliver of colour: a few bands of a real hue under the
   number on the closing screen, the first colour in the series that
-  belongs to nobody (#27), and Game 4's world. The closing screen is
-  still to build, in bank 7's 429 bytes.
+  belongs to nobody (#27), and Game 4's world. Built (2026-12-01):
+  turquoise (hue A: Marcus has blue, Alex green), eight lines from $A2
+  to $AA, brighter at the bottom like a horizon, 16 lines under the
+  story's number and as wide as its three digits (PF2, mirrored).
+  Around the number the static falls, the kickoff's glimpse of Game 4
+  (`DESIGN-KICKOFF.md`): the corruption's gold specks, every one moving
+  the same way, a line every 4 frames, the in-game static's 15 a
+  second. Two lines tall, a row every 4 lines, from a 64-row table
+  repeated so a row number never wraps mid-screen. The endless game's
+  score keeps neither. Room: the score's frame moved to bank 7
+  (`closing.asm`), its number still drawn by bank 0 through two
+  tramps that use bytes bank 0 already had spare in its own (the
+  `ds 6` a bank switch skips). Bank 0 went from 3 bytes free to 132,
+  for two players; bank 7 has 14. Checks: the static falls, the
+  sliver's place and hue, both tables in one page, 262 lines.
 
 The tall room was the other candidate for Game 2's tease. Flicker is
 the stronger one: each game's tease is then the next thing that

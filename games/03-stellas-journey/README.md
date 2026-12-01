@@ -17,7 +17,7 @@ with Flicker holding the way open while the player walks the others out.
 - **Bodies bump** (decisions.md #53): characters block each other sideways for the first time, taught by an early room and the eyes reacting — the awareness arc's step from sight to touch
 - **Dramatic turn:** the series' first true loss — see decisions.md #11
 
-**Status (2026-11-30):** in development. `build/journey.bin` plays from
+**Status (2026-12-01):** in development. `build/journey.bin` plays from
 title to score with the fourteen rooms and the epilogue (eleven stages), and has the
 series' shape (decision #76):
 
@@ -25,7 +25,8 @@ series' shape (decision #76):
   SELECT changes between the story (grey sky) and the endless game
   (ember sky). RESET keeps the choice.
 - **The story:** the rooms in order, then the world turns over and they
-  come again, then the run's time in seconds.
+  come again, then the closing screen: the run's time in seconds, the
+  static falling around it, and a sliver of colour under it.
 - **The endless game:** stages at random, either way up, on a clock.
   45 seconds, two fewer each stage, never fewer than the stage's own
   least. Under sixteen seconds the sky pulses ember. When the clock
@@ -39,7 +40,7 @@ series' shape (decision #76):
 
 Keys in Stella: F2 is RESET and F1 is SELECT (with Fn on a Mac laptop).
 Push the joystick on the title for the choices. `make` builds it and
-runs its 120 checks. The rooms still to come are in
+runs its 124 checks. The rooms still to come are in
 [`ROOMS.md`](ROOMS.md); the design is in
 [`DESIGN-KICKOFF.md`](DESIGN-KICKOFF.md).
 
@@ -130,14 +131,24 @@ rooms' boxes, so the rules run in the bank their room is in. Banks 2
 and 3 do the same for the drawing: each holds the drawing loop and
 five rooms' pictures. Banks 5 to 7 hold the narration, the same code
 in each with the pages in order; bank 7 also holds the sound and the
-choices, with 429 bytes left for the closing screen. Bank 0 has 3.
+choices and the closing screen, which calls on bank 0 for its number
+(DigitTramp, PlaceTramp). Bank 7 has 14 bytes left, bank 0 132.
 
 **The sky** (decision #91): Game 2's dawn, faltering. The opening has
 Game 2's last sky, band for band; the light holds for three stages,
 then pulls back towards the horizon stage by stage, until the last is
 nearly black. Each version of a drawing block has its own sky now.
 
-Not yet: a wordmark and the closing screen.
+**The closing screen** (decision #91): the run's time, as Games 1 and
+2 end, and what comes next. The static the cast has dodged all game
+falls around the number, every speck the same way, a line at the
+static's own rate: disorder become weather, which Game 4 opens on.
+Under the number is a sliver of turquoise, brighter at the bottom like
+a horizon: the first colour that belongs to nobody (#27), and the
+tease for Game 4, as Game 1 ended on Marcus's blue square and Game 2
+on Flicker's dot. The endless game's score stays plain ember.
+
+Not yet: a wordmark, and two players.
 
 ## Prototype 4: a gate and a switch (done)
 

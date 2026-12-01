@@ -121,7 +121,8 @@ class Player(Rooms):
         the frame about to run is a page. A check that wants the whole
         narration sets TELL."""
         a = self.sym.get("StoryW")
-        self.telling = a is not None and self.r.m.sc[a & 0x7F] != 0
+        self.telling = (a is not None and self.r.m.sc[a & 0x7F] != 0
+                        and self.r.m.sc[a & 0x7F] != self.sym.get("SCORE_PAGE"))   # (not the closing screen)
         if self.telling and self.r.m.sc[a & 0x7F] != self.sc("PageW"):
             self.told.append(self.r.m.sc[a & 0x7F])     # a page's first frame
         if self.telling and not self.TELL:

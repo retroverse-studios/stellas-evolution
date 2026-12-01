@@ -18,6 +18,9 @@ Bank7Entry:
         ldy StoryR
         cpy #MENU_PAGE
         beq MenuFrame
+        bcc .story
+        jmp ScoreFrame          ; SCORE_PAGE: the closing screen
+.story:
         jmp StoryFrame
 
 MenuFrame:
