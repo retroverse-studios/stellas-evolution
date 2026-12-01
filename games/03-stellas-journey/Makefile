@@ -18,11 +18,11 @@ $(WORLDINC): tools/genroom.py src/journey.asm
 
 # The narration (tools/genstory.py): its pages, into the story banks
 # 5 to 7, and which page each room's begins on, for bank 0.
-STORYINC := src/story.inc src/story5.inc src/story6.inc src/story7.inc src/storyat.inc
+STORYINC := src/story.inc src/story5.inc src/story6.inc src/story7.inc src/storyat.inc src/titleword.inc
 $(STORYINC): tools/genstory.py Makefile
 	python3 tools/genstory.py src/story.inc src/storyat.inc $(WORLD)
 
-$(GAME): src/journey.asm src/sound.asm src/menu.asm src/closing.asm $(WORLDINC) $(STORYINC) src/vcs.h
+$(GAME): src/journey.asm src/sound.asm src/menu.asm src/closing.asm src/title.asm $(WORLDINC) $(STORYINC) src/vcs.h
 	@mkdir -p build
 	cd src && dasm journey.asm -f3 -v0 -o../$(GAME) -l../build/journey.lst -s../build/journey.sym
 	@size=$$(wc -c < $(GAME)); \

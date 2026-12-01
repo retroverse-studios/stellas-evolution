@@ -135,10 +135,31 @@ def main():
     t.run(4)
     x0 = [t.x(i) for i in range(4)]
     t.run(300, stick="R")
-    c.that("it is the opening's first picture, held: five seconds on, still there, the stick dead",
+    c.that("behind it the opening's first picture is held: five seconds on, still there, the stick dead",
            t.sc("TitleW") == 1 and t.sc("OpenW") == 1 and t.r.r("ViewY") == 160 and [t.x(i) for i in range(4)] == x0,
            f"Title {t.sc('TitleW')}, Open {t.sc('OpenW')}, view {t.r.r('ViewY')}")
-    c.that("the story's sky is the room's grey", ember not in t.sky() and t.sc("ModeW") == 0, f"Mode {t.sc('ModeW'):02X}")
+    srcs = []
+    rows = P.render(P.frame(t.r), srcs)
+    pf = lambda y: [(x, col) for x, (col, s_) in enumerate(zip(rows[y], srcs[y])) if s_ == "PF"]
+    mark = [y for y in range(155) if pf(y)]
+    ramp = [sorted({col for _, col in pf(y)}) for y in range(41, 153, 16)]
+    xs = [x for y in mark for x, _ in pf(y)]
+    c.that("the title has the series' mark, as Games 1 and 2 have it: STELLA, 7 rows of 16 lines in the grey ramp",
+           mark == list(range(41, 153)) and ramp == [[8], [10], [12], [14], [12], [10], [8]] and (min(xs), max(xs)) == (8, 147),
+           f"rows {mark[:1]}..{mark[-1:]}, ramp {ramp}, x {min(xs, default=0)}..{max(xs, default=0)}")
+    word = [y for y in range(155, 192) if pf(y)]
+    white = {col for y in word for _, col in pf(y)}
+    wx = [x for y in word for x, _ in pf(y)]
+    stella = [(x, y, col) for y in range(155, 192) for x, (col, s_) in enumerate(zip(rows[y], srcs[y])) if s_ == 0]
+    c.that("JOURNEY beneath it, small and white and centred, and Stella standing under it",
+           word == list(range(161, 171)) and white == {sym["COL_TEXT"]} and abs(min(wx) + max(wx) - 159) <= 4
+           and {y for _, y, _ in stella} == set(range(177, 189)) and {col for _, _, col in stella} == {0x38},
+           f"word rows {word[:1]}..{word[-1:]} {sorted(white)}, x {min(wx, default=0)}..{max(wx, default=0)}, "
+           f"Stella rows {sorted({y for _, y, _ in stella})[:1]}")
+    c.that("its sky the summit's: black, a dark band behind the mark, the horizon's grey", t.sky() == {0, 2, 8},
+           f"{sorted(t.sky())}")
+    c.that("the title's tables in one page (a crossing costs a cycle)",
+           page("TitleData", sym["TitleDataEnd"] - 1 - sym["TitleData"]), f"${sym['TitleData']:04X}")
     t.r.step_frame(select=True)
     t.r.step_frame(select=True)
     sky = t.sky(select=True)

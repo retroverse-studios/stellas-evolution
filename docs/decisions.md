@@ -5095,3 +5095,40 @@ screen points forward. A pattern for all three, each under the number:
 The tall room was the other candidate for Game 2's tease. Flicker is
 the stronger one: each game's tease is then the next thing that
 arrives (a friend, a friend, then the light).
+
+## 92. Game 3's Title: the Mark
+
+**Status:** DECIDED and DONE (2026-12-01). The author asked to finish
+Game 3; the wordmark was the first of the three pieces left.
+
+**What it is.** Decision #28's title: the big STELLA, lit in the grey
+ramp, with the game's word, JOURNEY, set small and white beneath it,
+and Stella standing under them. The same five zones as Games 1 and 2,
+so the mark sits in the same place on the screen in all three. The sky
+is the summit's, as the opening's is (#91): black above, a dark band
+behind the mark, the horizon's grey under it. The endless game's title
+is ember all over, as in Games 1 and 2.
+
+**What changed.** Until now Game 3's title was the opening's first
+picture, held (#76), because the mark needed a text kernel it did not
+have. The title is its own screen now. The opening's picture is still
+held behind it, and fire still gives the story's first words and then
+that picture, held a second before the room grows, so the opening is
+as it was. SELECT, RESET, the choices and just reading work as before.
+
+**How.** The title's frame is drawn in bank 4, after the rules. Bank 0
+calls it through DrawTramp with X = 4 in place of the room's drawing
+bank while the title is up, and it keeps DrawFrame's word: it waits out
+vertical blank, draws 193 lines, and comes back with overscan begun.
+The mark's lines are Game 2's fixed-cycle feed; the word's planes come
+from `tools/genstory.py` (`src/titleword.inc`).
+
+**What it costs, and what it leaves.** 385 bytes of bank 4, which now
+has 95 left, and 7 of bank 0 (125 left). Banks 1 and 4 hold the same
+rules code, so the rules can now grow by 95 bytes at most in both.
+That matters for two players, the next piece: if they need more, the
+title moves, or the cartridge finds room elsewhere.
+
+**Checks.** The mark's 112 lines in the ramp and its width, the word in
+white and centred, Stella under it, the sky, the title's tables in one
+page, and every title frame 262 lines.

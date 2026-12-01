@@ -21,9 +21,11 @@ with Flicker holding the way open while the player walks the others out.
 title to score with the fourteen rooms and the epilogue (eleven stages), and has the
 series' shape (decision #76):
 
-- **The title** is the opening's first picture, held. Fire begins.
-  SELECT changes between the story (grey sky) and the endless game
-  (ember sky). RESET keeps the choice.
+- **The title** (decision #92) is the series' mark: the big STELLA in
+  the grey ramp, JOURNEY small beneath it, and Stella standing under
+  them, as Games 1 and 2 have it. Fire begins. SELECT changes between
+  the story (the summit's sky) and the endless game (ember). RESET
+  keeps the choice.
 - **The story:** the rooms in order, then the world turns over and they
   come again, then the closing screen: the run's time in seconds, the
   static falling around it, and a sliver of colour under it.
@@ -40,7 +42,7 @@ series' shape (decision #76):
 
 Keys in Stella: F2 is RESET and F1 is SELECT (with Fn on a Mac laptop).
 Push the joystick on the title for the choices. `make` builds it and
-runs its 124 checks. The rooms still to come are in
+runs its 127 checks. The rooms still to come are in
 [`ROOMS.md`](ROOMS.md); the design is in
 [`DESIGN-KICKOFF.md`](DESIGN-KICKOFF.md).
 
@@ -132,7 +134,9 @@ and 3 do the same for the drawing: each holds the drawing loop and
 five rooms' pictures. Banks 5 to 7 hold the narration, the same code
 in each with the pages in order; bank 7 also holds the sound and the
 choices and the closing screen, which calls on bank 0 for its number
-(DigitTramp, PlaceTramp). Bank 7 has 14 bytes left, bank 0 132.
+(DigitTramp, PlaceTramp). Bank 4 also draws the title (TitleFrame),
+which leaves the rules 95 bytes to grow in. Bank 7 has 14 bytes left,
+bank 0 125.
 
 **The sky** (decision #91): Game 2's dawn, faltering. The opening has
 Game 2's last sky, band for band; the light holds for three stages,
@@ -148,7 +152,7 @@ a horizon: the first colour that belongs to nobody (#27), and the
 tease for Game 4, as Game 1 ended on Marcus's blue square and Game 2
 on Flicker's dot. The endless game's score stays plain ember.
 
-Not yet: a wordmark, and two players.
+Not yet: two players.
 
 ## Prototype 4: a gate and a switch (done)
 

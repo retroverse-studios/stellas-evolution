@@ -64,7 +64,7 @@
 ;     at a time; fire shows the rest, then turns the page. The story
 ;     only, the first time through.
 ;
-; Not yet: a wordmark, two players.
+; Not yet: two players.
 ;
 ; Controls: left and right walk, fire jumps, down and fire changes
 ; character, console RESET starts again.
@@ -698,9 +698,11 @@ MainLoop:
         jsr SoundTramp          ; and catches up (decision #89)
 .hush:
         ldx DrawBankR           ; the room's bank draws it: its tables
-        jsr DrawTramp           ; and the drawing loop are there. It
-                                ; comes back with overscan begun: its
-                                ; first line, the timer and the blanking
+        lda TitleR              ; and the drawing loop are there. It
+        beq .room               ; comes back with overscan begun: its
+        ldx #4                  ; first line, the timer and the blanking.
+.room:                          ; The title is bank 4's (TitleFrame)
+        jsr DrawTramp
         lda #0
         sta GRP0
         sta GRP1
@@ -3575,8 +3577,12 @@ TitleInput:
         rts
 
 RulesEnd{1}:
-        ECHO "bank", [{1}]d, ":", ($FFC4 - RulesEnd{1}), "bytes free"
-        IF RulesEnd{1} > $FFC4
+        IF {1} == 4
+        include "title.asm"     ; the title (decision #92): bank 4's alone
+        ENDIF
+BankEnd{1}:
+        ECHO "bank", [{1}]d, ":", ($FFC4 - BankEnd{1}), "bytes free"
+        IF BankEnd{1} > $FFC4
           ECHO "bank", [{1}]d, "runs into Annex3"
           ERR
         ENDIF
@@ -3592,6 +3598,11 @@ Annex3:
         bit BANK3HOT
         ds 9, $EA               ; bank 3's, never run from here
         jmp OverscanBack
+
+        IF {1} == 4             ; bank 0's DrawTramp with X = 4: the title
+        jsr TitleFrame          ; is drawn here, at $FFD3, in place of a
+        lda BANK0HOT            ; room, and back to bank 0's rts at $FFD9
+        ENDIF
 
         ORG {1}*$1000+$0FE0
         RORG $FFE0
