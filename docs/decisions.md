@@ -3717,7 +3717,8 @@ graphics they are.
   home, for all four.
 - **Game 1's download is v1.0-rc3,** the build with homes set in,
   drawn true, and every frame 262 lines (#68). rc2.1 stays in
-  `downloads/` and is no longer linked.
+  `downloads/` and is no longer linked. (Removed 2026-12-01, with Game
+  2's rc1, so `downloads/` holds one ROM a game; both are in git history.)
 - **The footer says how it was made,** in #43's words: generative AI
   models, under the author's direction, reviewed and approved by him.
 
