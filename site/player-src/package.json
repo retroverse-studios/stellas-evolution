@@ -1,0 +1,15 @@
+{
+  "name": "stellas-evolution-player",
+  "private": true,
+  "description": "Builds site/player: the 6502.ts emulator (Stellerator, MIT) as two static scripts for the game pages. From Wake Diver's site/player-src, with the cartridge type and the left difficulty switch set by the page",
+  "scripts": {
+    "build": "esbuild player.js --bundle --minify --format=iife --outfile=../player/player.js --alias:fs=./empty.js --alias:path=./empty.js --alias:crypto=./empty.js && esbuild worker.js --bundle --minify --format=iife --outfile=../player/worker.js --alias:fs=./empty.js --alias:path=./empty.js --alias:crypto=./empty.js"
+  },
+  "dependencies": {
+    "6502.ts": "1.1.4",
+    "worker-rpc": "0.2.0"
+  },
+  "devDependencies": {
+    "esbuild": "0.24.2"
+  }
+}

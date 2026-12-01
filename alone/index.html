@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stella Was Alone</title>
+<meta name="description" content="Stella Was Alone, game 1 of Stella's Evolution: a 4K puzzle-platformer for the Atari 2600. Two rectangles and ten rooms. Play it in the browser or download the cartridge.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2308080c'/%3E%3Crect x='6' y='8' width='7' height='18' fill='%23e0503c'/%3E%3Crect x='16' y='20' width='12' height='6' fill='%2358b858'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../site/site.css">
+</head>
+<body class="g1">
+
+<header class="bar"><div class="wrap">
+  <a class="brand" href="../">Stella's Evolution</a>
+  <nav>
+    <a href="#play">Play</a>
+    <a href="#rooms">The rooms</a>
+    <a href="../games/01-stella-was-alone/manual/manual.html">Manual</a>
+    <a href="../#the-four">All four games</a>
+  </nav>
+</div></header>
+
+<main class="wrap">
+
+<section class="game-head">
+  <a class="box" href="../games/01-stella-was-alone/art/box-front.png"><img src="../site/box-01-stella-was-alone.jpg" width="600" height="800" alt="The box of Stella Was Alone: a towering monolith, half red and half green, against a burning sky"></a>
+  <div>
+    <p class="over">Game 1 · 4K cartridge · Release candidate 3</p>
+    <h1>Stella Was Alone</h1>
+    <span class="tech">1977 launch technology · one player</span>
+    <span class="tag">On the box</span>
+    <p class="says">ALONE IN THE VOID! You are STELLA, the last light in a world of darkness. Leap impossible heights! Find a friend where no friend should be! And when you have mastered the world, IT TURNS OVER!</p>
+    <span class="tag">In the cartridge</span>
+    <p><b>Two rectangles and ten rooms, in 4,096 bytes.</b> Stella jumps high and Alex fits low. A room is finished when each stands on its own light. Then the same ten rooms upside down, and an endless game against a clock.</p>
+    <div class="buttons">
+      <a class="btn primary" href="#play">Play in the browser</a>
+      <a class="btn" href="../downloads/stella-was-alone-v1.0-rc3.bin" download>Download <small>4K .bin</small></a>
+      <a class="btn" href="../games/01-stella-was-alone/manual/manual.html">Manual</a>
+    </div>
+  </div>
+</section>
+
+<section id="play">
+  <h2>Play in the browser</h2>
+  <p>Switch the console on, press fire at the title, and Stella wakes in a black room. Get her onto her light.</p>
+  <div class="player">
+    <div class="tv" id="tv" tabindex="0" data-rom="../downloads/stella-was-alone-v1.0-rc3.bin" data-type="vanilla_4k" data-worker="../site/player/worker.js" aria-label="The game screen. Click it, then use the arrow keys and Space.">
+      <canvas></canvas>
+      <div class="cover" id="cover">
+        <img src="../games/01-stella-was-alone/manual/pictures/title.png" width="480" height="576" alt="">
+        <button class="btn primary" id="power" type="button">Switch on</button>
+        <span class="keys" id="status">The cartridge runs in a 2600 emulator in your browser.</span>
+      </div>
+    </div>
+    <div class="side">
+      <h3>Controls</h3>
+      <table class="controls">
+        <tr><td><kbd>←</kbd> <kbd>→</kbd></td><td>Move the shape you control</td></tr>
+        <tr><td><kbd>Space</kbd></td><td>Jump. On the title, start. On Stella's thoughts, go on</td></tr>
+        <tr><td><kbd>↓</kbd> + <kbd>Space</kbd></td><td>Change shape, when there are two</td></tr>
+        <tr><td><kbd>M</kbd></td><td>Sound off, and on again</td></tr>
+      </table>
+      <p class="keys">The brighter shape is the one you control.</p>
+      <h3>Console</h3>
+      <div class="switches" role="group" aria-label="Console switches">
+        <button class="btn" id="select" type="button" disabled>SELECT</button>
+        <button class="btn" id="reset" type="button" disabled>RESET</button>
+        <button class="btn" id="diff" type="button" aria-pressed="false" disabled>LEFT DIFFICULTY: B</button>
+        <button class="btn sound" id="sound" type="button">SOUND ON</button>
+      </div>
+      <p class="keys">SELECT on the title picks the story or the endless game, the one with the ember sky. In a room, it starts the room over. RESET goes back to the title. Left difficulty A puts a one-minute clock on each room.</p>
+      <p class="keys">A gamepad works too. On a phone, the left of the screen is the stick and the right is the button.</p>
+    </div>
+  </div>
+</section>
+
+<section id="rooms">
+  <h2>The rooms</h2>
+  <p>Each room is one screen. Stella can jump high, Alex can fit under things, and each can stand on the other. That is the whole of it, and ten rooms find a lot in it.</p>
+  <ul class="shots">
+    <li><img src="../games/01-stella-was-alone/manual/pictures/room-01-awakening.png" width="480" height="576" alt="Room 1: Stella, a red block, on a grey floor, with a step and a column"><span>Room 1, Awakening. Walk, then jump.</span></li>
+    <li><img src="../games/01-stella-was-alone/manual/pictures/room-03-discovery.png" width="480" height="576" alt="Room 3: a pillar reaching almost to the floor, with Stella and Alex"><span>Room 3, Discovery. Only Alex fits under the pillar.</span></li>
+    <li><img src="../games/01-stella-was-alone/manual/pictures/room-07-lift.png" width="480" height="576" alt="Room 7: a high perch above a step"><span>Room 7, Lift. Her light is one Alex higher than she can jump.</span></li>
+    <li><img src="../games/01-stella-was-alone/manual/pictures/title-ember.png" width="480" height="576" alt="The title screen with an ember-red sky"><span>The endless game, on an ember sky.</span></li>
+  </ul>
+  <div class="buttons">
+    <a class="btn" href="../games/01-stella-was-alone/manual/manual.html">Read the manual</a>
+    <a class="btn" href="../together/">Next: Stella Was Together</a>
+  </div>
+</section>
+
+</main>
+
+<footer><div class="wrap">
+  <p>A RetroVerse Studios project · <a href="https://github.com/retroverse-studios/stellas-evolution">Source on GitHub</a>. Engine code MIT-licensed. Story, characters and text CC BY-NC-SA 4.0. The browser player is <a href="https://github.com/6502ts/6502.ts">6502.ts</a> by Christian Speckner, MIT licence.</p>
+  <p>An homage to Mike Bithell's <em>Thomas Was Alone</em>: inspired by, not affiliated with. Atari® is a trademark of Atari Interactive, Inc. This is an independent homebrew work, not affiliated with or endorsed by Atari.</p>
+</div></footer>
+
+<script src="../site/player/player.js"></script>
+<script src="../site/play.js"></script>
+</body>
+</html>

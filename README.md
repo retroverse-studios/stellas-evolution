@@ -2,8 +2,15 @@
 
 > *Chase the beam.*
 
-**Landing page:** https://retroverse-studios.github.io/stellas-evolution/ ·
+**Landing page:** https://stellasevolution.retroverse.studio ·
+**Play in the browser:** [Stella Was Alone](https://stellasevolution.retroverse.studio/alone/),
+[Stella Was Together](https://stellasevolution.retroverse.studio/together/) ·
 **Download Stella Was Alone (RC3):** [`downloads/stella-was-alone-v1.0-rc3.bin`](downloads/stella-was-alone-v1.0-rc3.bin)
+
+The site is hand-written HTML: `index.html`, a page for each released game
+(`alone/`, `together/`) and their shared `site/site.css` and `site/play.js`.
+The browser player in `site/player` is 6502.ts, built from `site/player-src`
+with `npm install && npm run build`.
 
 A four-part puzzle-platformer series for the **Atari 2600**, inspired by Mike Bithell's
 *Thomas Was Alone*. Each game targets a real hardware tier of the 2600's lifespan —

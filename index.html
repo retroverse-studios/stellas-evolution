@@ -4,177 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Stella's Evolution</title>
-<meta name="description" content="Four games for one 1977 console, from a bare 4K cartridge to an ARM coprocessor. A puzzle-platformer series for real Atari 2600 hardware. Download Stella Was Alone and Stella Was Together.">
+<meta name="description" content="Four games for one 1977 console, from a bare 4K cartridge to an ARM coprocessor. A puzzle-platformer series for real Atari 2600 hardware. Play Stella Was Alone and Stella Was Together in the browser, or download them.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2308080c'/%3E%3Crect x='6' y='8' width='7' height='18' fill='%23e0503c'/%3E%3Crect x='16' y='20' width='12' height='6' fill='%2358b858'/%3E%3C/svg%3E">
-<style>
-/* Stella's Evolution: the series page. Its layout follows The Deep Six's
-   (a painted poster, then the games as boxes on a shelf); its colours are
-   the four characters'. */
-:root {
-  --bg: #08080c; --panel: #12121c; --line: #2a2a3c;
-  --ink: #ecece6; --dim: #9a9aa8;
-  --stella: #e0503c; --alex: #58b858; --marcus: #5878e0; --flicker: #a868d8; --gold: #e8b84a;
-  --rock: #b4b4bc;
-  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
-  --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
-  color-scheme: dark;
-}
-* { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
-body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.6 var(--sans); }
-a { color: var(--gold); }
-a:hover { color: #fff; }
-img { max-width: 100%; height: auto; }
-.wrap { max-width: 68rem; margin: 0 auto; padding: 0 16px; }
-
-/* ---- top bar ---- */
-.bar { border-bottom: 1px solid var(--line); }
-.bar .wrap { display: flex; align-items: center; justify-content: space-between; gap: 1rem;
-             min-height: 3.5rem; flex-wrap: wrap; }
-.bar a { color: var(--ink); text-decoration: none; }
-.brand { font: 700 .8rem/1 var(--mono); letter-spacing: .3em; text-transform: uppercase; }
-.bar nav { display: flex; gap: 1.25rem; font-size: .9rem; flex-wrap: wrap; }
-.bar nav a { color: var(--dim); }
-.bar nav a:hover { color: var(--ink); }
-
-/* ---- type ---- */
-h1, h2, h3 { line-height: 1.15; letter-spacing: -.01em; }
-h2 { font-size: 1.6rem; margin: 3.5rem 0 1rem; }
-h3 { font-size: 1.1rem; margin: 2rem 0 .5rem; }
-.over { font: 700 .75rem/1.5 var(--mono); letter-spacing: .3em; text-transform: uppercase;
-        color: var(--gold); margin: 0 0 1rem; }
-p { max-width: 42rem; }
-.dim { color: var(--dim); }
-
-/* ---- the painted poster ---- */
-.poster { position: relative; min-height: min(78vh, 46rem); display: grid; align-items: end; overflow: hidden;
-          border-bottom: 1px solid var(--line); }
-.poster > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; }
-.poster::after { content: ""; position: absolute; inset: 0;
-                 background: linear-gradient(180deg, rgba(8,8,12,.1) 30%, rgba(8,8,12,.94) 92%); }
-.poster .wrap { position: relative; z-index: 1; width: 100%; padding-top: 6rem; padding-bottom: 2.5rem; }
-.poster h1 { font-size: clamp(2.6rem, 9vw, 6.5rem); text-transform: uppercase; letter-spacing: -.02em;
-             margin: 0; font-weight: 800; text-shadow: 0 2px 30px rgba(0,0,0,.6); }
-.poster .lede { color: var(--ink); font-size: clamp(1.3rem, 3.2vw, 2rem); font-style: italic; margin: .5rem 0 0; }
-.intro { padding-top: 2.5rem; }
-.intro p { font-size: 1.1rem; }
-.intro .st { color: var(--stella); } .intro .al { color: var(--alex); }
-.intro .ma { color: var(--marcus); } .intro .fl { color: var(--flicker); }
-
-/* ---- buttons ---- */
-.buttons { display: flex; flex-wrap: wrap; gap: .75rem; margin: 1.5rem 0 0; }
-.btn { display: inline-flex; align-items: center; gap: .5rem; padding: .7rem 1.1rem;
-       border: 1px solid var(--line); background: var(--panel); color: var(--ink);
-       font: 600 .95rem/1 var(--sans); text-decoration: none; border-radius: 4px; }
-.btn:hover { border-color: var(--dim); color: #fff; }
-.btn.primary { background: var(--gold); color: #111; border-color: var(--gold); }
-.btn.primary:hover { background: #fff; border-color: #fff; color: #111; }
-.btn small { font-weight: 400; color: var(--dim); }
-.btn.primary small { color: #333; }
-
-/* ---- the four games: a box, and the cartridge playing beside it ---- */
-.four { list-style: none; padding: 0; margin: 2rem 0 0; display: grid; gap: 3.5rem 3rem;
-        grid-template-columns: repeat(auto-fill, minmax(min(100%, 29rem), 1fr)); }
-.four > li { border-top: 3px solid var(--line); padding-top: 1.25rem; }
-.four > li.g1 { border-top-color: var(--stella); } .four > li.g2 { border-top-color: var(--marcus); }
-.four > li.g3 { border-top-color: var(--flicker); } .four > li.g4 { border-top-color: var(--gold); }
-.pair { display: grid; grid-template-columns: 9fr 16fr; gap: 1rem; align-items: start; margin-bottom: 1.2rem; }
-.pair .box { display: block; aspect-ratio: 3 / 4; border: 1px solid var(--line);
-             box-shadow: 0 14px 40px rgba(0,0,0,.6); transition: transform .15s; overflow: hidden; }
-.pair .box:hover { transform: translateY(-4px); }
-.pair .box img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.no { font: 700 .75rem/1 var(--mono); color: var(--dim); letter-spacing: .2em; text-transform: uppercase; }
-.four h3 { margin: .6rem 0 .25rem; font-size: 1.45rem; }
-.tech { font: .8rem/1.4 var(--mono); color: var(--gold); text-transform: uppercase; letter-spacing: .12em; }
-.four p { color: var(--dim); margin: .8rem 0 0; font-size: .98rem; }
-.four p b { color: var(--ink); font-weight: 600; }
-.four .tag { display: block; font: 700 .7rem/1.6 var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--dim); }
-.four .says { color: var(--ink); font-style: italic; }
-.four .buttons { margin-top: 1rem; }
-.four .buttons .btn { padding: .55rem .8rem; font-size: .85rem; }
-.state { font: 600 .75rem/1 var(--mono); letter-spacing: .15em; text-transform: uppercase; color: var(--dim); }
-
-/* ---- a television, and what each cartridge shows on it ---- */
-.screen { position: relative; aspect-ratio: 4 / 3; background: #000; overflow: hidden;
-          border: 1px solid var(--line); box-shadow: 0 14px 40px rgba(0,0,0,.6); }
-.screen::after { content: ""; position: absolute; inset: 0; pointer-events: none;
-                 background: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px); }
-.screen i { position: absolute; display: block; }
-.rock { background: var(--rock); }
-/* the cast at its true size on a screen of 160 by 192: Stella 8 by 18 lines,
-   Alex 16 by 6, Marcus 8 by 12, Flicker 6 by 8 */
-.s { background: var(--stella); width: 5%; height: 9.4%; }
-.a { background: var(--alex); width: 10%; height: 3.1%; }
-.m { background: var(--marcus); width: 5%; height: 6.25%; }
-.f { background: var(--flicker); width: 3.75%; height: 4.2%; border-radius: 30%; }
-/* eyes: two dark pixels near the top, looking right */
-.eyes::before, .eyes::after { content: ""; position: absolute; top: 12%; width: 13%; height: 11%; background: #000; }
-.eyes::before { right: 12%; } .eyes::after { right: 44%; }
-.a.eyes::before, .a.eyes::after { top: 18%; height: 30%; width: 7%; }
-.a.eyes::before { right: 7%; } .a.eyes::after { right: 22%; }
-
-/* Game 1: a black void, two shapes, and the world turning over */
-.v1 .world { position: absolute; inset: 0; animation: turn 16s infinite; }
-@keyframes turn { 0%, 46% { transform: scaleY(1); } 50%, 96% { transform: scaleY(-1); } 100% { transform: scaleY(1); } }
-.v1 .s { left: 20%; bottom: 9%; height: 18%; animation: hop 3.2s ease-in-out infinite; }  /* (drawn large) */
-@keyframes hop { 0%, 55%, 100% { transform: translateY(0); } 70% { transform: translateY(-155%); } 85% { transform: translateY(-10%); } }
-@keyframes leap { 0%, 55%, 100% { transform: translateY(0); } 70% { transform: translateY(-210%); } 85% { transform: translateY(-20%); } }
-.v1 .a { left: 56%; bottom: 9%; height: 5%; animation: slide 6.4s linear infinite; }
-@keyframes slide { 0%, 8% { left: 56%; } 40% { left: 30%; } 52% { left: 30%; } 88% { left: 78%; } 100% { left: 56%; } }
-.lamp { animation: lamp .9s steps(1) infinite; }
-@keyframes lamp { 55% { opacity: .25; } }
-
-/* Game 2: a dusk sky, three shapes with eyes, and edges that join */
-.v2 { background: linear-gradient(180deg, #000 0 25%, #1c1c1c 25% 42%, #303030 42% 58%, #464646 58% 75%, #5c5c5c 75%); }
-.v2 .a { bottom: 8.3%; animation: wrap 7s linear infinite; }
-@keyframes wrap { 0% { left: 55%; } 49.9% { left: 100%; } 50% { left: -10%; } 100% { left: 55%; } }
-.v2 .s { left: 22%; bottom: 8.3%; animation: leap 2.8s ease-in-out infinite; }
-.v2 .m { left: 47.5%; bottom: 58.3%; animation: bob 1.9s ease-in-out infinite; }
-@keyframes bob { 0%, 60%, 100% { transform: translateY(0); } 78% { transform: translateY(-60%); } }
-
-/* Game 3: a room taller than the screen, the static, and Flicker's stack */
-.v3 .room { position: absolute; left: 0; right: 0; top: 0; height: 266.7%; animation: scroll 14s ease-in-out infinite alternate; }
-@keyframes scroll { 0%, 8% { transform: translateY(-62.5%); } 92%, 100% { transform: translateY(0); } }
-.v3 .sky { left: 0; right: 0; top: 50%; bottom: 0; background: #1e1e1e; }
-.v3 .static { left: 0; right: 0; top: 43.75%; height: 3.1%;
-              background: repeating-linear-gradient(90deg, var(--gold) 0 2.5%, transparent 2.5% 5%, var(--gold) 5% 12.5%, transparent 12.5% 17.5%);
-              animation: fizz .28s steps(4) infinite; }
-@keyframes fizz { to { background-position: 40% 0; } }
-.v3 .stack { left: 47.5%; width: 5%; height: 5.1%; top: 91.8%; animation: rise 14s ease-in-out infinite alternate; }
-@keyframes rise { 0%, 8% { top: 91.8%; } 92%, 100% { top: 10.5%; } }
-.v3 .stack .s { left: 0; top: 0; width: 100%; height: 69%; animation: bob .7s ease-in-out infinite; }
-.v3 .stack .f { left: 12%; bottom: 0; width: 75%; height: 31%;
-                animation: bob .7s ease-in-out infinite, blink .16s steps(1) infinite; }
-@keyframes blink { 50% { opacity: 0; } }
-
-/* Game 4: not written. Colour everywhere, and the shapes looking out */
-.v4 { background: linear-gradient(120deg, #e0503c, #e8b84a, #58b858, #5878e0, #a868d8, #e0503c); background-size: 300% 300%;
-      animation: wash 12s linear infinite; }
-@keyframes wash { to { background-position: 300% 0; } }
-.v4::before { content: ""; position: absolute; inset: 0; background: rgba(8,8,12,.55); }
-.v4 i { bottom: 12%; }
-.v4 .ground { left: 0; right: 0; bottom: 0; height: 12%; background: rgba(8,8,12,.75); }
-.v4 .eyes::before { right: 22%; } .v4 .eyes::after { right: 62%; }
-.v4 .a.eyes::before { right: 30%; } .v4 .a.eyes::after { right: 62%; }
-.v4 .f { animation: blink .16s steps(1) infinite; }
-.cap { color: var(--dim); font-size: .82rem; margin: .5rem 0 0; }
-
-/* ---- the arc ---- */
-.scroll { overflow-x: auto; }
-table { border-collapse: collapse; width: 100%; font-size: .95rem; margin: 1rem 0; min-width: 40rem; }
-th, td { border-bottom: 1px solid var(--line); padding: .55rem .6rem; text-align: left; vertical-align: top; }
-th { color: var(--dim); font-weight: 600; }
-td:first-child { color: var(--dim); white-space: nowrap; }
-
-.facts { display: grid; gap: 1rem 2rem; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
-         padding: 0; list-style: none; }
-.facts li { border-top: 1px solid var(--line); padding-top: .75rem; color: var(--dim); }
-.facts b { color: var(--ink); display: block; }
-
-footer { border-top: 1px solid var(--line); margin-top: 5rem; padding: 2rem 0 3rem; color: var(--dim); font-size: .9rem; }
-footer p { max-width: 48rem; }
-@media (prefers-reduced-motion: reduce) { .screen, .screen * { animation: none !important; } }
-</style>
+<link rel="stylesheet" href="site/site.css">
 </head>
 <body>
 
@@ -204,8 +36,8 @@ footer p { max-width: 48rem; }
   <p>Then the cartridges get bigger, and so does she. In the second there is <span class="al">a friend</span> who fits where she can't, <span class="ma">someone new</span>, and for the first time they can see each other. In the third the rooms climb out of sight, the world starts to come apart, and <span class="fl">a fourth</span> arrives who is only ever half there. In the last they find out what they are.</p>
   <p>Stella's Evolution is four games for the Atari 2600, one for each size of cartridge the console lived through. The machine never changes. What grows is the cartridge, and with it the world and the minds inside.</p>
   <div class="buttons">
-    <a class="btn primary" href="downloads/stella-was-alone-v1.0-rc3.bin" download>Download Stella Was Alone <small>game 1, 4K</small></a>
-    <a class="btn" href="downloads/stella-was-together-v1.0-rc2.bin" download>Stella Was Together <small>game 2, 8K</small></a>
+    <a class="btn primary" href="alone/">Play Stella Was Alone <small>game 1, 4K</small></a>
+    <a class="btn" href="together/">Play Stella Was Together <small>game 2, 8K</small></a>
     <a class="btn" href="#the-four">See all four</a>
   </div>
 </section>
@@ -217,7 +49,7 @@ footer p { max-width: 48rem; }
   <ol class="four">
     <li class="g1">
       <div class="pair">
-        <a class="box" href="games/01-stella-was-alone/art/box-front.png"><img src="site/box-01-stella-was-alone.jpg" width="600" height="800" alt="The box of Stella Was Alone: a towering monolith, half red and half green, against a burning sky"></a>
+        <a class="box" href="alone/"><img src="site/box-01-stella-was-alone.jpg" width="600" height="800" alt="The box of Stella Was Alone: a towering monolith, half red and half green, against a burning sky"></a>
         <div>
           <div class="screen v1" role="img" aria-label="Stella Was Alone: a red block jumps and a flat green block slides in a black room, each with a home set into a platform. Then the whole room turns upside down.">
             <div class="world">
@@ -234,19 +66,20 @@ footer p { max-width: 48rem; }
         </div>
       </div>
       <span class="no">01 · Release candidate 3</span>
-      <h3>Stella Was Alone</h3>
+      <h3><a href="alone/">Stella Was Alone</a></h3>
       <span class="tech">4K cartridge · 1977 launch technology</span>
       <p><span class="tag">On the box</span><span class="says">ALONE IN THE VOID! You are STELLA, the last light in a world of darkness. Leap impossible heights! Find a friend where no friend should be! And when you have mastered the world, IT TURNS OVER!</span></p>
       <p><span class="tag">In the cartridge</span><b>Two rectangles and ten rooms, in 4,096 bytes.</b> Stella jumps high and Alex fits low. A room is finished when each stands on its own light. Then the same ten rooms upside down, and an endless game against a clock.</p>
       <div class="buttons">
-        <a class="btn primary" href="downloads/stella-was-alone-v1.0-rc3.bin" download>Download</a>
-        <a class="btn" href="https://github.com/retroverse-studios/stellas-evolution/blob/main/games/01-stella-was-alone/MANUAL.md">Manual</a>
+        <a class="btn primary" href="alone/">Play in the browser</a>
+        <a class="btn" href="downloads/stella-was-alone-v1.0-rc3.bin" download>Download</a>
+        <a class="btn" href="games/01-stella-was-alone/manual/manual.html">Manual</a>
       </div>
     </li>
 
     <li class="g2">
       <div class="pair">
-        <a class="box" href="games/02-stella-was-together/art/box-front.png"><img src="site/box-02-stella-was-together.jpg" width="600" height="800" alt="The box of Stella Was Together: a great tower of green stone with smaller monoliths at its foot, under a dusk sky"></a>
+        <a class="box" href="together/"><img src="site/box-02-stella-was-together.jpg" width="600" height="800" alt="The box of Stella Was Together: a great tower of green stone with smaller monoliths at its foot, under a dusk sky"></a>
         <div>
           <div class="screen v2" role="img" aria-label="Stella Was Together: three blocks with eyes under a grey dusk sky. A totem of three ledges, one in each one's colour. The green block walks off the right edge and comes back in on the left.">
             <i class="rock" style="left:0;right:0;bottom:0;height:8.3%"></i>
@@ -259,13 +92,14 @@ footer p { max-width: 48rem; }
         </div>
       </div>
       <span class="no">02 · Release candidate 2</span>
-      <h3>Stella Was Together</h3>
+      <h3><a href="together/">Stella Was Together</a></h3>
       <span class="tech">8K cartridge · two banks · the Asteroids era</span>
       <p><span class="tag">On the box</span><span class="says">THE TOWER AWAKENS! Three heroes! Eleven floors! Walls that fold space itself and floors that hold TWO TRUTHS AT ONCE! One or two players dare the climb. Nobody reaches the top alone! And at the top, THE TOWER TURNS OVER!</span></p>
       <p><span class="tag">In the cartridge</span><b>Three rectangles, and they have eyes now.</b> Eleven floors whose edges join, with doors and rifts between two versions of a room. Then the same eleven floors upside down. One or two players, and an endless game.</p>
       <div class="buttons">
-        <a class="btn primary" href="downloads/stella-was-together-v1.0-rc2.bin" download>Download</a>
-        <a class="btn" href="https://github.com/retroverse-studios/stellas-evolution/blob/main/games/02-stella-was-together/MANUAL.md">Manual</a>
+        <a class="btn primary" href="together/">Play in the browser</a>
+        <a class="btn" href="downloads/stella-was-together-v1.0-rc2.bin" download>Download</a>
+        <a class="btn" href="games/02-stella-was-together/manual/manual.html">Manual</a>
       </div>
     </li>
 
