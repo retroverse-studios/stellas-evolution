@@ -5367,3 +5367,34 @@ frame of it 262 lines.
 - A clock row on the choices, which Game 2 has (#90). Bank 7 has the
   room; the menu's text and its rows would need it too.
 
+## 96. Game 1's Endless Game: SELECT Is the Player's Choice
+
+**Status:** DECIDED and DONE (2026-12-02). Found while writing Game 1's
+Questions and Answers (#94's follow-up).
+
+SELECT during play reloads the room (`LoadLevel`). In the endless game
+that gives the same room back with the clock it began with (45 less
+two per room survived, never under 12), and the count of rooms
+survived, the only score, is untouched. So a player can retry a room
+for free, and a run lasts until they let a clock reach zero.
+
+**Kept, and documented, not fixed.** The author: this is a user
+choice. It gives the endless game two ways to play, which the manual
+now names under THE ENDLESS GAME, "Two ways to play it":
+
+- **The real challenge:** never press SELECT. The clock is a life, and
+  a mistake's lost seconds are carried to the end of the room. It
+  tests recovering from mistakes.
+- **Practice:** press SELECT when a room goes wrong. The clock is the
+  time for one clean try, which still bites as it shrinks to 12
+  seconds. It tests knowing the rooms, and teaches them.
+
+Players comparing numbers should say which way they played. The story
+game needs no such note: its score is the journey's time, which keeps
+counting through a restart, so SELECT costs what it should there.
+
+Games 2 and 3 have no restart button (their stage starts over only
+when the story's clock runs out, #32's amendment and #95), so the
+choice is Game 1's alone, a small part of what 4K and the console's
+own switches made it.
+

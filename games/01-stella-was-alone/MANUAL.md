@@ -226,6 +226,18 @@ Stella.*
 The endless game is endless the way the horizon is endless. See how far
 you get.
 
+### Two ways to play it
+
+SELECT starts a room over in the endless game too. You get the same room, everyone back where they woke, and the clock it began with: 45 seconds less two for each room you have survived. The number at the end counts rooms and nothing else, so a restart costs you nothing it measures. That gives the endless game two ways to play. The game leaves the choice to you.
+
+**The real challenge.** Never press SELECT. The clock is then your only life. Every missed jump spends seconds you won't get back, and the run ends in the first room you can't finish with the time that is left. A slip early in a room is a reason to hurry, because starting again is not an option.
+
+**Practice.** Press SELECT whenever a room goes wrong. The clock stops being a life and becomes the time allowed for one clean try. The run never has to end: it ends when you let a clock reach zero. It still gets hard, because the clock shrinks to twelve seconds, and at twelve a room has to be solved in your head before you move.
+
+The difference is easy to miss. Without SELECT, the question is how well you recover from a mistake, with the time a mistake costs carried to the end of the room. With SELECT, the question is how fast you can do a room without one. The first is a game of nerve; the second is a game of knowing the rooms, and it is a good way to learn them before trying the first. If you compare numbers with a friend, say which way you played.
+
+In the story game a restart is honest either way. Its score is the time of the whole journey, and that keeps counting through a restart.
+
 ---
 
 ## THE CLOCK
@@ -279,7 +291,8 @@ it. Any part of the shape on the light is enough.
 **I'm stuck. Can I start the room again?**
 Yes. Press SELECT. Both shapes go back to where they woke, and you
 control Stella again. With the clock on (THE CLOCK), the room gets its
-whole minute back. The time of your journey keeps counting. RESET is
+whole minute back. The time of your journey keeps counting. In the
+endless game the room gets its clock back too (TWO WAYS TO PLAY IT). RESET is
 different: it goes back to the title, and the story game starts again
 from room 1.
 
