@@ -50,6 +50,31 @@ UpdateSound:
         sta GroundPrevW         ; (nobody held: the first frame of play
         rts                     ; hears nobody land)
 .on:
+        ; SELECT, in the story game with the stick live: the stage again,
+        ; from its first room, as the clock running out does (bank 0's
+        ; JOB_OUT, #95). Here, in vertical blank, because overscan's
+        ; heaviest frames have no cycles for it, and a job set here has
+        ; the rules sit the frame out. Once a press, in SelR's bit 7 as
+        ; on the title (decision #97). The endless game ignores it.
+        lda SWCHB
+        and #2
+        beq .sel
+        lda #$80
+        sta SelW
+        bne .selDone
+.sel:
+        bit SelR
+        bpl .selDone            ; still held from the last press
+        lda PanT
+        ora OpenR               ; (the opening, a hold on the homes,
+        ora DoneR               ; the glow)
+        bne .selDone
+        bit ModeR
+        bmi .selDone            ; the endless game: no free tries
+        sta SelW                ; (A = 0) held now
+        lda #JOB_OUT
+        sta JobW
+.selDone:
         lda ChoicesR            ; the sound off: quiet
         and #CH_QUIET
         beq .sounding

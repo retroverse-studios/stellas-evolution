@@ -342,6 +342,7 @@ keys, and these are Stella's.
 |---|---|---|---|
 | Which game | The game line | SELECT, on the title: one player, two players, endless with one, endless with two. Stella stands alone for one player and Alex joins her for two; the sky turns ember for endless | F1 |
 | Back to the title | | RESET, keeping the game and the choices | F2 |
+| Start the floor over | | SELECT, during the story game | F1 |
 | The clock | The clock line | LEFT DIFFICULTY: A, a 45-second clock on each floor of the story game; B, no clock | F5 (A), F6 (B) |
 | The sound | The sound line | | |
 | Just reading | The game line | | |
@@ -395,13 +396,7 @@ unless you changed the clock line on the choices, which turns the
 switch round. The choices show which you have.
 
 **I'm stuck. Can I start the floor again?**
-There is no button for it. If the clock was on when the floor began,
-wait for zero. Turning it on now won't help, because the game sets the
-clock as a floor begins. Otherwise press RESET. It goes back to the
-title and keeps your choices, and the story starts again from floor 1
-(fire skips the opening). Before you do: a program proves that every
-floor can be finished from its start, and every answer is at the back,
-behind a warning.
+Yes, in the story game: press SELECT. The floor starts over in the first world, with everyone back where they began. Hold it, and they wait there until you let go. The time of your climb keeps counting. The clock is set again from the left difficulty switch, as at the start of any floor. The endless game ignores SELECT: a run has no free tries. RESET goes back to the title and keeps your choices, and the story starts again from floor 1 (fire skips the opening). Before you press either: a program proves that every floor can be finished from its start, and every answer is at the back, behind a warning.
 
 **Everything is upside down, and Stella's thoughts have stopped.**
 You finished floor 11, and the tower has turned over (THE STORY GAME).

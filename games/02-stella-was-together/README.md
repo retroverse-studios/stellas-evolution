@@ -11,6 +11,15 @@ puzzles, and a spatial toolkit that grows across the game.
 - **Spatial ladder (decision #18):** **wrap → portal → world-swap**, wrap always-on.
   Acts: 1 = wrap, 2 = portal, 3 = world-swap, 4 = finale (composes them).
 
+## Status (2026-12-02): SELECT starts a floor over
+
+- **SELECT, in the story game, starts the floor over** (decision #97),
+  as the clock running out does: the first world, everyone back, the
+  clock set again from the switch, the climb's time still counting.
+  The endless game ignores it. Bank 0 had 1 byte free, so it rides on
+  the annex's sound job, the one bank 1 call every frame of play (20
+  bytes there). `make headless` checks the story and the endless game.
+
 ## Status (2026-12-01): the choices, for release candidate 3
 
 - **The choices** (decision #90): push the joystick on the title for

@@ -1381,6 +1381,55 @@ def clock_runs_out(r, sym, c):
            f"Stella walked {spawn}->{moved}, back to {r.r('CharX', 0)}")
 
 
+def select_restarts(rom, sym, c):
+    """SELECT during the story starts the floor over, as the clock
+    running out does, and the run's time keeps counting; held, the
+    floor waits at its start. The endless game ignores it (#97)."""
+    S = {name: sym[f"STATE_{name}"] for name in STATES}
+    r = Run(rom, sym)
+    settle(r, 30)
+    for _ in range(200):
+        if r.r("State") == S["PLAY"]:
+            break
+        press(r, fire0=True)
+    floor, spawn = r.r("FloorSeq"), r.r("CharX", 0)
+    for _ in range(20):
+        r.step_frame(stick0="R")
+    moved, run0 = r.r("CharX", 0), r.r("RunLo") + 256 * r.r("RunHi")
+    seen = set()
+    for _ in range(30):                         # held: it waits at the start
+        r.step_frame(select=True)
+        seen.add(r.r("State"))
+    for _ in range(70):
+        r.step_frame()
+        seen.add(r.r("State"))
+    c.that("story: SELECT starts the floor over, through STATE_LOAD, the same floor, Stella back, no clock",
+           S["LOAD"] in seen and S["STORY"] not in seen and r.r("State") == S["PLAY"] and r.r("FloorSeq") == floor
+           and moved != spawn and r.r("CharX", 0) == spawn and r.r("TimerSec") == 0xFF,
+           f"states {sorted(seen)}, floor {floor + 1} to {r.r('FloorSeq') + 1}, Stella {spawn}->{moved}->"
+           f"{r.r('CharX', 0)}, clock {r.r('TimerSec')}")
+    c.that("and the run's time kept counting", r.r("RunLo") + 256 * r.r("RunHi") > run0, f"{run0}")
+
+    e = Run(rom, sym)
+    settle(e, 30)
+    press(e, select=True)
+    press(e, select=True)
+    press(e, fire0=True)
+    for _ in range(5):
+        e.step_frame()
+    floor, clock = e.r("FloorSeq"), e.r("TimerSec")
+    for _ in range(20):
+        e.step_frame(stick0="R")
+    moved, seen = e.r("CharX", 0), set()
+    for _ in range(70):
+        e.step_frame(select=True)
+        seen.add(e.r("State"))
+    c.that("endless: SELECT does nothing, the clock runs on",
+           e.r("Mode") & 0x80 and S["LOAD"] not in seen and e.r("FloorSeq") == floor
+           and e.r("CharX", 0) == moved and e.r("TimerSec") < clock,
+           f"Mode {e.r('Mode'):02X}, states {sorted(seen)}, Stella {moved}->{e.r('CharX', 0)}, clock {clock}->{e.r('TimerSec')}")
+
+
 def soak(r, frames, seed, sym, each=None):
     """Random input on both joysticks, random jumps between floors and
     the odd RESET: as many paths through the code as cheaply as possible.
@@ -1687,6 +1736,7 @@ def main():
            f"{seen['solo_hop']} frames")
     two_players(r, sym, c)
     clock_runs_out(r, sym, c)
+    select_restarts(rom, sym, c)
     opening_plays_out(rom, sym, c)
     endless(rom, sym, c)
     if "Flip" in sym:

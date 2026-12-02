@@ -217,7 +217,7 @@ JOB_NEXT    = 2         ; the glow is over: the next room
 JOB_GATE    = 3         ; a gate was gone through: the room it leads to
 JOB_PICK    = 4         ; the endless game begins: its first stage
 JOB_OUT     = 5         ; the clock ran out: the endless game's score,
-                        ; or the story's stage again
+                        ; or the story's stage again (and SELECT, #97)
 DrawBankW   = SC_W + 125 ; the bank the room's picture is in: 2 or 3
 DrawBankR   = SC_R + 125
 
@@ -300,8 +300,9 @@ LATE_TICKS  = 6         ; two players: the static and the lamps' worst
 CAM_TICKS   = 5         ; the view's worst (about 130 cycles), the
                         ; sound's test and DrawFrame's way in, and
                         ; a tick for the turned-over world's worst
-SOUND_TICKS = 7         ; the sound's worst (278 cycles) and DrawFrame's
-                        ; way in (about 70), in 64-cycle ticks, rounded up
+SOUND_TICKS = 7         ; the sound's worst (278 cycles, and SELECT's 35
+                        ; before it) and DrawFrame's way in (about 70),
+                        ; in 64-cycle ticks, rounded up
 
 VS_TIM      = 25        ; VSYNC: 25 x 8 cycles from cycle 13 of its first
                         ; line ends at cycle 213 of 228 in its third,
@@ -2288,9 +2289,10 @@ OverscanJobs:
         sta JobW
         jmp OverscanBack
 .on:
-        lda JobR                ; a job bank 0 set in VSYNC (the story's
-        bne .glow               ; clock ran out): its setting up is the
-                                ; frame's work, and nothing moves (#95)
+        lda JobR                ; a job set before the rules (the story's
+        bne .glow               ; clock ran out in VSYNC, #95, or SELECT
+                                ; in the sound, #97): its setting up is
+                                ; the frame's work, and nothing moves
         lda DoneR               ; the room is finished: nothing moves
         beq .play               ; while it glows, then the next room
         sec

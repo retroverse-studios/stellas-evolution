@@ -31,7 +31,13 @@ TITLE_COL2  = $CE               ; and Alex's
 ; word. The lines that read them are timed to the cycle, and a read
 ; across a page costs one more: they are in one page (no ERR: the first
 ; pass's addresses are too big to judge; tools/check_journey.py fails
-; the build instead).
+; the build instead). They are 85 bytes, the mark's seven tables of
+; seven and the word's six of six: where they would cross, they start
+; on the next page.
+TITLE_DATA_LEN = 7 * 7 + 6 * 6
+        IF (* & $FF) > ($100 - TITLE_DATA_LEN)
+          ALIGN 256
+        ENDIF
 TitleData:
 LogoPF0L:   .byte $80,$40,$40,$80,$00,$40,$80
 LogoPF1L:   .byte $CF,$22,$02,$C2,$22,$22,$C2

@@ -37,6 +37,9 @@ series' shape (decision #76):
   A gives each stage a minute, read as the stage begins. The last
   sixteen seconds pulse ember, as the endless game's do, and at zero
   the stage starts over from its first room, without its words.
+- **SELECT starts a story stage over** (decision #97), from its first
+  room, as the clock running out does. The journey's time keeps
+  counting. The endless game ignores it: no free tries there.
 
 - **Two players** (decision #93): one joystick each, the first holding
   Stella and the second Alex. The view holds both. DOWN and fire takes
@@ -52,7 +55,7 @@ Keys in Stella: F2 is RESET, F1 is SELECT, and F5 and F6 put the left
 difficulty switch at A (the story's clock) and B (with Fn on a Mac
 laptop).
 Push the joystick on the title for the choices. `make` builds it and
-runs its 150 checks. The manual is [`MANUAL.md`](MANUAL.md), with a
+runs its 157 checks. The manual is [`MANUAL.md`](MANUAL.md), with a
 booklet in [`manual/manual.html`](manual/manual.html) (decision
 #94), and `make manual` draws its pictures from the cartridge. The
 rooms are in [`ROOMS.md`](ROOMS.md); the design is in
@@ -70,10 +73,6 @@ players too, in the manual's TWO PLAYERS and QUESTIONS AND ANSWERS.
 - **The view doesn't hold two players together** (#93). It follows the
   point halfway between them and does not stop them a screen apart, as
   the kickoff planned, so one can be off screen. The bytes ran out.
-- **No restart for one room.** RESET goes back to the title, and
-  with the story's clock on, a stage starts over when its minute runs
-  out. `make deadends` finds no dead ends in any room, so a room
-  should never need one.
 - **The story's clock is a minute for every stage** (#95), where the
   endless game gives each stage its own least. Bank 0 had 41 bytes
   free; a clock for each stage needed about 60.

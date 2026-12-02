@@ -380,6 +380,7 @@ keys, and these are Stella's.
 |---|---|---|---|
 | Which game | The game line | SELECT, on the title: one player, two players, endless with one, endless with two | F1 |
 | Back to the title | | RESET, keeping the game and the choices | F2 |
+| Start the stage over | | SELECT, during the story game | F1 |
 | The clock | | LEFT DIFFICULTY: A, a minute on each stage of the story game; B, no clock | F5 (A), F6 (B) |
 | The sound | The sound line | | |
 | The words | The words line | | |
@@ -427,16 +428,10 @@ through, or press DOWN + Fire to go to them.
 In one room that is how it ends. You'll know which.
 
 **I'm stuck. Can I start the room again?**
-There is no button for it. With the clock on (THE CLOCK), the stage
-starts over when its minute runs out. Otherwise RESET goes back to the
-title and keeps your choices. Before you do either: a program has
-searched every room for dead ends, places a character can get to and
-nobody can get them out of, and found none. The static is often the way
-back down.
+Yes, in the story game: press SELECT. The stage starts over from its first room, with everyone back where they began and no words this time. The time of your journey keeps counting, and with the clock on (THE CLOCK) the stage gets its minute back. The endless game ignores SELECT: a run has no free tries. RESET goes back to the title and keeps your choices. Before you press either: a program has searched every room for dead ends, places a character can get to and nobody can get them out of, and found none. The static is often the way back down.
 
 **Everyone went back to the start, and the words didn't come again.**
-The clock ran out. The left difficulty switch is at A, which gives each
-stage a minute. Set it to B for no clock.
+SELECT was pressed, or the clock ran out. The left difficulty switch at A gives each stage a minute; set it to B for no clock.
 
 **Why do some of them shimmer?**
 The console has two sprites for four characters, so the ones you

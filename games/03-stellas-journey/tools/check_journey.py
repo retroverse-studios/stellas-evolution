@@ -1120,6 +1120,93 @@ def main():
            f"ember low {low:02X}, finished {home}, clock {k.sc('ClockW')}, Ember {k.sc('EmberW'):02X}")
     c.that("in frames of 262 lines", not bad and not k.timing, f"{bad[:3]} {k.timing[:3]}")
 
+    print("SELECT starts the stage again, in the story (decision #97)")
+
+    def restarts(k, frames, **kw):
+        """Frames with a button held; how many times the stage began again
+        (the view's hold on the homes starting over)."""
+        n = 0
+        for _ in range(frames):
+            was = k.r.r("PanT")
+            k.step(**kw)
+            n += k.r.r("PanT") > was
+        return n
+
+    k = clocked(False)
+    start = [(k.x(i), k.feet(i)) for i in k.cast()]
+    for _ in range(90):
+        k.step(stick="R")
+    run0, told0 = k.sc("RunLoW") + 256 * k.sc("RunHiW"), len(k.told)
+    moved = [(k.x(i), k.feet(i)) for i in k.cast()] != start
+    n = restarts(k, 200, select=True)            # held: once a press
+    for _ in range(600):
+        if not k.r.r("PanT"):
+            break
+        k.step()
+    c.that("SELECT, held: room 1 begins again once, everyone where they began, no words, no clock",
+           moved and n == 1 and k.room() == 0 and [(k.x(i), k.feet(i)) for i in k.cast()] == start
+           and len(k.told) == told0 and k.sc("ClockW") == 0xFF,
+           f"{n} restarts, room {k.room() + 1}, {[(k.x(i), k.feet(i)) for i in k.cast()]} against {start}, "
+           f"pages {k.told[told0:]}, clock {k.sc('ClockW')}")
+    c.that("and the journey's time kept counting", k.sc("RunLoW") + 256 * k.sc("RunHiW") > run0, f"{run0}")
+    k.step()
+    n = restarts(k, 4, select=True)
+    c.that("let go and pressed again: again", n == 1, f"{n} restarts")
+    for _ in range(600):
+        if not k.r.r("PanT"):
+            break
+        k.step()
+
+    k.fast = True                                # to the pair, on the rules alone
+    while k.room() != pair:
+        k.play_route(routes.get(str(k.room()), []))
+        k.next_room()
+    k.slow()
+    k.run(2)
+    k.timing.clear()
+    for mv in routes.get(str(pair), []):
+        if k.room() != pair:
+            break
+        k.play(mv)
+    beyond = k.room()
+    n = restarts(k, 4, select=True)
+    c.that("SELECT in a pair's second room: the stage again from its first, everyone in it",
+           n == 1 and beyond == k.gate_to(pair) and k.room() == pair
+           and k.here() & sum(1 << i for i in k.cast()) == sum(1 << i for i in k.cast()),
+           f"{n} restarts, room {beyond + 1} to {k.room() + 1}, Here {k.here():04b}")
+    for _ in range(600):
+        if not k.r.r("PanT"):
+            break
+        k.step()
+    home = k.play_route(routes.get(str(pair), []))
+    n = 0
+    for _ in range(sym["DONE_T"] - 4):
+        if not k.done():
+            break
+        n += restarts(k, 1, select=True)
+    c.that("not while the room glows: the stage is finished", home and n == 0,
+           f"finished {home}, {n} restarts")
+    c.that("in frames of 262 lines", not k.timing, f"{k.timing[:3]}")
+
+    e = Title(rom, sym)                          # the endless game: no free tries
+    e.run(4)
+    e.r.step_frame(select=True)
+    e.run(2)
+    e.r.step_frame(select=True)
+    e.run(2)
+    e.start()
+    room, clock = e.room(), e.sc("ClockW")
+    for _ in range(70):
+        e.step(stick="L")
+    where = [(e.x(i), e.feet(i)) for i in e.cast()]
+    n = restarts(e, 4, select=True)
+    for _ in range(4):
+        e.step()
+    c.that("SELECT in the endless game does nothing: the same stage, nobody moved back, its clock running down",
+           e.sc("ModeW") & 0x80 and n == 0 and e.room() == room and [(e.x(i), e.feet(i)) for i in e.cast()] == where
+           and e.sc("ClockW") < clock,
+           f"Mode {e.sc('ModeW'):02X}, {n} restarts, room {room + 1} to {e.room() + 1}, clock {clock} to {e.sc('ClockW')}")
+
     print(f"\n{c.n - len(c.fails)} of {c.n} checks pass")
     sys.exit(1 if c.fails else 0)
 

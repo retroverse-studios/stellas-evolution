@@ -4313,7 +4313,7 @@ AnnexJob:
         jmp WakePost            ; JOB_WAKEPOST  = 2
 .3:     dey
         bne .4
-        jmp UpdateSound         ; JOB_SOUND     = 3
+        jmp SoundJob            ; JOB_SOUND     = 3
 .4:     dey
         bne .5
                                 ; JOB_NEXTFLOOR = 4: the endless game's
@@ -4464,6 +4464,23 @@ SetPlayers1:
 ; at Bank1Entry.
 ; ---------------------------------------------------------------
 
+; SELECT in the story game, while a floor is played: the floor again,
+; from the start, as the clock running out does (decision #97). It
+; rides on the sound's job, the annex's one call every frame of play,
+; because bank 0 has no room. Held, the floor is set up again every
+; other frame, so everyone waits at the start until it is let go. The
+; endless game ignores it: no free tries.
+SoundJob:
+        lda SWCHB
+        and #2
+        bne UpdateSound
+        bit Mode
+        bmi UpdateSound
+        ldx State               ; only in play (the beat's sound is this
+        dex                     ; job too): STATE_PLAY is 1
+        bne UpdateSound
+        lda #STATE_LOAD         ; next frame's vertical blank loads it
+        sta State
 UpdateSound:                    ; JOB_SOUND, in the annex since
         SUBROUTINE              ; decision #51: RAM and TIA only
         lda #0

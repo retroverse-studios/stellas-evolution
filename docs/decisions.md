@@ -5398,3 +5398,65 @@ when the story's clock runs out, #32's amendment and #95), so the
 choice is Game 1's alone, a small part of what 4K and the console's
 own switches made it.
 
+## 97. SELECT Starts a Story Stage Over, in Games 2 and 3
+
+**Status:** DONE (2026-12-02). Follows #96, which found Game 1's
+SELECT restart and kept it.
+
+**The question.** Should Games 2 and 3 get Game 1's SELECT restart?
+The case for: the same switch doing the same thing across the series,
+kinder to players, a 2600 convention, and Game 3's "no restart for one
+room" was a listed limit. The case against: in an endless game a free
+restart turns the clock from a life into a practice limit (#96), and
+the later, roomier games would be more forgiving than the first (#32's
+amendment). Game 2 being at release candidate 3 was ruled out as a
+reason by the author.
+
+**Decided: in the story game only.** The story's score is the
+journey's time, which keeps counting through a restart, so a restart
+costs what it should, as in Game 1's story. The endless game ignores
+SELECT in both, so its score keeps one meaning; the free retry stays
+Game 1's alone, as #96 documents.
+
+### Game 3
+
+SELECT asks bank 0's `JOB_OUT`, which #95 made "the story's stage
+again" (the stage's first room, everyone at their start, no words, the
+clock read from the switch again). Once a press, in `SelR`'s bit 7 as
+the title keeps it; not on the title, in the opening, in a hold on the
+homes or in the glow.
+
+It lives in bank 7, at the start of the sound (`UpdateSound`), in
+vertical blank. It was in the rules first, at the top of
+`OverscanJobs`, and the checks found its 17 cycles made the heaviest
+two-player frame 263 lines: overscan has no tick spare there. The
+sound runs only when vertical blank has time (`SOUND_TICKS`, whose 448
+cycles cover its 278, SELECT's 35 and DrawFrame's 70), and a job set
+before the rules has them sit the frame out (#95). The rules' version
+had also pushed the title's tables across a page; `title.asm` now
+starts them on the next page whenever they would cross.
+
+Seven checks: held, room 1 begins again once, everyone back, no words,
+no clock; the time still counting; pressed again, again; in a pair's
+second room, the stage from its first; not in the glow; every frame
+262 lines; and the endless game: nothing, the clock running on.
+
+### Game 2
+
+The clock's own restart was already there: `STATE_LOAD`, which the
+next frame's vertical blank turns into `LoadFloor`. SELECT sets it.
+Bank 0 had 1 byte free, so the test rides on the annex's sound job
+(`SoundJob`, before `UpdateSound`), the one call into bank 1 on every
+frame of play; it checks `State` is play, because the completion beat
+calls the same job. 20 bytes, and no RAM: with no byte to spare for a
+press, a held SELECT sets the floor up again every other frame, and
+everyone waits at the start until it is let go. `make headless` checks
+the story (through `STATE_LOAD`, the same floor, Stella back, the
+time counting) and the endless game (nothing, the clock running on).
+
+### Documented
+
+Both manuals and booklets: a row in SETTINGS AND SWITCHES, and the
+answer to "I'm stuck" is now yes, in the story game. Game 3's README
+drops "no restart for one room" from its known limits.
+
