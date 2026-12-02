@@ -5588,3 +5588,47 @@ lament resolves (#89), and the brief's last line closes the series.
   rejected for 4K (#13): possible on the ARM, if the solver fits.
 - Contacting Bithell Games before production (#6).
 
+## 100. Game 4's First Test Cartridge
+
+**Status:** BUILT (2026-12-02), to be tried in Stella and on the
+author's Harmony cartridge.
+
+### What it is
+
+`games/04-stella-was-aware/build/aware-test.bin`, 32K, CDFJ+ (driver
+version 48). The ARM fills five data streams a line at a time: the
+sky's colour (dusk blue to turquoise, a gold horizon, the bands
+drifting), Stella's shape and colour, and Alex's shape and colour,
+each shaded darker towards the bottom, with two eyes looking out
+(#23). The joystick moves Stella. Nobody holds Alex: he follows her and
+stops beside her, the first thing in the series that moves without
+being held (#99). The 6502's kernel reads one byte from each stream on
+every line.
+
+### How it was built
+
+- **The ARM compiler:** Homebrew's `arm-none-eabi-gcc` 16.2. It has no
+  C library, so the ARM code links with `-nostdlib -lgcc`; a cartridge
+  needs none.
+- **The CDFJ+ framework:** AtariAge's forum, where the CDFJ framework
+  is published, refuses automated downloads, so the template came from
+  GitHub, `Aganarr/CDFJplus-template` (Gamax Software, 2026, with the
+  driver; copyright Chris Walton, Fred Quimby, Darrell Spice Jr and
+  John Champeau). It has no licence, so it stays out of this
+  repository: the test project lives in the ignored `build/` folder,
+  and so does its ROM, which carries the driver. Before Game 4 is
+  published, the framework comes from its authors' own release with
+  its terms, and the source that is ours goes in the repository.
+
+### What it found
+
+- **The browser player can't run CDFJ+.** 6502.ts 1.1.4 detects the
+  ROM as plain F4 and crashes; told it is CDF, it refuses ("not a CDF
+  image: missing signature"). It knows CDF versions 0 and 1 only.
+  Game 4 will have no play page unless that changes; its page offers
+  the download and points to Stella or a Harmony.
+- **Stella 7.0 opens and draws it,** but its debugger scripts and
+  snapshots could not be driven from here, and the screen could not be
+  captured, so what it draws has not been looked at yet.
+- **Not yet on the Harmony.**
+
