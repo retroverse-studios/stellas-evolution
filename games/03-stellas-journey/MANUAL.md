@@ -274,6 +274,26 @@ stages you finished and how long you lasted.
 
 ---
 
+## THE CLOCK
+
+The story game has no clock. Switch the **left difficulty** to A and
+each stage gets a minute, a stage being a room or two rooms joined by a
+gate. The switch is read as each stage begins, so turning it on in the
+middle of one starts the clock from the next. Nothing on screen counts
+down. In the last sixteen seconds the sky pulses ember and the tune
+plays twice as fast. At zero the stage starts over from its first room,
+with everyone back where they began and no words this time, and the
+time of your journey keeps counting.
+
+<img src="manual/pictures/clock-low.png" width="240" alt="Room 1 with an ember sky: a few seconds left">
+
+*A few seconds left.*
+
+A minute is more than any stage needs: the slowest, played well, takes
+under half of it. With the switch at B there is no limit at all.
+
+---
+
 ## TWO PLAYERS
 
 Press **SELECT** at the title once and Alex appears beside Stella: that
@@ -360,14 +380,15 @@ keys, and these are Stella's.
 |---|---|---|---|
 | Which game | The game line | SELECT, on the title: one player, two players, endless with one, endless with two | F1 |
 | Back to the title | | RESET, keeping the game and the choices | F2 |
+| The clock | | LEFT DIFFICULTY: A, a minute on each stage of the story game; B, no clock | F5 (A), F6 (B) |
 | The sound | The sound line | | |
 | The words | The words line | | |
 | Just reading | The game line | | |
 | Player one | | Left joystick | Arrow keys, Space to jump |
 | Player two | | Right joystick | Y, G, H, J, F to jump |
-| Not used | | Both DIFFICULTY switches, COLOR / B-W | |
+| Not used | | RIGHT DIFFICULTY, COLOR / B-W | |
 
-On a Mac laptop, hold **Fn** with F1 and F2.
+On a Mac laptop, hold **Fn** with the F keys.
 
 The rooms are grey and only the four characters, their homes and the
 static have colour, so the game plays on a black-and-white set. Alex is
@@ -406,10 +427,16 @@ through, or press DOWN + Fire to go to them.
 In one room that is how it ends. You'll know which.
 
 **I'm stuck. Can I start the room again?**
-There is no restart for one room. RESET goes back to the title and
-keeps your choices. Before you do: a program has searched every room
-for dead ends, places a character can get to and nobody can get them
-out of, and found none. The static is often the way back down.
+There is no button for it. With the clock on (THE CLOCK), the stage
+starts over when its minute runs out. Otherwise RESET goes back to the
+title and keeps your choices. Before you do either: a program has
+searched every room for dead ends, places a character can get to and
+nobody can get them out of, and found none. The static is often the way
+back down.
+
+**Everyone went back to the start, and the words didn't come again.**
+The clock ran out. The left difficulty switch is at A, which gives each
+stage a minute. Set it to B for no clock.
 
 **Why do some of them shimmer?**
 The console has two sprites for four characters, so the ones you

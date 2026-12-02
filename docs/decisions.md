@@ -5294,4 +5294,76 @@ route begins, so a picture can't change the route.
 have) and the landing page's link wait for a release candidate. Games
 1 and 2's manuals have no Questions and Answers yet. Game 3 still has
 no clock on the left difficulty switch, which Games 1 and 2 have, so
-the manual lists both difficulty switches as unused.
+the manual lists both difficulty switches as unused. (All three were
+done the same day: #95, and the booklet and the Questions and Answers
+for Games 1 and 2 with it.)
+
+## 95. Game 3's Story Clock
+
+**Status:** DONE (2026-12-02). The last of Game 2's features Game 3
+lacked. Games 1 and 2 both put a clock on the story with the left
+difficulty switch (#32's amendment), and Game 3's manual had to list
+both difficulty switches as unused.
+
+### What it does
+
+- **The left difficulty switch at A gives each story stage a minute.**
+  A stage is a room or two rooms joined by a gate, as in the endless
+  game. The switch is read as a stage begins, as Game 2 reads it, so
+  flipping it mid-stage changes the next one. At B there is no clock.
+- **The last sixteen seconds** pulse the sky ember and double the
+  tune's speed, the endless game's signals, already in the code for
+  any stage clock.
+- **At zero the stage starts over** from its first room, everyone at
+  their start, with no narration this time. The run's time keeps
+  counting. This is also the only restart a stage has, which the
+  manual's Questions and Answers now says.
+
+### Why a minute, the same for every stage
+
+Game 1's story clock is a minute a room and Game 2's is 45 seconds a
+floor. Game 3's endless game gives each stage its own least (12 to 48
+seconds), and the story should have done the same, at the endless
+game's first clock or the stage's own if longer. That needs the stage
+found from its room and a comparison, about 60 bytes of bank 0, which
+had 41. A flat minute fits in 40: it is more than any stage's least,
+so every solver route keeps well over a quarter of it spare (the
+slowest, room 5, takes 23 seconds). Bank 0 now has 1 byte free.
+
+### How
+
+- `RoomJob` (bank 0): a story stage's start remembers its first room in
+  `StageW` (the endless game's "last stage", unused in the story) and
+  sets `ClockW` from the switch. `JOB_OUT` in the story is no longer
+  the score: it greys the room left and sets up the stage's first room
+  again, skipping the narration.
+- The first stage's clock is set where fire begins the story, on the
+  title (`TitleInput`, bank 1) and on the choices (`MenuBegin`, bank 7),
+  because room 1 is set up for the title before the switch can be
+  read for play.
+- **The rules sit out a frame with a job waiting.** The clock runs out
+  in VSYNC, so its job comes back after a full frame of rules, and the
+  room's setting up runs on top of them. In the checks that still fits
+  in 262 lines, but overscan with two players has no ticks to spare at
+  worst, so `OverscanJobs` now returns at once when `JobR` is set, as
+  a frame that changes room otherwise does. 5 bytes in each rules bank.
+- **The harness models the difficulty switches.** `tools/vcs.py` held
+  `SWCHB` at $FF, both switches at A, which nothing noticed while
+  Game 3 read neither. It now leaves them at B, as a console usually
+  is, with `left_a` to set the left one.
+
+### Checks
+
+Ten new, 150 in all: no clock at B; a minute at A, from the title
+and from the choices; a second every 64 frames; the ember in the last
+sixteen; at zero, room 1 again with everyone back, no ember, no words,
+and the run's time still counting; run out in a gated pair's second
+room and the stage starts in its first, everyone in it; and the
+switch to B mid-stage leaving the next stage with no clock; and every
+frame of it 262 lines.
+
+### Not done
+
+- A clock row on the choices, which Game 2 has (#90). Bank 7 has the
+  room; the menu's text and its rows would need it too.
+

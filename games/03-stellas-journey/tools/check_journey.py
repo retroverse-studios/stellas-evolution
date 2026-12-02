@@ -1021,6 +1021,105 @@ def main():
             g.step(stick=stick, fire=rng.random() < 0.08)
         c.that(f"the route finishes, and every frame is 262 lines, {way}", home and not g.timing,
                f"finished {home}, {len(g.timing)} bad frames, first {g.timing[:3]}")
+    print("the story's clock (decision #95)")
+    CLOCK, LOW = sym["STORY_CLOCK"], sym["CLOCK_LOW"]
+
+    def clocked(left_a, menu=False):
+        """The story begun with the left difficulty switch set, from the
+        title or the choices, to the first frame the stick is live."""
+        k = Title(rom, sym)
+        k.r.left_a = left_a
+        k.run(4)
+        if menu:
+            k.r.step_frame(stick="D")
+            k.run(3)
+        k.start()
+        return k
+
+    k = clocked(False)
+    for _ in range(64 * 3):
+        k.step()
+    c.that("with the switch at B the story has no clock", k.sc("ClockW") == 0xFF and k.r.r("PanT") == 0,
+           f"clock {k.sc('ClockW')}")
+    for menu in (False, True):
+        k = clocked(True, menu)
+        c.that(f"at A, a minute on the first stage, begun from the {'choices' if menu else 'title'}",
+               k.room() == 0 and k.sc("ClockW") == CLOCK and k.sc("StageW") == 0 and k.sc("EmberW") == 0,
+               f"room {k.room() + 1}, clock {k.sc('ClockW')}, stage {k.sc('StageW')}")
+    start = [(k.x(i), k.feet(i)) for i in k.cast()]
+    for _ in range(64 * 4 + 2):
+        k.step(stick="R")
+    c.that("it counts a second every 64 frames the stick is live",
+           CLOCK - 5 <= k.sc("ClockW") <= CLOCK - 4, f"clock {k.sc('ClockW')} after 258 frames")
+    moved = [(k.x(i), k.feet(i)) for i in k.cast()] != start
+    k.poke("ClockW", LOW + 1)
+    for _ in range(64 * 2):
+        k.step()
+    skies = set()
+    for _ in range(40):
+        skies |= k.sky()
+    c.that("in its last sixteen seconds the sky pulses ember",
+           k.sc("EmberW") == 0x10 and ember in skies and len(skies) > 1, f"Ember {k.sc('EmberW'):02X}, sky {skies}")
+    run0, told0 = k.sc("RunLoW") + 256 * k.sc("RunHiW"), len(k.told)
+    k.poke("ClockW", 1)
+    for _ in range(64 * 2 + 4):
+        k.step()
+        if k.r.r("PanT"):
+            break
+    for _ in range(600):
+        if not k.r.r("PanT"):
+            break
+        k.step()
+    c.that("at zero the stage starts over: room 1, everyone where they began, a minute again, no ember, no words",
+           moved and k.room() == 0 and [(k.x(i), k.feet(i)) for i in k.cast()] == start
+           and k.sc("ClockW") in (CLOCK, CLOCK - 1) and k.sc("EmberW") == 0 and len(k.told) == told0
+           and k.sc("FlipW") == 0,
+           f"room {k.room() + 1}, {[(k.x(i), k.feet(i)) for i in k.cast()]} against {start}, "
+           f"clock {k.sc('ClockW')}, Ember {k.sc('EmberW'):02X}, pages {k.told[told0:]}")
+    c.that("and the journey's time kept counting", k.sc("RunLoW") + 256 * k.sc("RunHiW") > run0,
+           f"{run0} then {k.sc('RunLoW') + 256 * k.sc('RunHiW')}")
+
+    # a gated pair: run out in its second room, and the stage starts in its first
+    bad = list(k.timing)
+    k.fast = True                                # (to the pair on the rules alone)
+    pair = next(rm for rm in stage_rooms if k.gate_to(rm) != 255)
+    while k.room() != pair:
+        k.play_route(routes.get(str(k.room()), []))
+        k.next_room()
+    k.slow()
+    k.run(2)
+    k.timing.clear()                             # (the frame back from the rules alone)
+    for mv in routes.get(str(pair), []):
+        if k.room() != pair:
+            break
+        k.play(mv)
+    beyond = k.room()
+    k.poke("ClockW", 1)
+    for _ in range(64 * 2 + 4):
+        k.step()
+        if k.room() != beyond:
+            break
+    c.that("run out in a pair's second room, and it starts over in the first, everyone in it",
+           beyond == k.gate_to(pair) and k.room() == pair and k.here() & sum(1 << i for i in k.cast()) == sum(
+               1 << i for i in k.cast()) and k.sc("StageW") == pair and k.sc("ClockW") == CLOCK,
+           f"room {beyond + 1} to {k.room() + 1}, Here {k.here():04b}, stage {k.sc('StageW')}, clock {k.sc('ClockW')}")
+    for _ in range(600):
+        if not k.r.r("PanT"):
+            break
+        k.step()
+    k.poke("ClockW", LOW - 1)                    # its last seconds, then plenty
+    for _ in range(64 + 2):
+        k.step()
+    low = k.sc("EmberW")
+    k.poke("ClockW", 100)
+    k.r.left_a = False                           # and the switch to B, mid-stage
+    home = k.play_route(routes.get(str(pair), []))
+    k.next_room()
+    c.that("the switch is read as a stage begins: to B, and the next has no clock, nor ember",
+           low == 0x10 and home and k.sc("ClockW") == 0xFF and k.sc("EmberW") == 0,
+           f"ember low {low:02X}, finished {home}, clock {k.sc('ClockW')}, Ember {k.sc('EmberW'):02X}")
+    c.that("in frames of 262 lines", not bad and not k.timing, f"{bad[:3]} {k.timing[:3]}")
+
     print(f"\n{c.n - len(c.fails)} of {c.n} checks pass")
     sys.exit(1 if c.fails else 0)
 

@@ -78,7 +78,7 @@ class Machine:
         self.frac = 0
         self.expired = True
         self.swcha = 0xFF
-        self.swchb = 0xFF
+        self.swchb = 0x3F               # both difficulty switches at B
         self.inpt4 = 0x80
         self.inpt5 = 0x80
         self.aud = [0] * 6
@@ -488,7 +488,8 @@ class Run:
         self.ram = {k: v for k, v in sym.items() if 0x80 <= v <= 0xFF and k[0] != "."}
         self.lines, self.late = [], []
         self.frame = 0
-        self._run_to_frame()
+        self.left_a = False             # the left difficulty switch: B,
+        self._run_to_frame()            # as a console is usually left
 
     def r(self, name, i=0):
         return self.m.m[self.ram[name] + i]
@@ -518,7 +519,7 @@ class Run:
             m.swcha &= ~(STICK0[k] >> 4) & 0xFF
         m.inpt4 = 0 if fire else 0x80
         m.inpt5 = 0 if fire2 else 0x80
-        m.swchb = 0xFF & ~(1 if reset else 0) & ~(2 if select else 0) & ~(8 if bw else 0)
+        m.swchb = (0x7F if self.left_a else 0x3F) & ~(1 if reset else 0) & ~(2 if select else 0) & ~(8 if bw else 0)
         c0, w0 = m.cycles, len(m.wsyncs)
         m.kernel_late = 0
         self._run_to_frame()

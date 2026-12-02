@@ -33,6 +33,10 @@ series' shape (decision #76):
   45 seconds, two fewer each stage, never fewer than the stage's own
   least. Under sixteen seconds the sky pulses ember. When the clock
   runs out: stages finished, and the time.
+- **The story's clock** (decision #95): the left difficulty switch on
+  A gives each stage a minute, read as the stage begins. The last
+  sixteen seconds pulse ember, as the endless game's do, and at zero
+  the stage starts over from its first room, without its words.
 
 - **Two players** (decision #93): one joystick each, the first holding
   Stella and the second Alex. The view holds both. DOWN and fire takes
@@ -44,9 +48,12 @@ series' shape (decision #76):
   whole narration up the screen, page after page, then the title.
   Above the rows: THE MENU HAS GROWN. SO HAS EVERYONE ELSE.
 
-Keys in Stella: F2 is RESET and F1 is SELECT (with Fn on a Mac laptop).
+Keys in Stella: F2 is RESET, F1 is SELECT, and F5 and F6 put the left
+difficulty switch at A (the story's clock) and B (with Fn on a Mac
+laptop).
 Push the joystick on the title for the choices. `make` builds it and
-runs its 140 checks. The manual is [`MANUAL.md`](MANUAL.md) (decision
+runs its 150 checks. The manual is [`MANUAL.md`](MANUAL.md), with a
+booklet in [`manual/manual.html`](manual/manual.html) (decision
 #94), and `make manual` draws its pictures from the cartridge. The
 rooms are in [`ROOMS.md`](ROOMS.md); the design is in
 [`DESIGN-KICKOFF.md`](DESIGN-KICKOFF.md).
@@ -63,11 +70,13 @@ players too, in the manual's TWO PLAYERS and QUESTIONS AND ANSWERS.
 - **The view doesn't hold two players together** (#93). It follows the
   point halfway between them and does not stop them a screen apart, as
   the kickoff planned, so one can be off screen. The bytes ran out.
-- **No restart for one room.** RESET goes back to the title. `make
-  deadends` finds no dead ends in any room, so a room should never
-  need one.
-- **No story clock on the left difficulty switch,** which Games 1 and
-  2 have. Not built yet.
+- **No restart for one room.** RESET goes back to the title, and
+  with the story's clock on, a stage starts over when its minute runs
+  out. `make deadends` finds no dead ends in any room, so a room
+  should never need one.
+- **The story's clock is a minute for every stage** (#95), where the
+  endless game gives each stage its own least. Bank 0 had 41 bytes
+  free; a clock for each stage needed about 60.
 - **A rider over a narrow solid** (#78): a stack's rider can pass a
   ledge's top while the stack's base falls past its side. No room
   lets it happen; a new room has to keep it so.
@@ -259,4 +268,4 @@ Flicker's head, and jump with Flicker from the rung's inner end.
 | `tools/check_journey.py` | The game's checks, and each room's route played in the cartridge |
 | `tools/solve.py`, `tools/routes.json` | The solver, and the route it found for each room |
 | `tools/check_solver.py` | The solver's own check, against a room with a dead end |
-| `MANUAL.md`, `tools/manual_pictures.py` | The manual, and the tool that draws its pictures from the cartridge (`make manual`) |
+| `MANUAL.md`, `manual/manual.html`, `tools/manual_pictures.py` | The manual, its printable booklet, and the tool that draws its pictures from the cartridge (`make manual`) |

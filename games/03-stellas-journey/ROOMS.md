@@ -63,5 +63,5 @@ over, the score, and the endless game on its clock.
 - ~~A wordmark on the title.~~ Built (decision #92).
 - ~~The ending: the closing screen.~~ Built (decision #91).
 - ~~Two players.~~ Built (decision #93).
-- The story's own clock on the left difficulty switch, as Games 1 and
-  2 have.
+- ~~The story's own clock on the left difficulty switch, as Games 1 and
+  2 have.~~ Built (decision #95).

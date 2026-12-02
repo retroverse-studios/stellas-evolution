@@ -142,7 +142,8 @@ TitleR      = SC_R + 67 ; held until fire
 SelW        = SC_W + 68 ; bit 7: SELECT released since its last press
 SelR        = SC_R + 68
 StageW      = SC_W + 69 ; the endless game's last stage: never the same
-StageR      = SC_R + 69 ; one twice running
+StageR      = SC_R + 69 ; one twice running. The story's: its first room,
+                        ; where its clock running out begins it again
 EmberW      = SC_W + 70 ; the sky is the endless game's ember: $FF all
 EmberR      = SC_R + 70 ; the time (its title), $10 pulsing (a stage's
                         ; last seconds), 0 not
@@ -215,7 +216,8 @@ JOB_FIRST   = 1         ; the first frame: room 0, with Game 2's homes lit
 JOB_NEXT    = 2         ; the glow is over: the next room
 JOB_GATE    = 3         ; a gate was gone through: the room it leads to
 JOB_PICK    = 4         ; the endless game begins: its first stage
-JOB_OUT     = 5         ; the clock ran out: the score
+JOB_OUT     = 5         ; the clock ran out: the endless game's score,
+                        ; or the story's stage again
 DrawBankW   = SC_W + 125 ; the bank the room's picture is in: 2 or 3
 DrawBankR   = SC_R + 125
 
@@ -262,6 +264,8 @@ OPEN_HOLD   = 60        ; frames on Game 2's last picture after the
 START_CLOCK = 45        ; the endless game's first clock, in seconds
 CLOCK_LESS  = 2         ; ...and how much less each stage after
 CLOCK_LOW   = 16        ; the sky pulses ember under this many
+STORY_CLOCK = 60        ; the story's clock, with the left difficulty
+                        ; switch on A: a minute a stage (decision #95)
 EMBER       = $22       ; the endless game's colour (Game 1's, #22)
 SCORE_TOP   = 88        ; the score: blank lines, 15 of digits, blank:
 SCORE_BOTTOM = 90       ; 193 drawn, as the game's own frame
@@ -1014,7 +1018,15 @@ RoomJob:
         cmp #JOB_PICK
         beq .pick
         bcc .first
-        jmp ScoreStart          ; JOB_OUT: the clock ran out
+        bit ModeR               ; JOB_OUT: the clock ran out
+        bpl .again
+        jmp ScoreStart          ; the endless game's: the score
+.again:                         ; the story's: the stage again, from its
+        ldx RoomR               ; first room, with no words this time
+        jsr GreyRoom            ; (decision #95)
+        ldx StageR
+        stx RoomW
+        jmp .clock
 .pick:
         sty OpenW               ; the endless game has no opening: the
         ldx #2                  ; totem's lamps out, and a stage
@@ -1116,10 +1128,10 @@ RoomJob:
         sbc Temp
         bcc .least
         cmp StageClock,x
-        bcs .clock
+        bcs .its
 .least:
         lda StageClock,x
-.clock:
+.its:
         sta ClockW
         lda #0
         sta EmberW
@@ -1129,10 +1141,20 @@ RoomJob:
         stx RoomW
         bit ModeR               ; the room's narration, if it has one:
         bmi .told               ; the story's, the first time through
+        stx StageW
         lda FlipR
-        bne .told
+        bne .clock
         lda StoryAt,x
         sta StoryW
+.clock:                         ; the story's clock: a minute, with the
+        lda #$FF                ; left difficulty switch on A, read as
+        bit SWCHB               ; each stage begins (decision #95)
+        bvc .noClock
+        lda #STORY_CLOCK
+.noClock:
+        sta ClockW
+        lda #0
+        sta EmberW
 .told:
         txa
         asl
@@ -2266,6 +2288,9 @@ OverscanJobs:
         sta JobW
         jmp OverscanBack
 .on:
+        lda JobR                ; a job bank 0 set in VSYNC (the story's
+        bne .glow               ; clock ran out): its setting up is the
+                                ; frame's work, and nothing moves (#95)
         lda DoneR               ; the room is finished: nothing moves
         beq .play               ; while it glows, then the next room
         sec
@@ -3602,6 +3627,13 @@ TitleInput:
         sta EmberW
         bit ModeR
         bmi .pick
+        sta StageW              ; A = 0: the story's first stage is room
+        lda #$FF                ; 0, and its clock is set here, as bank
+        bit SWCHB               ; 0's RoomJob sets each one after it: a
+        bvc .noClock            ; minute with the left difficulty switch
+        lda #STORY_CLOCK        ; on A (decision #95)
+.noClock:
+        sta ClockW
         lda #STORY_OPEN         ; the story: its first words, then the
         sta StoryW              ; hold goes on (decision #88)
         rts

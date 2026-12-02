@@ -61,6 +61,19 @@ def main():
     g.run(20)
     save(g.r, "opening", frames=4)
 
+    # the story's clock in its last seconds: the left difficulty switch
+    # at A, and the sky pulsing ember (decision #95)
+    g = Title(rom, sym)
+    g.r.left_a = True
+    g.run(4)
+    g.start()
+    g.poke("ClockW", sym["CLOCK_LOW"] - 4)
+    for _ in range(200):
+        g.step()
+        if sym["EMBER"] in g.sky():
+            break
+    save(g.r, "clock-low", frames=4)
+
     # each stage: the view it opens on, and the cast at its start
     routes = load_routes()
     g = Game(rom, sym)
@@ -98,7 +111,10 @@ def main():
     g.start()
     g.poke("RunLoW", 731 & 255)
     g.poke("RunHiW", 731 >> 8)
-    g.poke("JobW", sym["JOB_OUT"])
+    g.poke("FlipW", 0x1F)                    # the last room done, the second
+    g.poke("RoomW", sym["NUM_ROOMS"] - 1)    # time through: what comes next is
+    g.poke("JobW", sym["JOB_NEXT"])          # the closing (JOB_OUT is the endless
+                                             # game's score, or the story's stage again)
     for _ in range(12):
         g.r.step_frame()
     save(g.r, "closing", frames=3)

@@ -95,7 +95,7 @@ the joystick at the title for the choices (see THE CHOICES).
 | DOWN + Fire | Change who you control: Stella, then Alex, then Marcus, then Stella again |
 | UP | Go through a door, or change the world (see THE TOWER'S TRICKS) |
 
-The character you control is the one that never flickers. The other two
+With one player, the character you control is the one that never flickers. The other two
 take turns on the screen, a frame each, so they shimmer a little. That is
 the cartridge sharing out its sprites, and nothing is wrong.
 
@@ -354,6 +354,122 @@ match.
 
 ---
 
+## QUESTIONS AND ANSWERS
+
+### In play
+
+**I can't jump high enough.**
+Nobody can reach every home alone. Land on a friend's head from above,
+then jump from there. A friend doesn't carry you when they walk, so
+whoever is underneath has to stand still until you have gone.
+
+**A wall runs from the sky to the floor, and I can't get past it.**
+Go the other way. On every floor the edges join: walk off one side of
+the screen and you come in on the other.
+
+**I pushed UP and nothing happened.**
+At a door, some part of you has to be inside the column. It works
+whether the column is lit or dark, and in the air as well. In a rift
+you have to be standing, on the ground or on a friend's head. Where a
+door stands in a rift, UP takes the door, so stand in the part of the
+rift the door doesn't cover. On the last two floors the doors are there
+in only one of the two worlds. Only the character you control goes
+through a door. The others stay where they are.
+
+**Somebody fell, or a home vanished, when I changed the world.**
+A rift changes the world for everyone at once. Some ledges are true in
+only one world, and whoever stood on one when it stopped being true
+falls. Homes are ledges too, so a home can be there in one world and
+gone in the other. Swap back and it returns. Nobody is ever left inside
+a wall: the worst a swap can do is drop someone. The sky tells you
+which world you are in (THE TOWER'S TRICKS).
+
+**The sky went dark, the music sped up, and then the floor started
+again.**
+That was the clock (THE CLOCK). In the story game each floor gets 45
+seconds. In the last sixteen the music runs twice as fast and the sky
+darkens a step at a time. At zero the floor starts over in the first
+world, with everyone back where they began, and the time of your climb
+keeps counting. The left difficulty switch at A turns the clock on,
+unless you changed the clock line on the choices, which turns the
+switch round. The choices show which you have.
+
+**I'm stuck. Can I start the floor again?**
+There is no button for it. If the clock was on when the floor began,
+wait for zero. Turning it on now won't help, because the game sets the
+clock as a floor begins. Otherwise press RESET. It goes back to the
+title and keeps your choices, and the story starts again from floor 1
+(fire skips the opening). Before you do: a program proves that every
+floor can be finished from its start, and every answer is at the back,
+behind a warning.
+
+**Everything is upside down, and Stella's thoughts have stopped.**
+You finished floor 11, and the tower has turned over (THE STORY GAME).
+The same eleven floors come again with no thoughts between them. The
+joystick works as before. After the last floor her last thought comes
+once more, and then your time. The endless game has no thoughts at
+all. JUST READ, on the choices, shows them all in order.
+
+**Why do the others shimmer?**
+The console has two sprites for three characters. With one player, the
+one you control has a sprite to itself and is drawn on every frame. The
+other two take turns on the second sprite, a frame each. The one you
+control also has its eyes wide open, and the others' are narrowed. With
+two players, all three are drawn on every frame unless they are all at
+about the same height. Then player one's character keeps its sprite and
+the other two take turns.
+
+### Two players
+
+**The second joystick does nothing.**
+The game is set for one player. Press SELECT once at the title, or pick
+2 PLAYERS or ENDLESS 2 on the choices. When two are playing, Alex stands
+beside Stella on the title.
+
+**We both want the same character.**
+DOWN + Fire takes only the one nobody is holding, so neither of you can
+take a character from the other. To change over, one of you takes the
+free one first, and the other then takes the one just let go. Every
+floor starts with player one as Stella and player two as Alex.
+
+**Only one of us went through the door.**
+A door takes only the character of the player who pushed UP. Each of
+you takes it for yourself, and the third character goes through only
+when one of you holds it. A rift is different: either of you can use
+one, and the world changes for all three.
+
+### On an emulator or a console
+
+**The emulator shows garbage, or won't start the game.**
+The cartridge is 8K in two halves, a scheme called **F8**, the one
+Atari used for its own 8K cartridges. Stella finds it by itself. If an
+emulator asks, choose F8.
+
+**Will it run on a real console?**
+It is made to, on a flash cartridge that runs F8 games. It uses nothing
+a cartridge of 1981 didn't have: no extra memory and no extra
+processor, only a second 4K of program.
+
+**The picture rolls, or the colours are wrong.**
+The game is made for NTSC: 60 pictures a second, 262 lines each. The
+program that runs the cartridge in a software model of the console
+(ABOUT THIS CARTRIDGE) checks that every frame is exactly that. If the
+picture rolls, set your emulator or television to NTSC.
+
+**Where are the keys in Stella?**
+F2 is RESET (Fn+F2 on a Mac laptop), F1 is SELECT, and F5 and F6 set
+the left difficulty switch to A and B. The second player moves with Y,
+G, H and J and jumps with F, unless you have changed them. Stella's
+input settings show them. The choices set the game and the clock with
+the joystick (THE CHOICES).
+
+**There's no sound.**
+The title, the choices, Stella's thoughts and the number at the end are
+silent. The sound is on the floors. If the floors are silent too, check
+the sound line on the choices. RESET keeps it as you left it.
+
+---
+
 ## TIPS FROM THE PROGRAMMER
 
 - Stuck? The fast-blinking home is the one belonging to whoever you are
@@ -413,8 +529,7 @@ were developed with the help of generative AI models, working under his
 direction. He reviewed, edited and approved all of it, and decided what
 went into the game.
 
-Programs written for this project check the game on every build. One
-replays the game's own physics to prove that every floor can be finished,
+Programs written for this project check the game. One, run on every build, replays the game's own physics to prove that every floor can be finished,
 and that each floor's trick can't be skipped. One runs the cartridge in a
 software model of the console: it plays the story through, plays the
 hardest floors move by move, listens to the music, and checks the timing

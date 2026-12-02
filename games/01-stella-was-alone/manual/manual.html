@@ -1,4 +1,4 @@
-<title>Stella Was Alone — Game Program Instructions</title>
+<title>Stella Was Alone: Game Program Instructions</title>
 <style>
   :root{
     --paper:#F7F3EA; --ink:#1C1A17; --red:#C8341F; --green:#2E7D46;
@@ -65,6 +65,10 @@
   .callout{ border:2px solid var(--ink); padding: .9rem 1.1rem; margin:1.2rem 0; max-width:62ch; }
   .callout p{ margin:.2rem 0; }
 
+  /* questions and answers: the question bold, the answer under it */
+  .qa p{ margin:.9rem 0; }
+  .qa h3{ margin-top:1.6rem; }
+
   /* the ten rooms: picture and text, two to a row */
   .rooms{ display:grid; grid-template-columns:1fr 1fr; gap:1.5rem 1.6rem; margin:1.4rem 0; }
   .room{ display:grid; grid-template-columns:10rem 1fr; gap:.9rem; align-items:start; }
@@ -92,7 +96,7 @@
   @media print{
     body{ background:#fff; padding:0; }
     .page{ box-shadow:none; margin:0; max-width:none; page-break-after:always; }
-    .room, .fig, .duo, tr{ break-inside:avoid; }
+    .room, .fig, .duo, tr, .qa p{ break-inside:avoid; }
   }
 </style>
 
@@ -238,7 +242,7 @@
     <tr><td>Fire button</td><td>Jump. On the title screen, start. On a screen of Stella’s thoughts, go on</td></tr>
     <tr><td>DOWN + Fire</td><td>Change shape, when there are two</td></tr>
   </table>
-  <p>The <strong>brighter</strong> shape is the one you control. DOWN +
+  <p>The shape you control is drawn a little brighter than when it isn’t. DOWN +
      Fire changes which one that is, and nothing else: the new shape does
      not jump.</p>
   <div class="duo">
@@ -417,8 +421,8 @@
      with it. When the clock finally wins, your number is the rooms you
      survived.</p>
   <div class="fig">
-    <div class="shot"><img src="pictures/clock-low.png" alt="Room 7 with a red sky: sixteen seconds left"></div>
-    <p class="figcap">Sixteen seconds left. The red comes and goes, sixteen frames on and sixteen off. It does not stay, because a red that stayed would hide Stella</p>
+    <div class="shot"><img src="pictures/clock-low.png" alt="Room 7 with a red sky: a few seconds left"></div>
+    <p class="figcap">A few seconds left. The red comes and goes, sixteen frames on and sixteen off. It does not stay, because a red that stayed would hide Stella</p>
   </div>
   <p>The endless game is endless the way the horizon is endless. See how far
      you get.</p>
@@ -426,7 +430,7 @@
   <h2><span class="num">7</span> The Clock</h2>
   <p>The story game has no clock. Switch the <strong>left difficulty</strong>
      to A and each room gets a minute anyway. Nothing on screen counts it
-     down. In the last sixteen seconds the sky pulses red and the tune
+     down. In the last fifteen seconds the sky pulses red and the tune
      plays twice as fast. At zero the room starts over from the beginning,
      and the time of your journey keeps counting.</p>
   <p>With the switch at B there is no limit at all.</p>
@@ -444,10 +448,82 @@
     <tr><td>Not used</td><td>RIGHT DIFFICULTY, COLOR / B-W</td><td></td></tr>
   </table>
   <p>The rooms are grey and the shapes are red and green, so the game plays
-     on a black-and-white set. Alex is always the brighter of the two
-     shapes, by one step, and so is his light.</p>
+     on a black-and-white set. Alex is always the brighter of the two shapes, by at least two steps, and so is his light.</p>
+</section>
 
-  <h2><span class="num">9</span> Tips from the Programmer</h2>
+<!-- ======================= QUESTIONS / TIPS ======================= -->
+<section class="page">
+  <h2><span class="num">9</span> Questions and Answers</h2>
+  <div class="qa">
+    <h3>In play</h3>
+    <p><strong>Fire doesn’t make my shape jump.</strong><br>
+       A shape jumps only from standing on something. If the joystick is
+       held down, or down and to one side, fire changes shape instead.</p>
+    <p><strong>DOWN + Fire does nothing.</strong><br>
+       Stella is alone in rooms 1 and 2, so there is nobody to change to.
+       Alex arrives in room 3. The endless game can deal you rooms 1 and 2
+       as well.</p>
+    <p><strong>I’m standing over my light and it still blinks.</strong><br>
+       A light is held only when its own shape stands on it. Standing on a
+       friend’s head above it does not count, and neither does jumping
+       across it. Any part of the shape on the light is enough.</p>
+    <p><strong>I’m stuck. Can I start the room again?</strong><br>
+       Yes. Press <span class="kbd">SELECT</span>. Both shapes go back to
+       where they woke, and you control Stella again. With the clock on
+       (THE CLOCK), the room gets its whole minute back. The time of your
+       journey keeps counting. <span class="kbd">RESET</span> is different:
+       it goes back to the title, and the story game starts again from
+       room 1.</p>
+    <p><strong>Everyone went back to the start by themselves.</strong><br>
+       The clock ran out. With the LEFT DIFFICULTY switch at A, each room of
+       the story game has a minute, and nothing on the screen counts it
+       down. Set the switch to B for no clock. Stella’s thoughts do not show
+       again when a room starts over.</p>
+    <p><strong>The sky flashes red and the music has sped up.</strong><br>
+       The room’s time is nearly gone. In the last fifteen seconds of a
+       clock the sky pulses red and the tune plays twice as fast. In the
+       story game that happens only with the LEFT DIFFICULTY switch at A.
+       The endless game always has a clock.</p>
+    <p><strong>The world turned upside down. Is the joystick backwards now?</strong><br>
+       No. Left is still left, and fire still jumps away from the floor.
+       The floor is at the top of the screen now, so a jump goes down the
+       screen. The rooms are the same rooms. The lights have moved (THE
+       WORLD TURNS).</p>
+    <p><strong>The endless game stopped in the middle of a room.</strong><br>
+       Its clock ran out. The endless game always has a clock, whatever the
+       LEFT DIFFICULTY switch says. The number on the last screen is how
+       many rooms you finished (THE ENDLESS GAME).</p>
+    <p><strong>How do I play again after the last screen?</strong><br>
+       Wait a second, then press fire. You go back to the title, and the sky
+       keeps the colour of the game you last played.</p>
+
+    <h3>On an emulator or a console</h3>
+    <p><strong>The emulator shows garbage, or won’t start the game.</strong><br>
+       The cartridge is a plain 4K one: 4,096 bytes, with no bankswitching.
+       Stella finds this by itself. If an emulator asks, choose 4K.</p>
+    <p><strong>The picture rolls, or the colours are wrong.</strong><br>
+       The game is made for NTSC: 60 pictures a second, 262 lines each.
+       Each build plays the game through and checks that every picture is
+       262 lines. If it rolls, set your emulator or television to NTSC.</p>
+    <p><strong>Which keys does Stella use?</strong><br>
+       The arrow keys move and Space jumps. Hold the down arrow and press
+       Space to change shape. F1 is SELECT, F2 is RESET, F5 puts the left
+       difficulty at A and F6 at B. On a Mac laptop, hold
+       <span class="kbd">Fn</span> with the F keys. These are Stella’s own
+       keys, unless you have changed them.</p>
+    <p><strong>The COLOR / B-W switch and the right difficulty switch do nothing.</strong><br>
+       The game reads only SELECT, RESET and the LEFT DIFFICULTY switch. On
+       a black-and-white set it plays the same, because Alex and his light
+       are always brighter than Stella and hers.</p>
+    <p><strong>Will it run on a real console?</strong><br>
+       It is made for one. It uses only what the first cartridges had: 4,096
+       bytes of program and the console’s own 128 bytes of memory. Copy the
+       file to a flash cartridge for the 2600. A plain 4K file is the
+       simplest kind there is. Use the left joystick: the game does not read
+       the right one.</p>
+  </div>
+
+  <h2><span class="num">10</span> Tips from the Programmer</h2>
   <ul>
     <li>Stuck? Look at which light is blinking fast. That one is yours.
         Still stuck? Every answer is at the back, behind a warning.</li>
@@ -466,7 +542,7 @@
 
 <!-- ======================= ABOUT THIS CARTRIDGE ===================== -->
 <section class="page">
-  <h2><span class="num">10</span> About This Cartridge</h2>
+  <h2><span class="num">11</span> About This Cartridge</h2>
   <h3>Made the 4K way</h3>
   <p>This cartridge keeps to the rules of the first Atari games. It is 4,096 bytes, with no extra memory switched in, and the console it runs on has 128 bytes of RAM. There is no menu: the game’s options are the console’s own switches, SELECT, RESET and the left difficulty switch, as they were in 1977. Most of the story lives in this booklet, as it did then, because the cartridge has room for only five short screens of text. The world is grey with a few colours in it, and every screen reads on a black-and-white television.</p>
   <p>What a game of that time could not have had is not in the cartridge. It is in how the game was made.</p>
@@ -488,7 +564,7 @@
 
 <!-- ======================= BEHIND THE DESIGN ===================== -->
 <section class="page">
-  <h2><span class="num">11</span> Behind the Design</h2>
+  <h2><span class="num">12</span> Behind the Design</h2>
   <div class="duo">
     <div class="fig">
       <div class="shot"><img src="pictures/room-05-ascent-remix.png" alt="Room 5 upside down, with its remix lights: Alex’s on the top slab, Stella’s on the one below"></div>
@@ -518,12 +594,12 @@
   <h3>The endless game</h3>
   <p>The endless game always uses the first set of lights. Its clock falls to twelve seconds, and the longest remix takes twelve moves. Its rooms come at random, and any of them can come either way up.</p>
   <h3>Four kilobytes</h3>
-  <p>“Four kilobytes of existence, though she did not have words for that yet” is literally true. The cartridge is 4,096 bytes and there is no extra memory to switch in. All of this fits, with 29 bytes to spare.</p>
+  <p>“Four kilobytes of existence, though she did not have words for that yet” is literally true. The cartridge is 4,096 bytes and there is no extra memory to switch in. All of this fits, with 13 bytes to spare.</p>
 </section>
 
 <!-- ======================== STELLA'S THOUGHTS ======================== -->
 <section class="page">
-  <h2><span class="num">12</span> Stella’s Thoughts</h2>
+  <h2><span class="num">13</span> Stella’s Thoughts</h2>
   <p>Now and then, between rooms, Stella thinks. Read in order, her
      thoughts are the story of the game.</p>
   <table>
@@ -538,7 +614,7 @@
 
 <!-- ========================== WALKTHROUGH ========================= -->
 <section class="page">
-  <h2><span class="num">13</span> Walkthrough</h2>
+  <h2><span class="num">14</span> Walkthrough</h2>
   <p>Printed upside down, so you only read it on purpose.
      <button type="button" class="turn" aria-pressed="false">Turn it over</button></p>
   <div class="answers" id="answers">

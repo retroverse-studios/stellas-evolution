@@ -1,5 +1,5 @@
 # STELLA WAS ALONE
-### Game Program™ Instructions — RetroVerse Studios · For the Atari® 2600 Video Computer System™
+### Game Program™ Instructions · RetroVerse Studios · For the Atari® 2600 Video Computer System™
 
 *Story, characters and text © Michael Borck, CC BY-NC-SA 4.0. An homage to
 Mike Bithell's "Thomas Was Alone." Game 1 of the four-part series
@@ -106,8 +106,7 @@ ember and arms the endless game.*
 | Fire button | Jump. On the title screen, start. On a screen of Stella's thoughts, go on |
 | DOWN + Fire | Change shape, when there are two |
 
-The **brighter** shape is the one you control. DOWN + Fire changes which
-one that is, and nothing else: the new shape does not jump.
+The shape you control is drawn a little brighter than when it isn't. DOWN + Fire changes which one that is, and nothing else: the new shape does not jump.
 
 ---
 
@@ -218,9 +217,9 @@ seconds off the clock, and the clock never drops below twelve. The red in
 the sky is your time running out; when the music runs, run with it. When
 the clock finally wins, your number is the rooms you survived.
 
-<img src="manual/pictures/clock-low.png" width="320" alt="Room 7 with a red sky: sixteen seconds left">
+<img src="manual/pictures/clock-low.png" width="320" alt="Room 7 with a red sky: a few seconds left">
 
-*Sixteen seconds left. The red comes and goes, sixteen frames on and
+*A few seconds left. The red comes and goes, sixteen frames on and
 sixteen off. It does not stay, because a red that stayed would hide
 Stella.*
 
@@ -233,7 +232,7 @@ you get.
 
 The story game has no clock. Switch the **left difficulty** to A and
 each room gets a minute anyway. Nothing on screen counts it down. In the
-last sixteen seconds the sky pulses red and the tune plays twice as
+last fifteen seconds the sky pulses red and the tune plays twice as
 fast. At zero the room starts over from the beginning, and the time of
 your journey keeps counting.
 
@@ -256,8 +255,88 @@ your hand. On an emulator they are keys, and these are Stella's.
 | Not used | RIGHT DIFFICULTY, COLOR / B-W | |
 
 The rooms are grey and the shapes are red and green, so the game plays
-on a black-and-white set. Alex is always the brighter of the two shapes,
-by one step, and so is his light.
+on a black-and-white set. Alex is always the brighter of the two shapes, by at least two steps, and so is his light.
+
+---
+
+## QUESTIONS AND ANSWERS
+
+### In play
+
+**Fire doesn't make my shape jump.**
+A shape jumps only from standing on something. If the joystick is held
+down, or down and to one side, fire changes shape instead.
+
+**DOWN + Fire does nothing.**
+Stella is alone in rooms 1 and 2, so there is nobody to change to. Alex
+arrives in room 3. The endless game can deal you rooms 1 and 2 as well.
+
+**I'm standing over my light and it still blinks.**
+A light is held only when its own shape stands on it. Standing on a
+friend's head above it does not count, and neither does jumping across
+it. Any part of the shape on the light is enough.
+
+**I'm stuck. Can I start the room again?**
+Yes. Press SELECT. Both shapes go back to where they woke, and you
+control Stella again. With the clock on (THE CLOCK), the room gets its
+whole minute back. The time of your journey keeps counting. RESET is
+different: it goes back to the title, and the story game starts again
+from room 1.
+
+**Everyone went back to the start by themselves.**
+The clock ran out. With the LEFT DIFFICULTY switch at A, each room of
+the story game has a minute, and nothing on the screen counts it down.
+Set the switch to B for no clock. Stella's thoughts do not show again
+when a room starts over.
+
+**The sky flashes red and the music has sped up.**
+The room's time is nearly gone. In the last fifteen seconds of a clock
+the sky pulses red and the tune plays twice as fast. In the story game
+that happens only with the LEFT DIFFICULTY switch at A. The endless game
+always has a clock.
+
+**The world turned upside down. Is the joystick backwards now?**
+No. Left is still left, and fire still jumps away from the floor. The
+floor is at the top of the screen now, so a jump goes down the screen.
+The rooms are the same rooms. The lights have moved (THE WORLD TURNS).
+
+**The endless game stopped in the middle of a room.**
+Its clock ran out. The endless game always has a clock, whatever the
+LEFT DIFFICULTY switch says. The number on the last screen is how many
+rooms you finished (THE ENDLESS GAME).
+
+**How do I play again after the last screen?**
+Wait a second, then press fire. You go back to the title, and the sky
+keeps the colour of the game you last played.
+
+### On an emulator or a console
+
+**The emulator shows garbage, or won't start the game.**
+The cartridge is a plain 4K one: 4,096 bytes, with no bankswitching.
+Stella finds this by itself. If an emulator asks, choose 4K.
+
+**The picture rolls, or the colours are wrong.**
+The game is made for NTSC: 60 pictures a second, 262 lines each. Each
+build plays the game through and checks that every picture is 262
+lines. If it rolls, set your emulator or television to NTSC.
+
+**Which keys does Stella use?**
+The arrow keys move and Space jumps. Hold the down arrow and press
+Space to change shape. F1 is SELECT, F2 is RESET, F5 puts the left
+difficulty at A and F6 at B. On a Mac laptop, hold **Fn** with the F
+keys. These are Stella's own keys, unless you have changed them.
+
+**The COLOR / B-W switch and the right difficulty switch do nothing.**
+The game reads only SELECT, RESET and the LEFT DIFFICULTY switch. On a
+black-and-white set it plays the same, because Alex and his light are
+always brighter than Stella and hers.
+
+**Will it run on a real console?**
+It is made for one. It uses only what the first cartridges had: 4,096
+bytes of program and the console's own 128 bytes of memory. Copy the
+file to a flash cartridge for the 2600. A plain 4K file is the simplest
+kind there is. Use the left joystick: the game does not read the right
+one.
 
 ---
 
@@ -352,7 +431,7 @@ The endless game always uses the first set of lights. Its clock falls to twelve 
 
 ### Four kilobytes
 
-“Four kilobytes of existence, though she did not have words for that yet” is literally true. The cartridge is 4,096 bytes and there is no extra memory to switch in. All of this fits, with 29 bytes to spare.
+“Four kilobytes of existence, though she did not have words for that yet” is literally true. The cartridge is 4,096 bytes and there is no extra memory to switch in. All of this fits, with 13 bytes to spare.
 
 </details>
 

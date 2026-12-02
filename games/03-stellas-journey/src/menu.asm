@@ -262,6 +262,13 @@ MenuBegin:
         sta StoryW
         bit ModeR
         bmi .pick
+        sta StageW              ; A = 0: the story's first stage is room
+        lda #$FF                ; 0, and its clock is set here, as bank
+        bit SWCHB               ; 0's RoomJob sets each one after it: a
+        bvc .noClock            ; minute with the left difficulty switch
+        lda #STORY_CLOCK        ; on A (decision #95)
+.noClock:
+        sta ClockW
         lda #STORY_OPEN         ; the story: its first words (bank 0 drops
                                 ; them with the words off)
         sta StoryW

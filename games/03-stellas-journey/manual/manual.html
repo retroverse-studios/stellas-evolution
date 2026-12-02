@@ -1,0 +1,828 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Stella’s Journey: Game Program Instructions</title>
+<style>
+  :root{
+    --paper:#F7F3EA; --ink:#1C1A17; --red:#C8341F; --green:#2E7D46;
+    --blue:#3A5FA8; --purple:#7B4BA8; --amber:#E8A020; --cover:#141210; --desk:#CFC9BC;
+    --rule:#B9B2A2;
+  }
+  @media (prefers-color-scheme: dark){ :root{ --desk:#25221E; } }
+  :root[data-theme="dark"]{ --desk:#25221E; }
+  :root[data-theme="light"]{ --desk:#CFC9BC; }
+
+  body{ background:var(--desk); font-family:"Helvetica Neue",Helvetica,Arial,sans-serif;
+        color:var(--ink); margin:0; padding:3rem 1rem 5rem; }
+  .page{ background:var(--paper); max-width:44rem; margin:0 auto 2.5rem;
+         padding:3.25rem 3.5rem 3.75rem; box-shadow:0 2px 4px rgba(0,0,0,.25), 0 12px 30px rgba(0,0,0,.18); }
+  @media (max-width:640px){ .page{ padding:2rem 1.4rem; } }
+
+  /* ---------- cover ---------- */
+  .cover{ background:var(--cover); color:#F2EEE4; padding:0; overflow:hidden; }
+  .cover-band{ display:flex; align-items:center; justify-content:space-between;
+               padding:1.1rem 1.6rem; border-bottom:1px solid #3a352e; }
+  .cover-band .brand{ font-size:.78rem; letter-spacing:.28em; font-weight:700; }
+  .badge{ width:2.4rem; height:2.4rem; border:2px solid #F2EEE4; display:grid; place-items:center;
+          font-weight:700; font-size:1.25rem; }
+  .cover h1{ font-weight:800; letter-spacing:-.01em; line-height:.95; margin:0;
+             font-size:clamp(2.6rem,7vw,4.2rem); font-stretch:condensed; text-transform:uppercase;
+             text-wrap:balance; }
+  .cover .title-block{ padding:2.6rem 1.6rem 0; }
+  .cover .title-block .over{ color:var(--amber); font-size:.8rem; letter-spacing:.3em;
+                             font-weight:700; margin:0 0 .8rem; }
+  /* Game 3's cover art is the cartridge's own title screen */
+  .cover .art{ display:block; width:calc(100% - 3.2rem); max-width:26rem; height:auto;
+               margin:2.2rem auto; image-rendering:pixelated; border:6px solid #000; }
+  .cover-foot{ display:flex; justify-content:space-between; gap:1rem; flex-wrap:wrap;
+               padding:1.1rem 1.6rem 1.4rem; font-size:.72rem; letter-spacing:.14em;
+               color:#B8B1A3; border-top:1px solid #3a352e; }
+
+  /* ---------- interior ---------- */
+  h2{ display:flex; align-items:baseline; gap:.7rem; font-size:1.15rem; letter-spacing:.12em;
+      font-weight:800; text-transform:uppercase; margin:2.6rem 0 .9rem;
+      border-bottom:4px solid var(--red); padding-bottom:.45rem; }
+  h2:first-child{ margin-top:0; }
+  h2 .num{ color:var(--red); font-size:1.5rem; }
+  h3{ font-size:.82rem; letter-spacing:.2em; text-transform:uppercase; font-weight:800;
+       color:var(--red); margin:2rem 0 .6rem; }
+  h3.alex{ color:var(--green); }
+  h3.marcus{ color:var(--blue); }
+  h3.flicker{ color:var(--purple); }
+  p{ line-height:1.55; margin:.7rem 0; max-width:62ch; }
+  .lede{ font-size:1.02rem; }
+  em{ font-style:italic; }
+  ul{ padding-left:1.2rem; max-width:62ch; line-height:1.55; }
+  li{ margin:.45rem 0; }
+  table{ border-collapse:collapse; margin:1rem 0; width:100%; font-size:.92rem; }
+  th{ text-align:left; font-size:.72rem; letter-spacing:.18em; text-transform:uppercase;
+      border-bottom:2px solid var(--ink); padding:.4rem .6rem .35rem; }
+  td{ border-bottom:1px solid var(--rule); padding:.5rem .6rem; vertical-align:top; }
+  td:first-child{ font-weight:700; white-space:nowrap; }
+  @media (max-width:640px){
+    table{ font-size:.82rem; }
+    th{ letter-spacing:.08em; padding:.4rem .3rem .35rem; }
+    td{ padding:.45rem .3rem; overflow-wrap:anywhere; }
+    td:first-child{ white-space:normal; }
+  }
+  .kbd{ font-weight:700; }
+  .fig{ margin:1.4rem 0; }
+  .fig svg{ display:block; max-width:100%; height:auto; }
+  .shot{ border:6px solid var(--ink); background:#000; }
+  .shot img{ display:block; width:100%; height:auto; image-rendering:pixelated; }
+  .page > .fig > .shot{ max-width:24rem; }       /* a lone frame, not a wall */
+  .page > .fig > .shot.small{ max-width:18rem; }
+  .page > .fig > .shot.wide{ max-width:none; }
+  .pair{ display:grid; grid-template-columns:1fr 1fr; gap:1rem; max-width:36rem; }
+  .figcap{ font-size:.72rem; letter-spacing:.16em; text-transform:uppercase;
+           color:#6f6858; margin-top:.5rem; line-height:1.5; }
+  .cols{ display:flex; gap:2rem; flex-wrap:wrap; align-items:flex-start; }
+  .cols > div{ flex:1 1 16rem; }
+  .duo{ display:flex; gap:1.4rem; flex-wrap:wrap; align-items:flex-start; }
+  .duo > div{ flex:1 1 14rem; }
+  .callout{ border:2px solid var(--ink); padding: .9rem 1.1rem; margin:1.2rem 0; max-width:62ch; }
+  .callout p{ margin:.2rem 0; }
+
+  /* the eleven stages: picture and text, two to a row */
+  .rooms{ display:grid; grid-template-columns:1fr 1fr; gap:1.5rem 1.6rem; margin:1.4rem 0; }
+  .room{ display:grid; grid-template-columns:10rem 1fr; gap:.9rem; align-items:start; }
+  .room p{ font-size:.84rem; line-height:1.45; margin:0; }
+  .room p b{ color:var(--red); }
+  @media (max-width:720px){ .rooms{ grid-template-columns:1fr; } }
+  @media (max-width:400px){ .room{ grid-template-columns:7.5rem 1fr; } }
+
+  .footer-note{ margin-top:2.8rem; padding-top:1rem; border-top:1px solid var(--rule);
+                font-size:.8rem; color:#6f6858; }
+  .footer-note p{ margin:.35rem 0; }
+
+
+  /* the back of the book: a warning, the notes, and the answers upside down */
+  .warn{ border-top:10px solid var(--amber); }
+  .warn h2{ border-bottom-color:var(--amber); }
+  .warn h2 .num{ color:var(--amber); }
+  .answers{ transform:rotate(180deg); }
+  .answers.righted{ transform:none; }
+  .answers p{ font-size:.88rem; line-height:1.5; }
+  .turn{ font:inherit; font-size:.72rem; letter-spacing:.16em; text-transform:uppercase;
+         font-weight:700; background:transparent; color:var(--ink);
+         border:2px solid var(--ink); padding:.3rem .7rem; margin-left:.5rem; cursor:pointer; }
+  @media print{ .turn{ display:none; } .answers{ transform:rotate(180deg) !important; } }
+
+  @media print{
+    body{ background:#fff; padding:0; }
+    .page{ box-shadow:none; margin:0; max-width:none; page-break-after:always; }
+    .room, .fig, .duo, .pair, tr, .qa p{ break-inside:avoid; }
+  }
+</style>
+
+<!-- ============================ COVER ============================ -->
+<section class="page cover">
+  <div class="cover-band">
+    <span class="brand">RETROVERSE&nbsp;STUDIOS</span>
+    <span class="badge">3</span>
+  </div>
+  <div class="title-block">
+    <p class="over">GAME PROGRAM™ INSTRUCTIONS</p>
+    <h1>Stella’s<br>Journey</h1>
+  </div>
+  <img class="art" src="pictures/title.png" alt="Title screen: STELLA in tall grey letters, JOURNEY beneath, Stella standing below">
+  <div class="cover-foot">
+    <span>VIDEO GAME CARTRIDGE · 32K</span>
+    <span>FOR THE ATARI® 2600™ VIDEO COMPUTER SYSTEM™</span>
+  </div>
+</section>
+
+<!-- ============================ WORLD / CAST ============================ -->
+<section class="page">
+  <h2><span class="num">1</span> The World</h2>
+  <p class="lede">The world had grown. It went up, and up, and kept going.</p>
+  <p>The tower the three of them had climbed together was still there, the
+     totem at the top of it, with their homes lit on its steps. Then the
+     lamps went out. A ladder grew out of the stone, and far above it, out
+     of sight, there were new homes waiting.</p>
+  <p>Stella saw patterns she had never seen. Alex asked who had asked for
+     them.</p>
+  <p>Something else was new. They could touch now. Alex walked into Marcus
+     and stopped, and neither had known the other was solid. Marcus said
+     sorry. Alex did not.</p>
+  <p>And past the third room, the world began to stutter.</p>
+  <div class="fig">
+    <div class="shot"><img src="pictures/story-the-world-had-grown.png" alt="Text screen in white capitals on black: THE WORLD HAD GROWN. IT WENT UP, AND UP, AND KEPT GOING."></div>
+    <p class="figcap">Before most stages, the world tells a little of its story. Press fire to see the rest of a page, and again to turn it</p>
+  </div>
+
+  <h2><span class="num">2</span> The Cast</h2>
+  <h3>Stella</h3>
+  <p>Tall. Red. Still the highest jumper and the slowest walker. Her jump
+     lifts her a little over twice her own height. She is the one who
+     wonders what the paths are for.</p>
+  <h3 class="alex">Alex</h3>
+  <p>Flat. Wide. Green. The fastest and the lowest jumper by far: his jump
+     is less than half of Stella’s. He is the brightest of the four on the
+     screen, and the last to trust anybody.</p>
+  <h3 class="marcus">Marcus</h3>
+  <p>A square. Blue. Between the other two in everything. He fits where
+     Stella is too tall and Alex too wide. He always offers.</p>
+  <h3 class="flicker">Flicker</h3>
+  <p>A small purple circle, met partway through. Flicker is there on one
+     frame and gone the next, so it always shimmers. It is the shortest of
+     the four and jumps as high as Marcus. It is made of the same stuff as
+     the static, and it can walk through it, and carry a friend through
+     with it.</p>
+  <div class="fig">
+    <div class="shot"><img src="pictures/stage-05-half-here.png" alt="A room’s floor: Stella, Alex and Marcus on the left; above them grey ledges and a strip of gold static"></div>
+    <p class="figcap">Room 5. Flicker waits somewhere above this, on the far side of the static</p>
+  </div>
+</section>
+
+<!-- ============================ GETTING STARTED ============================ -->
+<section class="page">
+  <h2><span class="num">3</span> Getting Started</h2>
+  <p>Insert the cartridge with the power OFF, then switch the console ON.
+     Use the <strong>left joystick controller</strong>, or both joysticks
+     for two players. Press the <strong>red controller button</strong> at
+     the title screen to begin. Push the joystick at the title for the
+     choices (see The Choices).</p>
+  <div class="fig">
+    <div class="shot"><img src="pictures/title.png" alt="Title screen: STELLA in tall grey letters, JOURNEY beneath, Stella standing below"></div>
+    <p class="figcap">The title screen. Press fire to begin</p>
+  </div>
+  <table>
+    <tr><th>Control</th><th>Action</th></tr>
+    <tr><td>Joystick LEFT / RIGHT</td><td>Walk</td></tr>
+    <tr><td>Fire button</td><td>Jump. On the title, start. On a page of the story, show the rest, then turn the page</td></tr>
+    <tr><td>Joystick, on the title</td><td>The choices</td></tr>
+    <tr><td>DOWN + Fire</td><td>Change who you control</td></tr>
+  </table>
+  <p>There is no UP in this game. A gate is something you walk into.</p>
+  <p>The character you control has a sprite of its own. The others share
+     the console’s second sprite and take turns on it, so they shimmer a
+     little. Flicker shimmers all the time, because that is what Flicker
+     is. Nothing is wrong with your television.</p>
+  <p>The joystick steers in the air. A jump that is going to miss can often
+     be pulled back.</p>
+</section>
+
+<!-- ============================ HOW A ROOM WORKS ============================ -->
+<section class="page">
+  <h2><span class="num">4</span> How a Room Works</h2>
+  <p>Every character has a <strong>home</strong>: a ledge lit in their own
+     colour. The room is finished when everyone is standing on their own
+     home <strong>at the same time</strong>. Nobody goes on ahead and
+     nobody is left behind.</p>
+  <div class="callout">
+    <p><strong>A blinking home is an empty one.</strong> The home of the
+       character you control blinks fast. The others blink slowly. When its
+       owner stands on it, a home holds steady and plays that character’s
+       note.</p>
+  </div>
+  <p>When the last one arrives, the lamps hold, the sky glows gold and
+     fades, and the next room arrives.</p>
+
+  <h3>The rooms are tall</h3>
+  <p>A room is two or three screens high. The view follows whoever you
+     control, up and down. When a room begins, the view usually starts on the
+     homes, holds there so you can see where everyone is going, and then
+     comes down to where they start.</p>
+  <div class="fig">
+    <div class="pair">
+      <div class="shot"><img src="pictures/stage-03-shoulders-homes.png" alt="The top of a room: homes lit in red, blue and green against a black sky"></div>
+      <div class="shot"><img src="pictures/stage-03-shoulders.png" alt="The bottom of the same room: grey steps and the three characters on the floor"></div>
+    </div>
+    <p class="figcap">Room 3, top and bottom. The homes are up there. They are down here</p>
+  </div>
+
+  <h3>Bodies are solid</h3>
+  <p>The three of them can touch now. Nobody walks through anybody. A
+     friend can be a wall, a step, or just in the way. Anyone can stand on
+     anyone’s head. A friend does not carry you when they walk, so step off
+     before they go.</p>
+  <p>Ledges are one-way: you can jump up through one from below and land on
+     top of it.</p>
+
+  <h3>The static</h3>
+  <p>Some rooms have <strong>static</strong>: a band of moving gold where a
+     floor should be. It does not hurt. Touch it and you go back to the last
+     place you belonged: your home, if you have stood on it, and otherwise
+     where you started. Only you go back. Everyone else, every switch and
+     every gate stays as it was.</p>
+  <p>Going back is not always a mistake. Sometimes it is the quickest way
+     home.</p>
+
+  <h3>Riding Flicker</h3>
+  <p>Flicker walks through the static. So does anyone in a stack with
+     Flicker in it: standing on Flicker, or with Flicker standing on them.</p>
+  <ul>
+    <li><strong>A stack with Flicker in it is one body.</strong> Whoever you
+      control walks the whole stack.</li>
+    <li><strong>Fire jumps the whole stack,</strong> except from the top,
+      where it jumps the top one off alone.</li>
+    <li><strong>Nobody jumps off in mid-air.</strong> A rising or falling
+      stack carries everyone with it.</li>
+    <li><strong>Get off inside the static and you go back,</strong> like
+      anyone else who touches it.</li>
+    <li><strong>The whole stack has to fit.</strong> A stack too tall for a
+      gap stops under it, as one tall character would.</li>
+  </ul>
+
+  <h3>Gates and switches</h3>
+  <p>Some stages are two rooms side by side, joined by a <strong>gate</strong>:
+     a thin grey column at the edge of the floor. Shut, it is steady, and
+     the edge is a wall. Open, it blinks. Walk into an open gate and you come
+     out at the other room’s edge.</p>
+  <p>A <strong>switch</strong> is a ledge that lights in the colour of
+     whoever stands on it. While anyone stands on a switch, in either room,
+     the gate is open. Step off, and it shuts. A switch that is dark purple
+     even when nobody stands on it answers only to Flicker.</p>
+  <p>Whoever is left behind in the other room stays exactly where they were
+     until you come back for them.</p>
+  <p>Three things a room will not tell you:</p>
+  <ul>
+    <li><strong>Nothing kills you.</strong> The static only sends you back.
+      A bad jump costs you a walk.</li>
+    <li><strong>Every room can be finished.</strong> A program has played
+      every one of them through, in the cartridge itself, before it was
+      built.</li>
+    <li><strong>Some climbs need two.</strong> A home above its owner’s jump
+      wants a friend underneath.</li>
+  </ul>
+</section>
+
+<!-- ============================ STORY ============================ -->
+<section class="page">
+  <h2><span class="num">5</span> The Story Game</h2>
+  <p>Eleven stages. Seven are one tall room each, and four are two rooms
+     joined by a gate. Before most stages, the world says a little about
+     what is happening, and after the last one it says a little more. Press
+     fire to show the rest of a page, and again to turn it.</p>
+  <p>It starts where <em>Stella Was Together</em> ended: on its last floor,
+     the totem, with the three standing home on it. Then the totem’s lamps go
+     out, the room grows a ladder, and the view climbs to the new homes far
+     above. Press fire if you want to skip it.</p>
+  <div class="fig">
+    <div class="shot"><img src="pictures/opening.png" alt="Game 2’s last floor: the totem with Stella, Marcus and Alex standing on its three lit steps"></div>
+  </div>
+  <div class="rooms">
+    <div class="room">
+      <div class="shot"><img src="pictures/stage-01-a-bigger-world.png" alt="Room 1"></div>
+      <p><b>1. A Bigger World.</b> The totem is the bottom of a much taller
+         room now. A ladder of small steps climbs out of it.</p>
+    </div>
+    <div class="room">
+      <div class="shot"><img src="pictures/stage-02-in-the-way.png" alt="Room 2"></div>
+      <p><b>2. In the Way.</b> The three start in a row, and the first step
+         bumps a friend. Narrow steps zigzag up the room.</p>
+    </div>
+    <div class="room">
+      <div class="shot"><img src="pictures/stage-03-shoulders.png" alt="Room 3"></div>
+      <p><b>3. Shoulders.</b> Some ledges are too high for one.</p>
+    </div>
+    <div class="room">
+      <div class="shot"><img src="pictures/stage-04-the-stutter.png" alt="Room 4"></div>
+      <p><b>4. The Stutter.</b> A sea of static along the bottom of the room.
+         Stella’s home is a long way up.</p>
+    </div>
+    <div class="room">
+      <div class="shot"><img src="pictures/stage-05-half-here.png" alt="Room 5"></div>
+      <p><b>5. Half Here.</b> A strip of static hangs across the middle of the
+         room, and someone is waiting above it.</p>
+    </div>
+    <div class="room">
+      <div class="shot"><img src="pictures/stage-06-headroom.png" alt="Room 6"></div>
+      <p><b>6. Headroom.</b> Static over the floor, and a ceiling over the way
+         up.</p>
+    </div>
+    <div class="room">
+      <div class="shot"><img src="pictures/stage-07-hold-the-door.png" alt="Room 7"></div>
+      <p><b>7. Hold the Door.</b> Two rooms, a gate between them, and a switch
+         in each.</p>
+    </div>
+    <div class="room">
+      <div class="shot"><img src="pictures/stage-08-the-edges.png" alt="Room 8"></div>
+      <p><b>8. The Edges.</b> Two rooms again. Far above the first, out of
+         anyone’s reach, shapes of light.</p>
+    </div>
+    <div class="room">
+      <div class="shot"><img src="pictures/stage-09-the-question.png" alt="Room 9"></div>
+      <p><b>9. The Question.</b> A switch nobody can jump to, a gate, and
+         static between the four and home.</p>
+    </div>
+    <div class="room">
+      <div class="shot"><img src="pictures/stage-10-the-cost.png" alt="Room 10"></div>
+      <p><b>10. The Cost.</b> The last gate. Its switch sits inside a box of
+         static.</p>
+    </div>
+    <div class="room">
+      <div class="shot"><img src="pictures/stage-11-three.png" alt="Room 11"></div>
+      <p><b>11. Three.</b> The epilogue.</p>
+    </div>
+  </div>
+  <h3>The world turns over</h3>
+  <p>After the last stage and the last page, the world turns over, as both
+     earlier worlds did. The same rooms come back upside down, with no words
+     between them. Nothing has moved. The ground is still the ground, every
+     home is where it was, and the joystick works exactly as before.</p>
+  <div class="fig">
+    <div class="shot small"><img src="pictures/turned-over.png" alt="Room 1 upside down: the ladder hanging from the top of the screen"></div>
+  </div>
+  <p>When the last room is done the second time, there is a number: your
+     time, in seconds, for the whole journey, both ways up. Lower is better.
+     The clock only runs while you can move. Reading, watching a room’s
+     homes, and the gold glow are free.</p>
+  <p>Around the number, something is falling.</p>
+  <div class="fig">
+    <div class="shot"><img src="pictures/closing.png" alt="The closing screen: the number 731 in white on black, gold specks falling around it, and a thin band of turquoise beneath"></div>
+  </div>
+</section>
+
+<!-- ============================ SKY / MUSIC / ENDLESS / CLOCK ============================ -->
+<section class="page">
+  <h2><span class="num">6</span> The Sky</h2>
+  <p>The sky of <em>Stella Was Together</em> was the hour before dawn. It got
+     lighter the higher they climbed.</p>
+  <p>In this world it starts where that one left off. For a while, the
+     light holds.</p>
+  <p>Then the world begins to stutter, and the light starts to go back the
+     way it came. Nobody will tell you how much of the world is left. Look
+     up.</p>
+
+  <h2><span class="num">7</span> The Music</h2>
+  <p>The tune is the one Stella has always had. In the first world it
+     sank and stopped. In the second, a second voice held it up. In this
+     one, where it used to stop, it keeps climbing.</p>
+  <p>Each of the four has a note. Get somebody home and you hear theirs.
+     Get everyone home and you hear them all, one after another, and then
+     together. Listen to who is missing.</p>
+
+  <h2><span class="num">8</span> The Endless Game</h2>
+  <p>At the title screen, press <span class="kbd">SELECT</span> until the sky
+     glows ember. Then press fire.</p>
+  <div class="fig">
+    <div class="shot"><img src="pictures/title-endless.png" alt="The title screen with an ember sky"></div>
+  </div>
+  <p>Stages arrive at random from all eleven, never the same one twice
+     running, either way up, with no words between them. The first has 45
+     seconds. Every stage you finish takes two seconds off the next, but a
+     long stage never gets less than it needs. In the last sixteen seconds
+     the sky pulses ember. When the clock wins, the screen shows how many
+     stages you finished and how long you lasted.</p>
+
+  <h2><span class="num">9</span> The Clock</h2>
+  <p>The story game has no clock. Switch the <strong>left difficulty</strong>
+     to A and each stage gets a minute, a stage being a room or two rooms
+     joined by a gate. The switch is read as each stage begins, so turning it
+     on in the middle of one starts the clock from the next. Nothing on
+     screen counts down. In the last sixteen seconds the sky pulses ember
+     and the tune plays twice as fast. At zero the stage starts over from its
+     first room, with everyone back where they began and no words this time,
+     and the time of your journey keeps counting.</p>
+  <div class="fig">
+    <div class="shot small"><img src="pictures/clock-low.png" alt="Room 1 with an ember sky: a few seconds left"></div>
+    <p class="figcap">A few seconds left</p>
+  </div>
+  <p>A minute is more than any stage needs: the slowest, played well, takes
+     under half of it. With the switch at B there is no limit at all.</p>
+</section>
+
+<!-- ============================ TWO PLAYERS / CHOICES / SWITCHES ============================ -->
+<section class="page">
+  <h2><span class="num">10</span> Two Players</h2>
+  <p>Press <span class="kbd">SELECT</span> at the title once and Alex appears
+     beside Stella: that is the two-player game. Press it three times for the
+     endless game with two. The second player uses the right joystick.</p>
+  <div class="fig">
+    <div class="shot"><img src="pictures/title-2p.png" alt="The title screen with Stella and Alex standing side by side below the mark"></div>
+  </div>
+  <ul>
+    <li>Player one starts each room holding Stella, and player two Alex.</li>
+    <li><strong>The view holds you both.</strong> It follows the point
+      halfway between the two characters you hold.</li>
+    <li><strong>DOWN + Fire</strong> takes the next character on the screen
+      that the other player isn’t holding. If there is nobody to take, you
+      let go and hold nobody, and your joystick rests until DOWN + Fire takes
+      someone again. Letting go is how two players get through a climb that
+      only one of them can make.</li>
+    <li><strong>In a stack with Flicker,</strong> if both players hold a
+      member, the lower one walks it. Either of you can jump.</li>
+    <li><strong>At a gate,</strong> if one of you goes through and the other
+      doesn’t, the one left behind lets go. Their character waits where it
+      was.</li>
+    <li>Both players’ homes blink fast.</li>
+  </ul>
+  <p>Every room can be done by one player. Two players can do something one
+     cannot: move two characters at once.</p>
+
+  <h3>What two players gave up</h3>
+  <p>This cartridge is the size Atari sold, with no extra processor inside
+     it. The console draws each picture and then has a moment, between
+     pictures, to work out what everyone does next. With four characters,
+     the static and Flicker’s stack, that moment was already full before
+     the second player arrived. So two players cost two things.</p>
+  <ul>
+    <li><strong>You take turns, a frame each.</strong> Player one’s character
+      moves on one frame and player two’s on the next, and each moves twice
+      as far when it does. Walking and jumping are exactly as fast as with
+      one player, and every jump lands in the same place. Movement looks a
+      little less smooth, and that is all.</li>
+    <li><strong>The view doesn’t keep you together.</strong> The plan was for
+      the view to stop when the two of you were a screen apart, and make
+      whoever was ahead wait at its edge. There was no room left for it. The
+      view goes halfway instead, so if you climb far apart, one of you can be
+      off the screen. Stay close, or let go with DOWN + Fire, and the view
+      goes back to the one still holding someone.</li>
+  </ul>
+  <p>With one player, nothing changes.</p>
+
+  <h2><span class="num">11</span> The Choices</h2>
+  <p>Push the joystick any way at the title screen and the choices appear.</p>
+  <div class="fig">
+    <div class="shot"><img src="pictures/choices.png" alt="White text on black: THE MENU HAS GROWN. SO HAS EVERYONE ELSE. Below it three lines, 1 PLAYER, SOUND ON and WORDS ON, with a marker beside the first"></div>
+  </div>
+  <p>Push <strong>UP</strong> or <strong>DOWN</strong> to pick a line, and
+     <strong>LEFT</strong> or <strong>RIGHT</strong> to change it. Press fire
+     to begin. Push UP from the top line to go back to the title.</p>
+  <table>
+    <tr><th>Line</th><th>Choices</th></tr>
+    <tr><td>The game</td><td>1 PLAYER, 2 PLAYERS, ENDLESS 1, ENDLESS 2, or JUST READ</td></tr>
+    <tr><td>The sound</td><td>On, no music (the notes and the jumps, without the tune), or off</td></tr>
+    <tr><td>The words</td><td>On, or off: the story game without its pages</td></tr>
+  </table>
+  <p><strong>JUST READ</strong> plays no rooms. The story’s pages rise up the
+     screen one after another, like the end of a film, and then the title
+     comes back. Press fire to bring on the next page sooner.</p>
+  <p>RESET keeps everything you chose.</p>
+  <p>The first game had no choices: 4,096 bytes held the game and nothing
+     more. The second had room for a few. This one has room for a few more.
+     They grow as the cartridges do.</p>
+
+  <h2><span class="num">12</span> Settings and Switches</h2>
+  <p>On a console the switches are under your hand. On an emulator they are
+     keys, and these are Stella’s.</p>
+  <table>
+    <tr><th>Setting</th><th>On the choices</th><th>Console switch</th><th>In Stella</th></tr>
+    <tr><td>Which game</td><td>The game line</td><td>SELECT, on the title: one player, two players, endless with one, endless with two</td><td>F1</td></tr>
+    <tr><td>Back to the title</td><td></td><td>RESET, keeping the game and the choices</td><td>F2</td></tr>
+    <tr><td>The clock</td><td></td><td>LEFT DIFFICULTY: A, a minute on each stage of the story game; B, no clock</td><td>F5 (A), F6 (B)</td></tr>
+    <tr><td>The sound</td><td>The sound line</td><td></td><td></td></tr>
+    <tr><td>The words</td><td>The words line</td><td></td><td></td></tr>
+    <tr><td>Just reading</td><td>The game line</td><td></td><td></td></tr>
+    <tr><td>Player one</td><td></td><td>Left joystick</td><td>Arrow keys, Space to jump</td></tr>
+    <tr><td>Player two</td><td></td><td>Right joystick</td><td>Y, G, H, J, F to jump</td></tr>
+    <tr><td>Not used</td><td></td><td>RIGHT DIFFICULTY, COLOR / B-W</td><td></td></tr>
+  </table>
+  <p>On a Mac laptop, hold <strong>Fn</strong> with the F keys.</p>
+  <p>The rooms are grey and only the four characters, their homes and the
+     static have colour, so the game plays on a black-and-white set. Alex is
+     always the brightest of the four, then Stella, then Flicker, then
+     Marcus, and their homes match.</p>
+</section>
+
+<!-- ======================= QUESTIONS / TIPS ======================= -->
+<section class="page">
+  <h2><span class="num">13</span> Questions and Answers</h2>
+  <div class="qa">
+  <h3>In play</h3>
+  <p><strong>My character suddenly went back somewhere else.</strong><br>
+     They touched the static, the moving gold. It sends whoever touches it
+     back to their home if they have stood on it, and otherwise to where
+     they started. Only that one character goes back.</p>
+  <p><strong>I can’t jump high enough.</strong><br>
+     Nobody can, alone, in some places. Find a friend to stand on, or ask
+     Flicker for a ride. In room 3 and room 11 especially, look at who has
+     to stand still, and where.</p>
+  <p><strong>Flicker won’t carry everyone up at once.</strong><br>
+     The whole stack has to fit through the gap, as one tall character
+     would. Look at what hangs over the way up, and make two trips.</p>
+  <p><strong>The gate won’t open, or it shut behind me.</strong><br>
+     A gate is open only while somebody stands on a switch. Step off and it
+     shuts. A switch that stays dark purple answers only to Flicker.</p>
+  <p><strong>Somebody vanished when I went through a gate.</strong><br>
+     They are in the other room, exactly where you left them. Walk back
+     through, or press DOWN + Fire to go to them.</p>
+  <p><strong>The room is finished but Flicker isn’t home.</strong><br>
+     In one room that is how it ends. You’ll know which.</p>
+  <p><strong>I’m stuck. Can I start the room again?</strong><br>
+     There is no button for it. With the clock on (The Clock), the stage
+     starts over when its minute runs out. Otherwise RESET goes back to the
+     title and keeps your choices. Before you do either: a program has
+     searched every room for dead ends, places a character can get to and
+     nobody can get them out of, and found none. The static is often the way
+     back down.</p>
+  <p><strong>Everyone went back to the start, and the words didn’t come
+     again.</strong><br>
+     The clock ran out. The left difficulty switch is at A, which gives each
+     stage a minute. Set it to B for no clock.</p>
+  <p><strong>Why do some of them shimmer?</strong><br>
+     The console has two sprites for four characters, so the ones you
+     aren’t controlling take turns on one of them. Flicker shimmers on
+     purpose. With one player, the character you control is drawn on every
+     frame. With two, player one’s is, and player two’s takes turns with
+     the others.</p>
+  <p><strong>The static moves very fast.</strong><br>
+     Its pattern changes fifteen times a second, but its brightness stays
+     the same. If fast-moving patterns trouble you, take care with the rooms
+     that have static in them.</p>
+
+  <h3>Two players</h3>
+  <p><strong>Our characters move less smoothly than with one player.</strong><br>
+     That is the turns described in What Two Players Gave Up. Each character
+     moves every other frame, twice as far. Speed, jump height and where you
+     land are all the same.</p>
+  <p><strong>One of us is off the screen.</strong><br>
+     The view follows the point halfway between you and does not hold you
+     together. Climb closer, or one of you lets go with DOWN + Fire while
+     the other carries on.</p>
+  <p><strong>DOWN + Fire made me let go.</strong><br>
+     There was nobody else on the screen for you to take. Press DOWN + Fire
+     again when somebody comes into view.</p>
+  <p><strong>My joystick does nothing.</strong><br>
+     You are holding nobody. That happens after DOWN + Fire with nobody to
+     take, or when the other player goes through a gate without you. Press
+     DOWN + Fire to take someone.</p>
+  <p><strong>We both hold someone in Flicker’s stack and only one of us can
+     walk it.</strong><br>
+     The lower one walks it. Either of you can jump.</p>
+
+  <h3>On an emulator or a console</h3>
+  <p><strong>The emulator shows garbage, or won’t start the game.</strong><br>
+     The cartridge is 32K with 128 bytes of extra memory on it, a scheme
+     called <strong>F4SC</strong>. Stella finds it by itself. If an emulator
+     asks, choose F4SC.</p>
+  <p><strong>Will it run on a real console?</strong><br>
+     On a flash cartridge that supports F4SC. The game uses nothing a
+     cartridge of the 1980s didn’t have: no extra processor, only more
+     memory and more room for the program.</p>
+  <p><strong>The picture rolls, or the colours are wrong.</strong><br>
+     The game is made for NTSC: 60 pictures a second, 262 lines each. Every
+     picture is checked to be exactly that on every build. If it rolls, set
+     your emulator or television to NTSC.</p>
+  <p><strong>Where are the keys for the second player in Stella?</strong><br>
+     Y, G, H and J move and F jumps, unless you have changed them. Stella’s
+     input settings show them.</p>
+  <p><strong>There’s no sound.</strong><br>
+     Check the sound line on the choices. No music keeps the notes and
+     jumps; off is silence.</p>
+  <p><strong>The words never appear.</strong><br>
+     Check the words line on the choices. The story’s pages only show the
+     first time through. The world turned over, and the endless game, have
+     none.</p>
+  </div>
+
+  <h2><span class="num">14</span> Tips from the Programmer</h2>
+  <ul>
+    <li>The fast-blinking home is the one belonging to whoever you are
+        controlling. Every answer is at the back, behind a warning.</li>
+    <li>When a room opens, the view holds on the homes. Look at whose is
+        where before it comes down.</li>
+    <li>Before you send someone up, ask who has to come back down for the
+        others, and how.</li>
+    <li>The static is a way back as well as a wall.</li>
+    <li>At a gate, ask who holds the door for the last one through.</li>
+  </ul>
+</section>
+
+<!-- ======================= ABOUT THIS CARTRIDGE ===================== -->
+<section class="page">
+  <h2><span class="num">15</span> About This Cartridge</h2>
+  <h3>Made the 32K way</h3>
+  <p>Game 1 kept to the rules of 1977: 4,096 bytes. Game 2 took the next
+     step the real 2600 took: 8K, in two halves, switched between. This game
+     takes the step after that. It has eight 4K banks, 32,768 bytes in all,
+     and on the cartridge, 128 bytes of memory of its own: the Superchip,
+     which Atari put in its own cartridges from 1983. The console
+     itself has only 128 bytes, so this doubles it.</p>
+  <p>The console is the same one. There is no extra processor on the
+     cartridge doing its work: only more program and more memory. Atari
+     made 32K cartridges, and Atari made the Superchip.</p>
+  <p>One bank runs the frame. Two hold the rules, each with half the
+     rooms. Two draw the rooms. Three hold the story’s pages, and the last
+     of those also holds the music, the choices and the closing screen.</p>
+  <h3>From the earlier games</h3>
+  <p>The game opens on <em>Stella Was Together</em>’s last floor, the totem,
+     and then makes it the bottom of a room three screens tall.</p>
+  <p>The purple dot that flickered under the second game’s number was
+     Flicker.</p>
+  <p>Stella, Alex and Marcus are the same shapes and colours as before.
+     Standing on a friend’s head works as it always has. The tune is the
+     first game’s lament, note for note, before it climbs on. The endless
+     game keeps its ember title and its 45-second clock.</p>
+  <p>What changed: the rooms grew taller than the screen, the characters
+     became solid, the world got static, and a fourth friend arrived.</p>
+  <h3>How this game was made</h3>
+  <p>The story, the characters and the series are Michael Borck’s. The code,
+     the room designs, the test tools and much of the writing in this
+     booklet were developed with the help of generative AI models, working
+     under his direction. He reviewed, edited and approved all of it, and
+     decided what went into the game.</p>
+  <p>Programs written for this project check the game on every build. One
+     plays the cartridge’s own rules, without drawing, to find a way through
+     every room, and to check that each room’s lesson can’t be skipped. One
+     runs the whole cartridge in a software model of the console: it plays
+     every room through on those routes, both ways up, plays two players
+     at once, listens to the music, and checks that every picture is 262
+     lines. One draws this booklet’s pictures from the cartridge’s own
+     frames. None of them is inside the cartridge.</p>
+  <p>This page is here because a player should be able to know how a thing
+     they enjoy was made. The tools did a great deal of the work. The
+     choices, and the responsibility for them, are his.</p>
+  <h3>The source</h3>
+  <p>The whole game is open: the source, the tools, the design documents,
+     and a record of every design decision and why it was made, at
+     <a href="https://github.com/retroverse-studios/stellas-evolution">github.com/retroverse-studios/stellas-evolution</a>.</p>
+</section>
+
+<!-- ======================= SPOILER WARNING ======================= -->
+<section class="page warn">
+  <h2><span class="num">!</span> Past This Point: Spoilers</h2>
+  <p class="lede">Everything after this page gives the game away.</p>
+  <p class="lede">Behind the Design explains what the cartridge does without
+     telling you, and why. The Story is every page of it, in order. The
+     Walkthrough is every room’s answer.</p>
+  <p class="lede">Play first if you would like to find these things
+     yourself. Read on if you would rather know. Both are good ways to meet
+     a game, and the second is not cheating.</p>
+</section>
+
+<!-- ======================= BEHIND THE DESIGN ===================== -->
+<section class="page">
+  <h2><span class="num">16</span> Behind the Design</h2>
+  <h3>Colour still means somebody</h3>
+  <p>The rooms are grey, as the tower was. The only colours are the four
+     characters and their homes, and the static. The static is gold, the
+     first colour in the series that belongs to nobody. It is the first
+     thing that is wrong.</p>
+  <h3>Flicker is made of the static</h3>
+  <p>Flicker is there every other frame, and the static is the same blink
+     spread over a wall. That is why Flicker can pass through it, and why it
+     can carry a friend. It is also why, in the end, it can hold the way
+     open.</p>
+  <h3>The cost</h3>
+  <p>In room 10 the only switch on the last gate sits inside the static, and
+     only Flicker can stand there. The room beyond has no switch at all. So
+     the gate is open only while Flicker stays. A program checks it on every
+     build: there is no way for all four to leave. The room is finished
+     when the three are home, and the homecoming plays with a rest where
+     Flicker’s note was.</p>
+  <h3>The sky is running out</h3>
+  <p>The first three stages keep the sky where the second game left it, the
+     hour before dawn. From room 4, where the static first appears, the light
+     pulls back toward the horizon one stage at a time, until the last is
+     nearly black. In the second game, the sky told you how high you were.
+     In this one it tells you how much of the world is left.</p>
+  <h3>Nobody you aren’t holding moves every frame</h3>
+  <p>With four characters, the static and the stacks, there is not time in a
+     frame to move everyone. Characters nobody holds move every other frame,
+     twice as far. They can only fall or finish a jump, so they land in the
+     same place either way. Two players use the same trick, which is where
+     their turns come from.</p>
+  <h3>Every room is proved before it ships</h3>
+  <p>A program plays the cartridge’s own rules, without drawing, to find a
+     way to finish every room. The build replays that way in the whole
+     cartridge and fails if anyone ends up anywhere but home. It also checks
+     the negatives: that Alex can’t get home alone in rooms 3 and 4, that
+     nobody gets through room 5 without Flicker, and so on. It searches each
+     room for places someone can reach and never leave.</p>
+  <h3>The menu notices</h3>
+  <p>Each game’s menu has one line on it, and it is a thought, never an
+     instruction. The second game’s was CHOICES. NOBODY MENTIONED CHOICES.
+     This one notices the menu has grown, and so has everyone else.</p>
+  <h3>The sliver</h3>
+  <p>The first game ended with a blue square under its number: Marcus. The
+     second ended with a purple dot that was there half the time: Flicker.
+     This one ends with static falling, and under the number, a thin band
+     of turquoise. Nobody in the series is turquoise. It is the first colour
+     that belongs to the world itself.</p>
+</section>
+
+<!-- ======================== THE STORY ======================== -->
+<section class="page">
+  <h2><span class="num">17</span> The Story</h2>
+  <p>These are the pages the world shows between stages. JUST READ on the
+     choices page scrolls them the same way.</p>
+  <p><strong>After the title.</strong> THE WORLD HAD GROWN. IT WENT UP, AND UP,
+     AND KEPT GOING. / STELLA SAW PATTERNS SHE HAD NEVER SEEN. ALEX ASKED WHO
+     HAD ASKED FOR THEM.</p>
+  <p><strong>Before In the Way.</strong> ALEX WALKED INTO MARCUS AND STOPPED.
+     NEITHER HAD KNOWN THE OTHER WAS SOLID. / MARCUS SAID SORRY. ALEX DID NOT.
+     IT WAS A STRANGE TIME TO GROW EDGES.</p>
+  <p><strong>Before Shoulders.</strong> SOME LEDGES WERE TOO HIGH FOR ONE. NONE
+     WERE TOO HIGH FOR TWO. / STELLA SAID IT WAS WHAT FRIENDS WERE FOR. ALEX
+     ASKED THEM TO WIPE THEIR FEET.</p>
+  <p><strong>Before The Stutter.</strong> PAST THE THIRD ROOM, THE WORLD
+     STUTTERED. STATIC, WHERE A FLOOR SHOULD BE. / IT DID NOT HURT. IT ONLY
+     SENT YOU BACK, TO THE LAST PLACE YOU BELONGED. / MARCUS FOUND THAT ODDLY
+     KIND.</p>
+  <p><strong>Before Half Here.</strong> A CIRCLE. THERE, AND NOT THERE, AND
+     THERE AGAIN. / ‘YOU CAN SEE ME?’ IT ASKED. ‘NOTHING SEES ME. I AM ONLY
+     HALF HERE.’ / ALEX, WHO TRUSTED NOBODY, SAID HALF HERE WAS STILL HERE.
+     THEY CALLED IT FLICKER.</p>
+  <p><strong>Before Headroom.</strong> FLICKER COULD CARRY ANYONE THROUGH THE
+     STATIC. NOT EVERYONE AT ONCE. / FOR THE FIRST TIME, STELLA WISHED SHE
+     WERE SHORTER.</p>
+  <p><strong>Before Hold the Door.</strong> THE ROOMS HAD DOORS NOW. A DOOR
+     STAYED OPEN WHILE SOMEONE KEPT IT SO. / MARCUS OFFERED. MARCUS ALWAYS
+     OFFERED.</p>
+  <p><strong>Before The Edges.</strong> PAST THE STATIC LAY THE EDGE OF IT
+     ALL. SHAPES OF LIGHT, HUMMING, UNREAD. / NOT YET. / ONE DOOR HERE
+     ANSWERED ONLY TO FLICKER. FLICKER WAS SHY ABOUT IT.</p>
+  <p><strong>Before The Question.</strong> WAS THERE A POINT TO ALL THIS
+     CLIMBING? OR WERE THE PATHS DRAWN FOR THEM? / ALEX SAID WHOEVER DREW
+     THEM COULD HAVE DRAWN THEM SHORTER.</p>
+  <p><strong>Before The Cost.</strong> ‘I WAS BORN BETWEEN FRAMES,’ FLICKER
+     SAID. ‘I CAN HOLD THE WAY OPEN.’ / ‘BUT I WOULD HAVE TO HOLD STILL. FOR
+     GOOD.’ / NOBODY ARGUED. NOT EVEN ALEX. ESPECIALLY NOT ALEX.</p>
+  <p><strong>Before Three.</strong> THREE WENT ON. THE STATIC THAT HAD LET
+     THEM THROUGH WAS A WALL AGAIN. / ALEX WALKED A LITTLE TO ONE SIDE, AS IF
+     LEAVING ROOM.</p>
+  <p><strong>After Three.</strong> STELLA UNDERSTOOD WHAT FLICKER HAD KNOWN
+     ALL ALONG. / IT WAS NEVER THE END. IT WAS HOW YOU MOVED THROUGH.</p>
+  <p><em>A slash is a turn of the page.</em></p>
+</section>
+
+<!-- ========================== WALKTHROUGH ========================= -->
+<section class="page">
+  <h2><span class="num">18</span> Walkthrough</h2>
+  <p>Printed upside down, so you only read it on purpose.
+     <button type="button" class="turn" aria-pressed="false">Turn it over</button></p>
+  <div class="answers" id="answers">
+    <p><em>Each room opens with the view on its homes. Look before it comes
+       down.</em></p>
+    <p><b>1. A Bigger World.</b> Everyone climbs the ladder of small steps to their home near the top. Nobody needs help. The room is there to show you how far up the world goes.</p>
+    <p><b>2. In the Way.</b> The three start in a row, and the steps up are narrow, two of them only as wide as Alex. Take them one at a time and let whoever is in front go first. At the top, Alex gets home first, and the other two climb over his head to theirs.</p>
+    <p><b>3. Shoulders.</b> Low down, Alex can’t reach the shelf over the wide step: Stella stands on the step beside him and he climbs her head. Then everyone takes the stairs to the landing. Up there it happens again: Alex gets home from a friend’s head, and Stella’s home is too high even for her. Marcus goes home first, and Stella jumps from his head to hers.</p>
+    <p><b>4. The Stutter.</b> Alex’s home is below the shelf they start on, over a lower platform, and his jump won’t reach it. Someone walks down to the platform and lends him a head. There is no way back up from the platform, so the helper walks into the static and is back where they belong. Stella’s home is at the very top of the room: if she goes home first, then down to help Alex, the static sends her straight back up to it. Marcus’s home is a step up from the shelf.</p>
+    <p><b>5. Half Here.</b> Flicker waits above the strip of static. Take it and walk it down through the strip to the others. The only way up is through the strip, from the launch ledge to the ledge under it and on to the ledge over it, and only a stack with Flicker in it gets through. Stella and Marcus can reach the launch ledge alone; Alex rides. Carry them up, then take Flicker home, in the middle of the ladder.</p>
+    <p><b>6. Headroom.</b> Static over the floor, and a ceiling over the step that leads up through it. Flicker can carry Alex and Marcus together, or Alex and Stella, but never Stella and Marcus: too tall. Take Marcus and Alex up first and get them home, then go back down for Stella, then home for Flicker.</p>
+    <p><b>7. Hold the Door.</b> Someone stands on the first room’s switch and holds the gate open while the others go through. In the second room, one of them stands on its switch, and the one left behind steps off and follows. Everyone climbs the ladder home.</p>
+    <p><b>8. The Edges.</b> The same, except the second room’s switch answers only to Flicker. So whoever holds the first switch must not be Flicker. Flicker goes through with the others and holds the far switch while the first holder follows. Climb the steps to the homes.</p>
+    <p><b>9. The Question.</b> The first switch is higher than anyone jumps. Stella climbs onto Alex’s head and up to it, and holds the gate for the other three. In the second room someone holds the switch under the static while Stella follows. Then Flicker carries all three up through the static, from the switch to the step inside it, and on to the deck above. The three climb the ladder home, and then Flicker.</p>
+    <p><b>10. The Cost.</b> Flicker climbs the pyramid into the box of static and stands on the switch. The gate opens. Walk the other three through and climb the steps: Alex’s home is the lowest tier, then Marcus’s, then Stella’s at the top. Flicker has no home here.</p>
+    <p><b>11. Three.</b> The step under the static once sent a stack straight up. Now it leads into a wall. Go round by the stairs at the sides. There is a gap in the stairs where the static is: Stella and Marcus can jump it. Alex can’t. The step under the gap is wide enough for a friend to stand beside him, and he climbs their head.</p>
+  </div>
+  <div class="footer-note">
+    <p><em>Every room in this cartridge is played through by a program before
+    the cartridge is built. If you are stuck, the room is not the problem.</em></p>
+    <p><em>The pictures in this booklet are not photographs of a television.
+    They are frames of the game, drawn from what the cartridge itself sends
+    to the screen.</em></p>
+    <p><em>STELLA’S EVOLUTION continues in</em> STELLA WAS AWARE.</p>
+    <p>Source: <a href="https://github.com/retroverse-studios/stellas-evolution">github.com/retroverse-studios/stellas-evolution</a></p>
+    <p>Story, characters and text © Michael Borck, CC BY-NC-SA 4.0. An homage
+    to Mike Bithell’s “Thomas Was Alone.” Game 3 of the four-part series
+    STELLA’S EVOLUTION. It follows STELLA WAS TOGETHER. Atari® and Video
+    Computer System™ are trademarks of their respective owners; this is an
+    unaffiliated homebrew work.</p>
+  </div>
+</section>
+<script>
+  (function () {
+    var b = document.querySelector(".turn"), a = document.getElementById("answers");
+    if (!b || !a) return;
+    b.addEventListener("click", function () {
+      var on = a.classList.toggle("righted");
+      b.setAttribute("aria-pressed", on ? "true" : "false");
+      b.textContent = on ? "Turn it back" : "Turn it over";
+    });
+  })();
+</script>
