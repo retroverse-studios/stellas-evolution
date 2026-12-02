@@ -5670,3 +5670,56 @@ template, with its terms), attached to the CDFJ tutorial on AtariAge,
 which refuses automated downloads: the author downloads it. #100's
 CDFJ+ test stays as it is, for the Stella and Harmony checks.
 
+
+## 102. Game 4's Source, Build and Checks (Prototype 0)
+
+**Status:** DONE (2026-12-02). The first prototype in
+`games/04-stella-was-aware/DESIGN-KICKOFF.md`, which this decision also
+starts.
+
+### What it is
+
+`src/proto0.asm` and `src/arm/proto0.c`: #100's test scene rebuilt as
+32K CDFJ (#101) from source that is ours. A full-colour sky drawn a
+line at a time, Stella moved by the stick, Alex following on his own.
+`make` builds it and runs it in 6502.ts, the play pages' emulator:
+every frame 262 lines, Alex trailing Stella when she walks.
+
+### The driver
+
+The author could not find the CDFJ framework on AtariAge: the forum's
+attachments are gone. The driver is in Andrew Davie's *Cubix* on GitHub
+(`cdfdriver20190317.bin`, the original CDFJ driver, copyright Chris
+Walton, Fred Quimby and Darrell Spice Jr). It carries no licence we can
+cite, so `tools/get_driver.sh` fetches it into the ignored `build/` at a
+fixed commit and checks its SHA-256. Every CDFJ game ships this driver
+inside its ROM; before Game 4 is published, ask its authors for their
+terms, as #100 said of the framework.
+
+Everything else is written for this game: the 6507's equates
+(`src/cdfj.h`), the C side (`src/arm/cdfj.h`), the start-up code
+(`src/arm/boot.S`) and the linker script (`src/arm/arm.ld`).
+
+### What it found
+
+- **The emulators run Thumb code only.** The compiler's divide helper
+  (from `libgcc`) is ARM-mode code; Stella and 6502.ts stop on it
+  ("ARM execution trapped: 3"). The real ARM would run it. The build
+  now fails if any such helper is linked, and the C code divides with
+  `udiv()` or not at all. #100's CDFJ+ test divides, so it will likely
+  stop in Stella too.
+- **No initialised variables.** The start-up code does not copy data;
+  the first call to `main()` clears and sets everything. The linker
+  script refuses a `.data` section, so this can't be forgotten.
+- **The check tool** (`tools/run.mjs`) uses `site/player-src`'s copy of
+  6502.ts, so what passes is what the play page will run. It fails on a
+  frame that isn't 262 lines and on the ARM stopping (tested with a
+  ROM broken on purpose).
+
+### Costs
+
+| | Used | Spare |
+| --- | --- | --- |
+| ARM code and data ($0800-$6FFF) | 628 bytes | 25,996 bytes |
+| The 6507's bank 6 | 201 bytes | 3,895 bytes |
+| Display data (4K) | 966 bytes | 3,130 bytes |

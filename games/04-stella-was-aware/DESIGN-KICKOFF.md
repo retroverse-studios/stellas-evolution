@@ -1,0 +1,115 @@
+# Stella Was Aware design kickoff
+
+**Game 4 of 4 · 32K CDFJ, an ARM beside the 6507 · kickoff 2026-12-02**
+
+This document records what is settled, what is still open, and what to
+prototype first, as Game 3's kickoff did. The decisions log,
+`docs/decisions.md`, stays the authority. Where this document changes an
+earlier decision it says so.
+
+## What the game is
+
+The door Flicker held open at the end of *Stella's Journey* opens onto
+colour. The four learn they are in a game, made as an homage. Alex
+refuses it and goes on alone, then makes peace with it watching an echo
+move as he does. Between frames they find Flicker, steady now. And the
+ones nobody holds begin to move on their own, until in the last room
+the player lets go and the four finish it themselves (#99).
+
+## Settled
+
+- **The ending: they learn to move themselves** (#99). A character you
+  let go repeats what you last did with them; later the companions work
+  out what is needed; the last room plays itself once the player lets
+  go of the stick.
+- **The cartridge: 32K CDFJ** (#101), for the widest reach: every
+  Harmony, a Melody board if it is ever boxed, Stella and the play page.
+  CDFJ+ only if a measured budget says 32K cannot hold the game.
+- **The series' shape stays:** the story, the world turned over, the
+  endless game on its clock, the score, two players, SELECT's story
+  restart, RESET keeping the choices, the choices with full settings.
+- **About twelve rooms in seven acts** (creative-brief.md): colour,
+  memory, Alex alone, the echoes, between frames, letting go, aware.
+- **Four playable characters** (#30). The echoes are scenery, never
+  touched.
+- **Our source only in the repository** (#102). The CDFJ driver is
+  fetched at build time and checked byte for byte.
+
+## How the work splits
+
+The 6507 still draws the picture: on every line it copies bytes the ARM
+left for it to the TIA. With fast fetch, `lda #DS0DATA` reads the next
+byte of a stream in 2 cycles, so a line can carry a dozen writes.
+
+The ARM does everything else in C: the rules, the characters' minds,
+unpacking rooms and text, and filling the streams for the next frame. It
+runs while the 6507 waits in vertical blank or overscan.
+
+Two rules come with it, both enforced by `tools/build.sh`:
+
+- **No division in the C code.** The ARM7 has no divide instruction,
+  and the compiler's helper is ARM-mode code that the emulators can't
+  run. Shifts, tables, or `udiv()` in `src/arm/cdfj.h`.
+- **No initialised variables.** The first call sets them, so the
+  start-up code stays ours and tiny.
+
+## Open questions
+
+1. **Four bodies on the same lines, none blinking.** The TIA has two
+   sprites and three plain blocks (two missiles and the ball, each 8 px
+   wide at most, one colour per line shared with a sprite or the
+   playfield). Game 3 shared two sprites and made characters at the
+   same height take turns. Alex is 16 px wide, so he must be a sprite;
+   eyes need a sprite too. Prototype 1 answers this.
+2. **The repeat verb's exact rule.** Is it the last few seconds of the
+   stick, replayed? The last jump? What a companion does when the room
+   has changed under it.
+3. **The harness** (#99's open point). Compile the rules' C for the
+   computer and check them there, with the 6507's side checked in the
+   emulator; or teach `vcs.py` an ARM. I recommend the first: the same
+   C, two compilers.
+4. **What home becomes** when everything has colour (#31).
+5. **Four players and paddles** (#65).
+6. **An endless game the cartridge invents and proves**, rejected for
+   4K (#13), possible here if the solver fits the ARM's time.
+7. **Bithell Games** before production (#6).
+
+## Prototypes, in order
+
+Each is a small test ROM, built and checked by `make`.
+
+0. **The pipeline.** Our own boot code, headers and linker script; the
+   driver fetched; built and run in the play page's emulator, every
+   frame 262 lines. *Done 2026-12-02, decision #102.*
+1. **Four steady bodies.** Stella, Alex, Marcus and Flicker standing
+   level on one floor, each its own colour, each with eyes, none
+   blinking, over a full-colour room. The riskiest piece. Ways to try,
+   in order:
+   - the ARM writes a kernel per line (CDFJ's fast jumps), moving a
+     sprite across the line so it draws two characters;
+   - sprites for the two with the most detail, missiles and the ball
+     for the others, colours rewritten mid-line;
+   - alternate lines for two of them, as a last resort.
+2. **The rules on the ARM.** Game 3's walking, jumping, landing,
+   bodies blocking and stacks, in C, checked against Game 3's own
+   traces. It settles question 3.
+3. **Let go.** A character repeats what you last did with it.
+4. **A mind.** A companion finds a route by itself, within the ARM's
+   time, measured on the Harmony.
+5. **Packed rooms and text**, unpacked by the ARM, and the budget
+   table starts.
+
+## The budget
+
+32K: the driver 2K, the 6507's bank 4K, the rest (26K) for ARM code,
+rooms, narration and sound. Prototype 0's ARM code is 628 bytes. The
+table grows from prototype 5 on, as Game 3's README does for its banks.
+
+## What carries over
+
+- The characters' shapes and sizes, their eyes (#23), and the physics
+  Game 3 proved, as C.
+- The solver that proved every room (#14, #32, #70), as the
+  companions' minds.
+- The narration's style, the menu and its thoughts (#90), the clock,
+  the score, and the sound's lament resolving (#89).

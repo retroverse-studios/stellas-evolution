@@ -20,4 +20,27 @@ the last room the player lets go and the four finish it themselves
 - **Testing:** a Harmony cartridge (the final word), Stella 7 (emulates the ARM, not its timing), and perhaps the browser player (#99)
 - **Homage stance:** spiritual homage, no borrowed characters; see [`docs/decisions.md`](../../docs/decisions.md) #6, including the upgrade path if Bithell Games grants a blessing
 
-**Status:** designing. The story is in [`docs/creative-brief.md`](../../docs/creative-brief.md).
+**Status:** prototyping. The story is in [`docs/creative-brief.md`](../../docs/creative-brief.md); what is settled, what is open and the prototypes in order are in [`DESIGN-KICKOFF.md`](DESIGN-KICKOFF.md).
+
+## Building
+
+```
+make            # build every prototype, run each in the play page's emulator
+make proto0     # build one
+```
+
+Needs `dasm`, `arm-none-eabi-gcc` and `node`, with `npm install` run once
+in `site/player-src`. The first build fetches the CDFJ driver into
+`build/` (decision #102); the repository holds only our own source.
+
+| Path | What it is |
+| --- | --- |
+| `src/proto0.asm`, `src/arm/proto0.c` | Prototype 0: the 6507's kernel and the ARM's half |
+| `src/cdfj.h`, `src/arm/cdfj.h` | CDFJ's registers and streams, for the 6507 and for C |
+| `src/arm/boot.S`, `src/arm/arm.ld` | The ARM code's entry and where it goes in the cartridge |
+| `tools/build.sh` | Assemble, compile, assemble again; fails on ARM-mode library code |
+| `tools/get_driver.sh` | Fetches the CDFJ driver and checks it byte for byte |
+| `tools/run.mjs` | Runs a ROM in 6502.ts; fails unless every frame is 262 lines |
+
+In Stella: open `build/proto0.bin`, F2 to start (Fn+F2 on a Mac laptop),
+arrow keys to move Stella.
