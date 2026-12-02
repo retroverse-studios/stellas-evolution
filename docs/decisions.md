@@ -6078,3 +6078,40 @@ bytes of 3,900; the ARM up to 360,000 instructions in a call.
   shape, except PF1, which may differ. It suits split gravity: those
   falling left and those falling right stand on the same ground. Puzzles
   are built around it, as Game 3's were around its mirrored rooms.
+
+## 109. Game 3: Headroom's Ceiling Is Solid Now
+
+**Status:** FIXED (2026-12-02), in Game 3, while it is with playtesters.
+
+**What was wrong.** Game 3's rules read each room's list of solid boxes
+until a byte with its top bit set (`bmi`), meaning the end marker, 255.
+Box numbers run on through a rules bank, and Headroom's ceiling, the
+only solid in the game that is not a floor, is box 148 of bank 1. So the
+list looked empty and the ceiling was never solid: a stack of any height
+could rise through it, and the room's puzzle ("a ceiling over the way up
+lets Flicker carry two short riders, never two tall ones", ROOMS.md)
+could be skipped. The solver proved the room on the same ROM, so nothing
+caught it.
+
+**How it was found.** Porting Game 3's rules to C for Game 4 (prototype
+3) and comparing the port with the ROM frame by frame. The port
+copied the ROM, bug and all; reading the ROM's own tables showed the
+list ending early.
+
+**The fix.** The three loops that read the list stop at 255 itself
+(`cmp #255` and `beq`, 2 bytes more each, in both rules banks: bank 1
+has 125 bytes left, bank 4 397).
+
+**Checked.**
+
+- Game 3's 157 checks pass, every frame 262 lines, and the stored route
+  still finishes every room, Headroom included: it never went through
+  the ceiling.
+- The dead-end search finds none in Headroom: everyone can get back
+  from everywhere they can reach alone.
+- Game 4's rules check, which plays the real ROM, now sees the ceiling
+  block a stack (once in the quick run) and stop a stack's walk (6
+  times), where before it saw neither; and it fails if that stops
+  happening.
+
+**Testers** with an earlier Game 3 build should take the new one.

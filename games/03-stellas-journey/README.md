@@ -82,6 +82,16 @@ players too, in the manual's TWO PLAYERS and QUESTIONS AND ANSWERS.
 - **The static changes 15 times a second** (#63), at one brightness. It
   has not yet been watched by someone sensitive to flicker.
 
+### Fixed since playtesting began
+
+- **Headroom's ceiling was never solid** (decision #109, 2026-12-02).
+  The rules read the list of solid boxes up to the first byte of 128 or
+  more, and the ceiling is box 148 of its bank, so a stack of any height
+  could pass through it and the room's puzzle could be skipped. The list
+  is now read to its end marker, 255. Found by porting the rules to C
+  for Game 4 and comparing the two frame by frame. Testers with an
+  earlier build should take the new one.
+
 ## Prototype 1: the tall room (done)
 
 A room two and two-thirds screens tall, a view that scrolls a du at a

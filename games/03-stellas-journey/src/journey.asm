@@ -2522,7 +2522,9 @@ ReadInput:
         ldy SolidAtR
 .sb:
         lda SolidsAll,y
-        bmi .sw2
+        cmp #255                ; the list's end. Not BMI: a solid can be
+        beq .sw2               ; box 128 or later in its bank (Headroom's
+                                ; ceiling is 148), #109
         sty BoxIdx
         tay
         lda BoxTop,y
@@ -2926,7 +2928,9 @@ ClampBoxes:
         ldy SolidAtR
 .loop:
         lda SolidsAll,y
-        bmi .done
+        cmp #255                ; the list's end. Not BMI: a solid can be
+        beq .done               ; box 128 or later in its bank (Headroom's
+                                ; ceiling is 148), #109
         sty BoxIdx
         tay
         lda BoxTop,y
@@ -3208,7 +3212,9 @@ UpdatePhysics:
         ldy SolidAtR
 .bumpLoop:
         lda SolidsAll,y
-        bmi .nextChar
+        cmp #255                ; the list's end. Not BMI: a solid can be
+        beq .nextChar               ; box 128 or later in its bank (Headroom's
+                                ; ceiling is 148), #109
         sty BoxIdx
         tay
         lda BoxBot,y
