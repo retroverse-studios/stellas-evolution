@@ -11,7 +11,14 @@ puzzles, and a spatial toolkit that grows across the game.
 - **Spatial ladder (decision #18):** **wrap → portal → world-swap**, wrap always-on.
   Acts: 1 = wrap, 2 = portal, 3 = world-swap, 4 = finale (composes them).
 
-## Status (2026-12-02): SELECT starts a floor over
+## Status (2026-12-02): release candidate 3
+
+- **v1.0-rc3** is on the series page and the play page:
+  `downloads/stella-was-together-v1.0-rc3.bin`, built from this source
+  (decision #98). It is rc2 with the choices, Flicker's dot and SELECT's
+  restart (below). Not yet played on hardware or by a second person.
+
+### SELECT starts a floor over
 
 - **SELECT, in the story game, starts the floor over** (decision #97),
   as the clock running out does: the first world, everyone back, the
@@ -39,8 +46,7 @@ puzzles, and a spatial toolkit that grows across the game.
 - **Room:** bank 0 has 1 byte free, bank 1 22.
 - **Checks:** 15 new ones (`the_choices` and `flickers_dot` in
   `tools/headless.py`).
-- **Not yet released:** the series page still offers rc2. rc3 is this
-  build once it has been played.
+- **Released** as rc3 on 2026-12-02, with SELECT's restart added.
 - **Keys in Stella:** F2 resets (Fn+F2 on a Mac laptop), F1 is SELECT,
   F5 and F6 the left difficulty switch. Push the joystick on the title
   for the choices.

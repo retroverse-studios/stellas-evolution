@@ -5460,3 +5460,24 @@ Both manuals and booklets: a row in SETTINGS AND SWITCHES, and the
 answer to "I'm stuck" is now yes, in the story game. Game 3's README
 drops "no restart for one room" from its known limits.
 
+## 98. Game 2 v1.0-rc3
+
+**Status:** DONE (2026-12-02). The author asked for a new release
+candidate once SELECT's restart (#97) was in.
+
+`downloads/stella-was-together-v1.0-rc3.bin` replaces rc2 on the
+series page, the play page (its download and the browser player) and
+the repository README; `downloads/` keeps one ROM a game, and rc2
+stays in git history. It is the build of the committed source, byte
+for byte, with `make` (the floor proofs) and `make headless` passing.
+
+What rc3 has over rc2: the choices and the menu's thought (#90),
+Flicker's dot under the story's number (#91), the Questions and
+Answers in the manual (#94's follow-up), and SELECT starting a story
+floor over (#97). The play page already described the choices while it
+still served rc2; it now serves the ROM it describes, and its keys
+line names SELECT's restart.
+
+Not done, as for rc2: a hand check on hardware or by a second person,
+and no git tag or GitHub release (Game 2 has had neither).
+
