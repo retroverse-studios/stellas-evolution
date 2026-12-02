@@ -5132,3 +5132,166 @@ title moves, or the cartridge finds room elsewhere.
 **Checks.** The mark's 112 lines in the ramp and its width, the word in
 white and centred, Stella under it, the sky, the title's tables in one
 page, and every title frame 262 lines.
+
+## 93. Game 3's Two Players
+
+**Status:** DECIDED and DONE (2026-12-01). The second of the three
+pieces left in Game 3. The author chose to keep Game 3 at 32K F4SC, a
+cartridge Atari itself sold (Fatal Run, 1990), and not go to 64K, which
+is homebrew only and only more memory: the series' hardware arc stays
+4K, 8K, 32K with the Superchip, then ARM.
+
+**What it is.** DESIGN-KICKOFF's "Two players share one view", with
+Game 2's controls:
+
+- SELECT on the title steps through Game 2's four: one player, two,
+  the endless game with one, and with two. With two, Alex stands beside
+  Stella on the title, as on Game 2's. The choices list the same four
+  and JUST READ.
+- The first player starts holding Stella and the second Alex, each on
+  their own joystick.
+- The view holds both held characters: it follows the point halfway
+  between them. With one held, it follows that one; with nobody held,
+  it stays.
+- DOWN and fire takes the next character in view that neither player
+  holds. With none, the player lets go and holds nobody, and the
+  stick does nothing until DOWN and fire takes one again. Letting go
+  is what makes every one-player route playable by two: a climb only
+  one shape can make never pins the pair. (With one player, DOWN and
+  fire is Game 2's, as before: the next one, wherever it is.)
+- In Flicker's stack, if both players hold a member, the lower one
+  walks it (settled by the author on 2026-11-28). Either can jump.
+- Each player's character moves on that player's turn, every other
+  frame, two frames' worth at a time (below). Walking and jumping are
+  as fast as with one player.
+- A gate taken by one player leaves the other's character behind in
+  the room left, and that player lets go.
+
+**Not done, on purpose.** The kickoff said the view stops when the two
+are a screen apart and whoever is ahead waits at its edge. That needs
+the rules to hold a character back from the edge of the view, which
+the bytes left would not pay for. The view goes halfway instead, so
+two players far apart can each be off screen; letting go, or DOWN and
+fire, brings the view back to one.
+
+**What the player gives up, said plainly** (the author asked for it in
+the manual and here, 2026-12-02). Two players cost two things, and
+`MANUAL.md` says both under TWO PLAYERS ("What two players gave up")
+and again in its QUESTIONS AND ANSWERS:
+
+- **Turns.** Each held character moves every other frame, two frames'
+  worth at a time. Speed, jump height and landings are the same as with
+  one player; the motion is less smooth. The cause is time in the
+  frame, not bytes (below).
+- **No holding together.** The view goes halfway and does not stop the
+  players a screen apart, so one can be off screen. The cause is bytes.
+
+One player gives up nothing. Both are the price of staying at 32K
+F4SC with no coprocessor: an ARM cartridge would have the time and the
+room, and the series keeps that for Game 4.
+
+**How.** The second player is the first, swapped: ReadInput reads a
+stick and a button its caller sets, and the second player's turn runs
+it with that player's held character and FirePrev swapped in from the
+Superchip (SwapPlayer). The first player's character stays in Active,
+so most of what reads it is unchanged; the eyes, the lamps, the sprites
+and the view also look at the second's.
+
+**Time, which was the hard part.** Game 3's frame was already full:
+on its heaviest frames (the static room, four characters, the world
+turned over) vertical blank had under a line to spare and overscan 4
+cycles. Two players walking, jumping and landing at once is far more
+than that. What makes it fit:
+
+- The players take turns, a frame each, and walk two frames' worth on
+  their turn (WalkSpeed). Overscan has room for one walker a frame.
+- With two players, physics runs as if nobody held anyone: each
+  character every other frame, two frames' worth, as the engine
+  already does for characters nobody holds (#64). Two characters in
+  the air on the same frame was more than overscan holds.
+- On a two-player frame that is still too heavy, the static's check
+  and the lamps wait a frame (LATE_TICKS). A frame late to send
+  someone back or light a lamp is not seen.
+- The view waits a frame on vertical blank's heaviest frames, as the
+  sound already did (CAM_TICKS).
+- One player pays almost nothing: the drawing clears the players and
+  the playfield before overscan's timer starts instead of after
+  (overscan's wait now ends at cycle 58 of its line, still mid-line),
+  and the first player's button is read in vertical blank.
+
+In the static room, both ways up, one player's frames have about 8
+cycles of overscan to spare, and two players' about 20.
+
+**Where the bytes came from.** Bank 4 had 95 bytes after the title.
+Every room with a gate has its rules in bank 4, so the gates' code
+(GateCheck and ChangeRoom, 318 bytes) is in bank 4 alone, and the
+title moved to bank 1 in its place, beside its input (TitleInput),
+which only runs on the title, whose room's rules are bank 1's.
+`tools/genroom.py` fails the build if a gated room ever lands in bank
+1. Bank 4 now has about 400 bytes, bank 1 about 150. The narration's
+pages no longer fill banks 5, 6 and 7 strictly in order: banks 5 and 6
+take the fullest set that fits (each page's bank is looked up anyway),
+which gave bank 7 room for the choices' new rows.
+
+**Checks.** SELECT's four and Alex on the title; the choices' five;
+both sticks at once; the second's jump; taking, passing over the
+other's, letting go and taking again; a gate gone through by the
+second player; and random two-player play in the static room with all
+four, each way up, every frame 262 lines.
+
+## 94. Game 3's Manual, and Questions and Answers
+
+**Status:** DECIDED and DONE (2026-12-02). The last of the three
+pieces left in Game 3 (#92, #93).
+
+**What it is.** `games/03-stellas-journey/MANUAL.md`, in Games 1 and
+2's form and order (#59): the world, the cast, getting started, how a
+room works, the story game, the sky, the music, endless, two players,
+the choices, settings and switches, tips, about this cartridge, and
+behind a spoiler page, Behind the Design, the story and the
+walkthrough. New for this game: "How a Room Works" covers tall rooms,
+bodies, the static, riding Flicker, and gates and switches; "Made the
+32K Way" says what the cartridge adds (eight banks and the Superchip,
+no processor of its own).
+
+**Two new sections.** The author asked for the two-player compromise
+(#93) to be told to players, in a section of its own and in a
+troubleshooting guide:
+
+- **"What two players gave up,"** under TWO PLAYERS: the turns and the
+  view, what each costs the player (smoothness; nothing about speed or
+  where a jump lands) and why (the frame's time, and the bytes, at 32K
+  with no coprocessor).
+- **"Questions and Answers,"** the series' first: in play (sent back by
+  the static, a gate that won't open, someone gone through a gate,
+  stuck with no restart, the shimmer, the static's speed), two players
+  (the turns, one player off screen, letting go, a joystick that does
+  nothing, two players in one stack), and on an emulator or a console
+  (F4SC, flash cartridges, NTSC, the second player's keys in Stella,
+  the sound and words choices). Each answer says why, not only what to
+  do.
+
+The static's note is there because #63 asked for the static to be
+watched by someone sensitive to flicker before it ships. The manual
+says what it does (a pattern that changes 15 times a second, at one
+brightness) and leaves the judgement to the player. The watching is
+still to do.
+
+**Walkthrough.** Written from the room records (#73 to #87) and the
+solver's routes. Where a route could go more than one way (who holds a
+switch, the order home), it says only what the room requires.
+
+**Pictures.** `make manual` (`tools/manual_pictures.py`) draws 29
+real frames into `manual/pictures`: the title and its two other looks,
+the choices, a page of the story, the opening, each stage's start
+(after the view comes down) and its homes (as the view holds on them),
+each played to on the solver's routes in the cartridge, the world
+turned over, and the closing screen. A stage's start is drawn from a
+copy of the console's state, and the console goes back to where the
+route begins, so a picture can't change the route.
+
+**Not done.** The booklet (`manual/manual.html`, as Games 1 and 2
+have) and the landing page's link wait for a release candidate. Games
+1 and 2's manuals have no Questions and Answers yet. Game 3 still has
+no clock on the left difficulty switch, which Games 1 and 2 have, so
+the manual lists both difficulty switches as unused.

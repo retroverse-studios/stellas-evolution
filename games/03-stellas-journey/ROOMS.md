@@ -60,8 +60,8 @@ over, the score, and the endless game on its clock.
 - Each new stage needs a `"clock"` in `tools/genroom.py`: the least
   the endless game ever gives it, which the solver's route must fit in
   three quarters of.
-- A wordmark on the title.
-- The ending: the closing screen. (The epilogue room is built.)
-- Two players.
+- ~~A wordmark on the title.~~ Built (decision #92).
+- ~~The ending: the closing screen.~~ Built (decision #91).
+- ~~Two players.~~ Built (decision #93).
 - The story's own clock on the left difficulty switch, as Games 1 and
   2 have.

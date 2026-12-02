@@ -17,15 +17,15 @@ with Flicker holding the way open while the player walks the others out.
 - **Bodies bump** (decisions.md #53): characters block each other sideways for the first time, taught by an early room and the eyes reacting — the awareness arc's step from sight to touch
 - **Dramatic turn:** the series' first true loss — see decisions.md #11
 
-**Status (2026-12-01):** in development. `build/journey.bin` plays from
+**Status (2026-12-02):** in development. `build/journey.bin` plays from
 title to score with the fourteen rooms and the epilogue (eleven stages), and has the
 series' shape (decision #76):
 
 - **The title** (decision #92) is the series' mark: the big STELLA in
   the grey ramp, JOURNEY small beneath it, and Stella standing under
-  them, as Games 1 and 2 have it. Fire begins. SELECT changes between
-  the story (the summit's sky) and the endless game (ember). RESET
-  keeps the choice.
+  them, as Games 1 and 2 have it. Fire begins. SELECT steps through
+  Game 2's four: one player, two (Alex stands beside Stella), the
+  endless game (ember) with one, and with two. RESET keeps the choice.
 - **The story:** the rooms in order, then the world turns over and they
   come again, then the closing screen: the run's time in seconds, the
   static falling around it, and a sliver of colour under it.
@@ -34,17 +34,45 @@ series' shape (decision #76):
   least. Under sixteen seconds the sky pulses ember. When the clock
   runs out: stages finished, and the time.
 
+- **Two players** (decision #93): one joystick each, the first holding
+  Stella and the second Alex. The view holds both. DOWN and fire takes
+  the next character in view that neither holds, or lets go when there
+  is none, so a climb only one shape can make never pins the pair.
 - **The choices** (decision #90): push the joystick on the title. The
-  game (story, endless, or JUST READ), the sound (on, no music, or
+  game (1 PLAYER, 2 PLAYERS, ENDLESS 1, ENDLESS 2, or JUST READ), the sound (on, no music, or
   off) and the words (the narration on or off). JUST READ scrolls the
   whole narration up the screen, page after page, then the title.
   Above the rows: THE MENU HAS GROWN. SO HAS EVERYONE ELSE.
 
 Keys in Stella: F2 is RESET and F1 is SELECT (with Fn on a Mac laptop).
 Push the joystick on the title for the choices. `make` builds it and
-runs its 127 checks. The rooms still to come are in
-[`ROOMS.md`](ROOMS.md); the design is in
+runs its 140 checks. The manual is [`MANUAL.md`](MANUAL.md) (decision
+#94), and `make manual` draws its pictures from the cartridge. The
+rooms are in [`ROOMS.md`](ROOMS.md); the design is in
 [`DESIGN-KICKOFF.md`](DESIGN-KICKOFF.md).
+
+### Known limits
+
+What the game does less well than planned, and why. Each is told to
+players too, in the manual's TWO PLAYERS and QUESTIONS AND ANSWERS.
+
+- **Two players take turns** (decision #93). Each held character moves
+  every other frame, two frames' worth at a time, so the motion is less
+  smooth than one player's. Speed, jump height and landings are the
+  same. The frame had no time for two walkers at once.
+- **The view doesn't hold two players together** (#93). It follows the
+  point halfway between them and does not stop them a screen apart, as
+  the kickoff planned, so one can be off screen. The bytes ran out.
+- **No restart for one room.** RESET goes back to the title. `make
+  deadends` finds no dead ends in any room, so a room should never
+  need one.
+- **No story clock on the left difficulty switch,** which Games 1 and
+  2 have. Not built yet.
+- **A rider over a narrow solid** (#78): a stack's rider can pass a
+  ledge's top while the stack's base falls past its side. No room
+  lets it happen; a new room has to keep it so.
+- **The static changes 15 times a second** (#63), at one brightness. It
+  has not yet been watched by someone sensitive to flicker.
 
 ## Prototype 1: the tall room (done)
 
@@ -132,11 +160,12 @@ Banks 1 and 4 hold the rules, the same code in each with half the
 rooms' boxes, so the rules run in the bank their room is in. Banks 2
 and 3 do the same for the drawing: each holds the drawing loop and
 five rooms' pictures. Banks 5 to 7 hold the narration, the same code
-in each with the pages in order; bank 7 also holds the sound and the
+in each, banks 5 and 6 as full of pages as they go; bank 7 also holds the sound and the
 choices and the closing screen, which calls on bank 0 for its number
-(DigitTramp, PlaceTramp). Bank 4 also draws the title (TitleFrame),
-which leaves the rules 95 bytes to grow in. Bank 7 has 14 bytes left,
-bank 0 125.
+(DigitTramp, PlaceTramp). Bank 1 alone draws the title and runs its
+input (TitleFrame, TitleInput), since the title's room is always bank
+1's; bank 4 alone has the gates (GateCheck, ChangeRoom), since every
+room with a gate is bank 4's (decision #93).
 
 **The sky** (decision #91): Game 2's dawn, faltering. The opening has
 Game 2's last sky, band for band; the light holds for three stages,
@@ -152,7 +181,6 @@ a horizon: the first colour that belongs to nobody (#27), and the
 tease for Game 4, as Game 1 ended on Marcus's blue square and Game 2
 on Flicker's dot. The endless game's score stays plain ember.
 
-Not yet: two players.
 
 ## Prototype 4: a gate and a switch (done)
 
@@ -231,3 +259,4 @@ Flicker's head, and jump with Flicker from the rung's inner end.
 | `tools/check_journey.py` | The game's checks, and each room's route played in the cartridge |
 | `tools/solve.py`, `tools/routes.json` | The solver, and the route it found for each room |
 | `tools/check_solver.py` | The solver's own check, against a room with a dead end |
+| `MANUAL.md`, `tools/manual_pictures.py` | The manual, and the tool that draws its pictures from the cartridge (`make manual`) |

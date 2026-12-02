@@ -146,6 +146,8 @@ class Player(Rooms):
             m.swcha &= ~vcs.STICK0[k] & 0xFF
         m.inpt4 = 0 if fire else 0x80
         ram = self.r.ram
+        if "FireIn" in sym:                     # as vertical blank reads the button
+            m.m[sym["FireIn"]] = m.inpt4        # for the rules (#93)
         m.m[ram["FrameCtr"]] = (m.m[ram["FrameCtr"]] + 1) & 0xFF     # as VSYNC does
         if m.m[ram["PanT"]]:                    # and the camera's count of a new room's
             m.m[ram["PanT"]] -= 1               # hold on its homes, which keeps the

@@ -168,9 +168,18 @@ check4: $(ROM4)
 pictures: $(ROM)
 	python3 tools/picture.py $(ROM) build/proto1.sym build/pictures
 
+# The manual's pictures (manual/pictures), real frames of the game drawn
+# by tools/manual_pictures.py: the title and its four games, the
+# choices, a page of the story, the opening, each stage's start and
+# homes (its route played in the cartridge), the world turned over and
+# the closing screen. About a minute and a half. Needs Pillow. Not part
+# of `make`: a picture changes only when the game does.
+manual: $(GAME)
+	python3 tools/manual_pictures.py $(GAME) build/journey.sym manual/pictures
+
 room:
 	python3 tools/genroom.py src/proto1.asm src/room1.inc climb --show
 	python3 tools/genroom.py src/proto2.asm src/room2.inc static --show
 	python3 tools/genroom.py src/proto4.asm src/world4.inc src/world4p.inc --world gated beyond --show
 
-.PHONY: all checkgame routes deadends lessons film story checksolver run check check2 check3 check4 pictures room
+.PHONY: all checkgame routes deadends lessons film story checksolver run check check2 check3 check4 pictures manual room

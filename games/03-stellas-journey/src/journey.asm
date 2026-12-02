@@ -38,9 +38,9 @@
 ;     and 2: the lamps hold, the sky glows gold and fades, and the next
 ;     room loads with the cast at its start.
 ;   * THE SERIES' SHAPE (decision #76), as Games 1 and 2:
-;       - THE TITLE is the opening's first picture, held. Fire begins.
-;         SELECT changes between the story (a grey sky) and the endless
-;         game (an ember sky).
+;       - THE TITLE is the series' mark (#92). Fire begins. SELECT
+;         steps through one player, two, the endless game (an ember
+;         sky) with one, and with two (#93).
 ;       - THE STORY: after the last room the world turns over and the
 ;         rooms come again. After the last one the second time, the
 ;         run's time, in seconds.
@@ -63,11 +63,13 @@
 ;     first room of most stages, and after the epilogue. Rows appear one
 ;     at a time; fire shows the rest, then turns the page. The story
 ;     only, the first time through.
-;
-; Not yet: two players.
+;   * TWO PLAYERS (decision #93): SELECT's four, Game 2's. The view
+;     holds both held characters; down and fire takes the next one in
+;     view that neither holds, or lets go.
 ;
 ; Controls: left and right walk, fire jumps, down and fire changes
-; character, console RESET starts again.
+; character, console RESET starts again. The second player the same,
+; on the right joystick.
 ;
 ; Engine code: MIT (see repository LICENSE).
 ; Story/characters: CC BY-NC-SA 4.0 (see repository LICENSE-DOCS).
@@ -127,8 +129,8 @@ StackG0W    = SC_W + 61 ; whether the bottom of Flicker's stack stood,
 StackG0R    = SC_R + 61 ; before physics
 FlipW       = SC_W + 62 ; $1F with the world turned over, 0 the right
 FlipR       = SC_R + 62 ; way up: a band's number, turned over
-ModeW       = SC_W + 63 ; bit 7: the endless game. Bits 5-0: stages
-ModeR       = SC_R + 63 ; finished in it (to 63)
+ModeW       = SC_W + 63 ; bit 7: the endless game. Bit 6: two players.
+ModeR       = SC_R + 63 ; Bits 5-0: stages finished in it (to 63)
 RunLoW      = SC_W + 64 ; the run's clock, in seconds of 64 frames (as
 RunLoR      = SC_R + 64 ; Game 2's): it counts while the stick is live
 RunHiW      = SC_W + 65
@@ -181,10 +183,10 @@ ScrollW     = SC_W + 87 ; just reading: the page's top double line, from
 ScrollR     = SC_R + 87 ; SCROLL_TOP up past the top (signed)
 MenuRowsW   = SC_W + 88 ; the choices' rows this frame, last first (9)
 MenuRowsR   = SC_R + 88
-                        ; (97-99 are free. Until decision #74 a copy of
-                        ; the room's BandStart and solids was here, 42
-                        ; bytes: physics reads BandStart through BandP
-                        ; now, a cycle slower, and the solids in place)
+Active2W    = SC_W + 97 ; TWO PLAYERS (decision #93): the second's held
+Active2R    = SC_R + 97 ; character ($FF: nobody, and always with one
+FirePrev2W  = SC_W + 98 ; player) and its FirePrev, in Active and
+FirePrev2R  = SC_R + 98 ; FirePrev's order: SwapPlayer swaps the pairs
 CastW       = SC_W + 100 ; a bit per character in the cast so far
 CastR       = SC_R + 100
 OpenW       = SC_W + 101 ; the opening: 1 holding on Game 2's picture,
@@ -289,6 +291,11 @@ CH_NOWORDS  = $08       ; and the narration off
 SCROLL_TOP  = 94        ; just reading: a page starts one line on screen
 MENU_ROWS   = 9         ; the choices: the thought, a gap, three rows
 MENU_TOP    = (192 - MENU_ROWS * 12) / 2
+LATE_TICKS  = 6         ; two players: the static and the lamps' worst
+                        ; (TouchStatic, MarkLamps), and the way back
+CAM_TICKS   = 5         ; the view's worst (about 130 cycles), the
+                        ; sound's test and DrawFrame's way in, and
+                        ; a tick for the turned-over world's worst
 SOUND_TICKS = 7         ; the sound's worst (278 cycles) and DrawFrame's
                         ; way in (about 70), in 64-cycle ticks, rounded up
 
@@ -384,6 +391,10 @@ Steps       = BotV      ; UpdatePhysics: frames' worth this update
 Mine        = NewFeet   ; BlockStep: the walker's own stack
 Other       = PrevFeet  ; BlockStep: the friend being tried
 Defer       ds 1        ; UpdatePhysics: who waits for its turn
+FireIn      = Defer     ; ReadInput, before physics: the player's fire
+                        ; button. Bank 0 reads INPT4 into it in
+                        ; vertical blank; the second player's turn
+                        ; reads INPT5 (decision #93)
 
 ; --- scratch
 PrevFeet    ds 1
@@ -529,9 +540,9 @@ WarmInit:                       ; the score's fire: Y likewise, and the
         and #$7F                ; the choices ride in Y's other bits
         sta ChoicesW
         tya
-        and #$80
+        and #$C0                ; (the endless game, two players)
         sta ModeW
-        beq .story
+        bpl .story
         lda #$FF                ; the endless game's title is ember
         sta EmberW
 .story:
@@ -691,7 +702,13 @@ MainLoop:
         adc #1                  ; and how much of its band is above it
 .first:
         sta BandLine
-        jsr UpdateCamera        ; the view moves for the next frame
+        lda INPT4               ; the first player's button, for the
+        sta FireIn              ; rules (decision #93)
+        lda INTIM               ; the view moves for the next frame, if
+        cmp #CAM_TICKS          ; there is time: on the heaviest frames it
+        bcc .still              ; waits a frame, as the sound does (two
+        jsr UpdateCamera        ; players, decision #93)
+.still:
         lda INTIM               ; the sound, in bank 7, last in vertical
         cmp #SOUND_TICKS        ; blank and only if there is time for it:
         bcc .hush               ; on the heaviest frames it waits a frame
@@ -700,17 +717,11 @@ MainLoop:
         ldx DrawBankR           ; the room's bank draws it: its tables
         lda TitleR              ; and the drawing loop are there. It
         beq .room               ; comes back with overscan begun: its
-        ldx #4                  ; first line, the timer and the blanking.
-.room:                          ; The title is bank 4's (TitleFrame)
-        jsr DrawTramp
-        lda #0
-        sta GRP0
-        sta GRP1
-        sta PF0
-        sta PF1
-        sta PF2
-        sta ENABL
-        jsr Overscan            ; the game's rules, in bank 1 or 4
+        ldx #ROOM0_RULES        ; first line, the timer and the blanking.
+.room:                          ; The title is bank 1's (TitleFrame)
+        jsr DrawTramp           ; (it comes back with the players and
+        jsr Overscan            ; the playfield cleared), then the
+                                ; game's rules, in bank 1 or 4
         lda JobR                ; and a room to set up, if they asked
         beq FrameEnd
         jsr RoomJob
@@ -874,11 +885,28 @@ UpdateCamera:
         dec PanT
         rts
 .follow:
-        ldy #CAM_DEAD           ; the dead zone, unless the view is up
-        ldx Active              ; against the top or bottom of the room:
-        lda CharY,x             ; there it goes all the way, so the
-        clc                     ; floor and the ceiling come into view
+        ldx Active              ; the held character's middle. Two
+        bpl .f1                 ; players (decision #93): halfway between
+        ldx Active2R            ; the two held, or the one held, and with
+        bmi .settled            ; nobody held the view stays
+.f1:
+        lda CharY,x
+        clc
         adc HalfHTbl,x
+        ldx Active2R
+        bmi .f2
+        sta Temp
+        lda CharY,x
+        clc
+        adc HalfHTbl,x
+        clc
+        adc Temp
+        ror
+.f2:
+        ldy #CAM_DEAD           ; the dead zone, unless the view is up
+                                ; against the top or bottom of the room:
+                                ; there it goes all the way, so the
+                                ; floor and the ceiling come into view
         sec
         sbc #SCREEN_DU/2
         bcs .c1
@@ -953,6 +981,28 @@ UpdateCamera:
 ; The code and its tables were in the rules' bank until decision #74.
 ; ---------------------------------------------------------------
 
+; TurnBack: two players, and the second's turn (an odd frame): its
+; held character and FirePrev were swapped in for the rules, and a
+; gate ended them before they were swapped back (ChangeRoom). Back now
+; (decision #93).
+TurnBack:
+        SUBROUTINE
+        bit ModeR
+        bvc .one
+        lda FrameCtr
+        lsr
+        bcc .one
+        ldx #1
+.sw:
+        lda Active,x
+        ldy Active2R,x
+        sta Active2W,x
+        sty Active,x
+        dex
+        bpl .sw
+.one:
+        rts
+
 RoomJob:
         SUBROUTINE
         ldy #0
@@ -993,6 +1043,7 @@ RoomJob:
         stx RoomW
         jmp .enter
 .gate:
+        jsr TurnBack
         ldx RoomR               ; the room come from
         lda GateTo0,x
         tax
@@ -1125,6 +1176,12 @@ RoomJob:
         sta HomeMask
         sta Active
         sta Moved
+        ldy #$FF                ; the second player holds Alex at a
+        bit ModeR               ; stage's start, as in Game 2; with one
+        bvc .one                ; player, nobody (decision #93)
+        ldy #1
+.one:
+        sty Active2W
         sta InBW                ; a stage begins with everyone in its
         sta OnSwW               ; first room
         lda #1<<FLICKER         ; no stack but Flicker's own
@@ -1396,6 +1453,8 @@ PrepSprites:
         bne .lit
         cpx Active
         beq .fast
+        cpx Active2R            ; (either player's)
+        beq .fast
         lda FrameCtr
         and #$40                ; slow, 0.47 Hz: still to do
         jmp .test
@@ -1467,6 +1526,8 @@ PrepSprites:
         bcc .blink
         lda CharFace,x
         cpx Active
+        beq .pick
+        cpx Active2R
         beq .pick
         ora #2                  ; not held: narrowed eyes
         bne .pick
@@ -1543,10 +1604,15 @@ PrepSeen:
 
 ; ---- P0: the held character if it is there; otherwise whoever has
 ; waited longest (Flicker's off frames, or a pan away from the held)
-        ldx Active
+        ldx Active              ; (nobody: the second player's, decision
+        bpl .mine               ; #93, or with nobody there either, the
+        ldx Active2R            ; oldest)
+        bmi .oldest
+.mine:
         lda Cand
         and BitTbl,x
         bne .own
+.oldest:
         jsr PickOldest
 .own:
         stx Own0
@@ -2211,22 +2277,77 @@ OverscanJobs:
 .glow:
         jmp OverscanBack
 .play:
+        lda SWCHA               ; the left stick, in SWCHA's top half (its
+        sta Pad                 ; button is in FireIn: bank 0 read it in
+        bit ModeR               ; vertical blank, where there was time)
+        bvs .two
         jsr ReadInput           ; the stick, then physics: the same order
         jsr UpdatePhysics       ; as reading it at the top of the frame,
-                                ; and vertical blank needs the room
-        jsr StackFollow         ; the carried sit on whoever carries them
-        jsr NewStacks           ; who is in Flicker's stack now
-        jsr TouchStatic         ; anyone else in the static goes back
+        jsr StackFollow         ; and vertical blank needs the room. The
+        jsr NewStacks           ; carried sit on whoever carries them,
+.static:                        ; and who is in Flicker's stack now.
+        jsr TouchStatic         ; Anyone else in the static goes back
         jmp Annex3              ; and a home stood on is the new lamp,
                                 ; and a switch stood on holds the gate:
                                 ; MarkLamps, in bank 3, then back
                                 ; (a jmp each way, not a jsr: the stack
                                 ; has no two bytes to spare)
+.two:                           ; Two players (decision #93) take turns,
+        lda FrameCtr            ; a frame each, and walk two frames'
+        lsr                     ; worth (WalkSpeed): overscan has room
+        bcc .even               ; for one walker a frame, not two. On
+        jsr SwapPlayer          ; odd frames the second: the right
+        lda SWCHA               ; stick, moved to the top half, and its
+        asl                     ; button, with its held character and
+        asl                     ; FirePrev swapped in (and a gate gone
+        asl                     ; through comes back by ChangeRoom,
+        asl                     ; which swaps back itself). On the
+        sta Pad                 ; title either button begins
+        lda INPT5
+        sta FireIn
+        jsr ReadInput2
+        jsr SwapPlayer
+        jmp .hide
+.even:
+        jsr ReadInput2
+.hide:
+        lda Active              ; And physics as if nobody held anyone:
+        eor #$80                ; both players' characters every other
+        sta Active              ; frame, two frames' worth, as nobody's
+        jsr UpdatePhysics       ; are (Active with bit 7 flipped is no
+        lda Active              ; character). Two in the air in one
+        eor #$80                ; frame was more than overscan holds.
+        sta Active              ; And on a frame two players still make
+        jsr StackFollow         ; too heavy, the static and the lamps
+        jsr NewStacks           ; wait a frame: a frame late to send
+        lda INTIM               ; someone back, or to light a lamp, is
+        cmp #LATE_TICKS         ; not seen. One player's frames never
+        bcs .static             ; need it
+        jmp OverscanBack
 
 
 ; ---------------------------------------------------------------
-; ReadInput: the held character walks, jumps, or hands over.
+; ReadInput: the held character walks, jumps, or hands over. Pad and
+; FireIn are the player's stick and button, set by the caller: the
+; second player is the first with Active and FirePrev swapped
+; (SwapPlayer). Two players come in by ReadInput2, which keeps one
+; who holds nobody (Active $FF) out of it (decision #93).
 ; ---------------------------------------------------------------
+
+; SwapPlayer: the second player's held character and FirePrev into
+; Active and FirePrev, and the first's out to the Superchip. Twice is
+; as before.
+SwapPlayer:
+        SUBROUTINE
+        ldx #1
+.s:
+        lda Active,x
+        ldy Active2R,x
+        sta Active2W,x
+        sty Active,x
+        dex
+        bpl .s
+        rts
 
 ReadInput:
         SUBROUTINE
@@ -2237,7 +2358,7 @@ ReadInput:
         beq .hold               ; live play never asks)
         jmp TitleInput
 .hold:
-        lda INPT4               ; a fresh press of fire (not the title's,
+        lda FireIn             ; a fresh press of fire (not the title's,
         bmi .rearm              ; still held) cuts the opening, or a
         bit FirePrev            ; hold, short
         bpl .wait
@@ -2255,10 +2376,8 @@ ReadInput:
         sta FirePrev
         rts
 .live:
-        lda SWCHA
-        sta Pad
         ldx Active              ; about to jump with Flicker's stack, or
-        lda INPT4               ; off it? Then no walk this frame: a jump
+        lda FireIn              ; off it? Then no walk this frame: a jump
         bmi .walk               ; off has a stack to re-find and the
         bit FirePrev            ; static to check, a jump lifts the whole
         bpl .walk               ; stack, and the walk would move all of
@@ -2273,6 +2392,15 @@ ReadInput:
         lda Fused               ; the walker: the held character, or the
         and BitTbl1,x            ; base of Flicker's stack if it is in it
         beq .walker
+        ldy Active2R            ; Two players in one stack: the lower
+        bmi .drive              ; held member walks it (decision #93),
+        lda Fused               ; and the other's stick does nothing
+        and BitTbl1,y
+        beq .drive
+        lda CharY,y
+        cmp CharY,x
+        bcs .still              ; (unless the other is above)
+.drive:
         ldx FRoot
 .walker:
         lda #0
@@ -2300,6 +2428,7 @@ ReadInput:
 .noRight:
         lda Temp
         bne .stepping
+.still:
         jmp .noMove
 .stepping:
         ldx Active
@@ -2450,7 +2579,7 @@ ReadInput:
         jsr GateCheck
 .noMove:
         ldx Active
-        lda INPT4
+        lda FireIn
         bmi .release
         bit FirePrev
         bpl .done               ; still held from the last press
@@ -2496,14 +2625,17 @@ ReadInput:
         lda #0
         sta OnGround,x
         rts
-.switch:                        ; the next one, wherever it is, as in
+.switch:
+        bit ModeR
+        bvs TakeNext
+.next:                          ; the next one, wherever it is, as in
         inx                     ; Game 2 (#47). The view follows the held
         txa                     ; character, so one in the other room
         and #NUM_CHARS-1        ; takes the view there: nobody goes
         tax                     ; through, and the room changes. Anyone
         lda CastR               ; not yet in the cast is passed over
         and BitTbl1,x
-        beq .switch
+        beq .next
         stx Active
         lda HereR
         and BitTbl1,x
@@ -2517,6 +2649,60 @@ ReadInput:
         lda #$80
         sta FirePrev
 .done:
+        rts
+TakeNext:                       ; two players (decision #93): the next
+        ldy #NUM_CHARS          ; one in view that neither holds; with
+.t:                             ; none, let go and hold nobody. Itself
+        inx                     ; is passed over, so a press with nobody
+        txa                     ; else in view lets go
+        and #NUM_CHARS-1
+        tax
+        cpx Active
+        beq .tn
+        cpx Active2R
+        beq .tn
+        lda CastR
+        and HereR
+        and BitTbl1,x
+        beq .tn
+        lda CharY,x             ; in view: its top on the screen
+        sec
+        sbc ViewY
+        cmp #SCREEN_DU
+        bcs .tn
+        stx Active
+        rts
+.tn:
+        dey
+        bne .t
+        lda #$FF
+        sta Active
+        rts
+
+; ReadInput2: two players' way in (decision #93). One who holds nobody
+; has down and fire alone, to take someone (TakeNext); one who holds
+; someone is ReadInput's. (One player always holds someone, so the
+; test is here and not in ReadInput.)
+ReadInput2:
+        SUBROUTINE
+        ldx Active
+        bmi .nobody
+        jmp ReadInput
+.nobody:
+        lda FireIn
+        bmi .release
+        bit FirePrev
+        bpl .done
+        lda #0
+        sta FirePrev
+        lda Pad
+        and #%00100000          ; down
+        beq TakeNext
+.done:
+        rts
+.release:
+        lda #$80
+        sta FirePrev
         rts
 
 ; TryStep: X = char, Temp = a step (signed). A = how much of it X can
@@ -2679,10 +2865,20 @@ Pair:
 ; 1.5 px a frame: an extra pixel every other frame. A stack walks at
 ; its base's pace.
 WalkSpeed:
-        lda FrameCtr
+        SUBROUTINE
+        bit ModeR
+        bvs .two
+        lda FrameCtr            ; the half step on odd frames
         and SpeedHalfTbl,x
         and #1
         clc
+        adc SpeedTbl,x
+        rts
+.two:                           ; two players walk every other frame, so
+        lda SpeedHalfTbl,x      ; two frames' worth: the half step every
+        and #1                  ; time, and the whole step twice (#93)
+        clc
+        adc SpeedTbl,x
         adc SpeedTbl,x
         rts
 
@@ -2780,7 +2976,9 @@ UpdatePhysics:
         jmp .nextChar
 .phys:
         cpx Active              ; held, or in Flicker's stack (which the
-        beq .one                ; player drives): every frame
+        beq .one                ; player drives): every frame. (The
+                                ; held characters, with two players, as
+                                ; nobody's: .play hides them, #93)
         lda Fused
         and BitTbl1,x
         bne .one
@@ -3298,6 +3496,134 @@ TouchOne:
 .no:
         rts
 
+; ---------------------------------------------------------------
+; Character data for the rules. HeightTbl and BitTbl are bank 0's
+; tables again, for this bank's code.
+; ---------------------------------------------------------------
+
+HeightTbl1: .byte STELLA_H, ALEX_H, MARCUS_H, FLICKER_H
+BitTbl1:    .byte 1, 2, 4, 8
+StackHTbl:                      ; the heights of the characters in a mask
+SM      SET 0
+        REPEAT 16
+        .byte (SM&1)*STELLA_H + (SM>>1&1)*ALEX_H + (SM>>2&1)*MARCUS_H + (SM>>3&1)*FLICKER_H
+SM      SET SM + 1
+        REPEND
+WidthTbl:   .byte STELLA_W, ALEX_W, MARCUS_W, FLICKER_W
+SpeedTbl:   .byte 1, 2, 1, 1
+SpeedHalfTbl: .byte 0, 0, 1, 1
+MaxXTbl:    .byte 156-STELLA_W, 156-ALEX_W, 156-MARCUS_W, 156-FLICKER_W
+JumpHiTbl:  .byte $FD, $FE, $FD, $FD    ; Stella -2.875 (rise 21 du),
+JumpLoTbl:  .byte $20, $10, $80, $80    ; Alex -1.94 (10), Marcus -2.5
+                                        ; (16); Flicker as Marcus for now
+
+        IF {1} == 1
+        include "worldp.inc"
+        ELSE
+        include "worldp4.inc"
+        ENDIF
+
+RulesEnd{1}:
+        IF {1} == ROOM0_RULES
+; ---------------------------------------------------------------
+; TitleInput: the title. SELECT changes between the story and the
+; endless game; fire begins. The story carries on from the hold the
+; title was: a second more of it, then the room grows. The endless
+; game asks bank 0 for its first stage.
+;
+; It runs only on the title, and the title is always room 0, whose
+; rules are in bank ROOM0_RULES (1): so it is in that bank alone, after
+; the rules, and bank 4 has the room it would take (for two players).
+; ---------------------------------------------------------------
+TitleInput:
+        SUBROUTINE
+        lda SWCHB
+        and #2                  ; SELECT, active low
+        bne .selUp
+        bit SelR
+        bpl .fire               ; still held
+        lda #0
+        sta SelW
+        lda ModeR               ; one player, two, endless one, endless
+        clc                     ; two: Game 2's four (decision #93)
+        adc #$40
+        and #$C0
+        sta ModeW
+        asl                     ; ember for the endless game: bit 7 into
+        lda #0                  ; every bit
+        sbc #0
+        eor #$FF
+        sta EmberW
+        lda ChoicesR            ; the story or the endless game: not
+        and #~CH_READ & $FF     ; just reading
+        sta ChoicesW
+        jmp .fire
+.selUp:
+        lda #$80
+        sta SelW
+        lda SWCHA               ; the stick, a fresh push any way: the
+        and #$F0                ; choices (decision #90), on their top row
+        tax
+        eor #$F0
+        and MenuPrevR
+        stx MenuPrevW
+        beq .fire
+        lda #2
+        sta MenuCurW
+        lda #MENU_PAGE
+        sta StoryW
+        rts
+.fire:
+        lda INPT4
+        bmi .up
+        bit FirePrev
+        bpl .out
+        lda #0
+        sta FirePrev
+        sta RunLoW
+        sta RunHiW
+        lda ChoicesR            ; just reading: the narration, and the
+        lsr                     ; title after it
+        bcc .play
+        lda #0
+        sta PageW
+        lda #1
+        sta StoryW
+        rts
+.play:
+        ldy #$FF                ; the second player holds Alex from the
+        bit ModeR               ; start, as in Game 2; with one, nobody
+        bvc .one                ; (decision #93)
+        ldy #1
+.one:
+        sty Active2W
+        lda #0
+        sta TitleW
+        sta EmberW
+        bit ModeR
+        bmi .pick
+        lda #STORY_OPEN         ; the story: its first words, then the
+        sta StoryW              ; hold goes on (decision #88)
+        rts
+.pick:
+        lda #JOB_PICK
+        sta JobW
+.out:
+        rts
+.up:
+        lda #$80
+        sta FirePrev
+        rts
+        include "title.asm"     ; the title (decisions #92, #93): bank 1's
+        ELSE                    ; alone, as its input is
+; ---------------------------------------------------------------
+; THE GATES, in bank 4 alone: every room with a gate has its rules in
+; bank 4 (tools/genroom.py checks it), so bank 1 has the title in their
+; place (decision #93). Bank 1's copy of the rules never calls them: no
+; room of its has a switch to open a gate, or a member of the cast in
+; another room to hand over to.
+; ---------------------------------------------------------------
+
 ; GateCheck: X = the walker, or the bottom of Flicker's stack; Mine =
 ; who walks (one, or the stack). The gate is open (the caller looked).
 ; If the stick points at this room's gate, any of them is against that
@@ -3433,6 +3759,11 @@ ChangeRoom:
         lda #0
         sta AwayGW,y
 .park:
+        cpy Active2R            ; two players: the other's, left behind,
+        bne .pk                 ; is let go (decision #93)
+        lda #$FF
+        sta Active2W
+.pk:
         lda #PARK_X
         sta CharX,y
         lda #1                  ; standing, and nobody's moved it: no
@@ -3469,116 +3800,9 @@ ChangeRoom:
         lda #JOB_GATE           ; bank 0 sets the room up, this frame
         sta JobW
         ldx #$FD                ; out of every call, back to bank 0: the
-        txs                     ; stack as OverscanJobs began
-        jmp OverscanBack
-; ---------------------------------------------------------------
-; Character data for the rules. HeightTbl and BitTbl are bank 0's
-; tables again, for this bank's code.
-; ---------------------------------------------------------------
-
-HeightTbl1: .byte STELLA_H, ALEX_H, MARCUS_H, FLICKER_H
-BitTbl1:    .byte 1, 2, 4, 8
-StackHTbl:                      ; the heights of the characters in a mask
-SM      SET 0
-        REPEAT 16
-        .byte (SM&1)*STELLA_H + (SM>>1&1)*ALEX_H + (SM>>2&1)*MARCUS_H + (SM>>3&1)*FLICKER_H
-SM      SET SM + 1
-        REPEND
-WidthTbl:   .byte STELLA_W, ALEX_W, MARCUS_W, FLICKER_W
-SpeedTbl:   .byte 1, 2, 1, 1
-SpeedHalfTbl: .byte 0, 0, 1, 1
-MaxXTbl:    .byte 156-STELLA_W, 156-ALEX_W, 156-MARCUS_W, 156-FLICKER_W
-JumpHiTbl:  .byte $FD, $FE, $FD, $FD    ; Stella -2.875 (rise 21 du),
-JumpLoTbl:  .byte $20, $10, $80, $80    ; Alex -1.94 (10), Marcus -2.5
-                                        ; (16); Flicker as Marcus for now
-
-        IF {1} == 1
-        include "worldp.inc"
-        ELSE
-        include "worldp4.inc"
-        ENDIF
-
-; ---------------------------------------------------------------
-; TitleInput: the title. SELECT changes between the story and the
-; endless game; fire begins. The story carries on from the hold the
-; title was: a second more of it, then the room grows. The endless
-; game asks bank 0 for its first stage.
-; ---------------------------------------------------------------
-TitleInput:
-        SUBROUTINE
-        lda SWCHB
-        and #2                  ; SELECT, active low
-        bne .selUp
-        bit SelR
-        bpl .fire               ; still held
-        lda #0
-        sta SelW
-        lda ModeR
-        eor #$80
-        sta ModeW
-        asl                     ; ember for the endless game: bit 7 into
-        lda #0                  ; every bit
-        sbc #0
-        eor #$FF
-        sta EmberW
-        lda ChoicesR            ; the story or the endless game: not
-        and #~CH_READ & $FF     ; just reading
-        sta ChoicesW
-        jmp .fire
-.selUp:
-        lda #$80
-        sta SelW
-        lda SWCHA               ; the stick, a fresh push any way: the
-        and #$F0                ; choices (decision #90), on their top row
-        tax
-        eor #$F0
-        and MenuPrevR
-        stx MenuPrevW
-        beq .fire
-        lda #2
-        sta MenuCurW
-        lda #MENU_PAGE
-        sta StoryW
-        rts
-.fire:
-        lda INPT4
-        bmi .up
-        bit FirePrev
-        bpl .out
-        lda #0
-        sta FirePrev
-        sta RunLoW
-        sta RunHiW
-        lda ChoicesR            ; just reading: the narration, and the
-        lsr                     ; title after it
-        bcc .play
-        lda #0
-        sta PageW
-        lda #1
-        sta StoryW
-        rts
-.play:
-        lda #0
-        sta TitleW
-        sta EmberW
-        bit ModeR
-        bmi .pick
-        lda #STORY_OPEN         ; the story: its first words, then the
-        sta StoryW              ; hold goes on (decision #88)
-        rts
-.pick:
-        lda #JOB_PICK
-        sta JobW
-.out:
-        rts
-.up:
-        lda #$80
-        sta FirePrev
-        rts
-
-RulesEnd{1}:
-        IF {1} == 4
-        include "title.asm"     ; the title (decision #92): bank 4's alone
+        txs                     ; stack as OverscanJobs began (and on the
+        jmp OverscanBack        ; second player's turn bank 0 swaps the
+                                ; players back: TurnBack)
         ENDIF
 BankEnd{1}:
         ECHO "bank", [{1}]d, ":", ($FFC4 - BankEnd{1}), "bytes free"
@@ -3599,7 +3823,7 @@ Annex3:
         ds 9, $EA               ; bank 3's, never run from here
         jmp OverscanBack
 
-        IF {1} == 4             ; bank 0's DrawTramp with X = 4: the title
+        IF {1} == ROOM0_RULES   ; bank 0's DrawTramp with X = 1: the title
         jsr TitleFrame          ; is drawn here, at $FFD3, in place of a
         lda BANK0HOT            ; room, and back to bank 0's rts at $FFD9
         ENDIF
@@ -3704,6 +3928,7 @@ DrawFrame{1}:
         beq .hop
         cpx #SCREEN_DU
         bne .kloop
+.toOver:
         jmp .over
 
 .prefetch:                      ; a band's last line 1: fetch the next
@@ -3748,7 +3973,7 @@ DrawFrame{1}:
         sta GRP1
         inx                     ; (never a hop on the next du: HopAfter
         cpx #SCREEN_DU          ; keeps hops off it)
-        beq .end
+        beq .toOver
         ldy KCol                ; two loaded before the line starts, so
         lda KSky                ; that six stores each come before the
         sta WSYNC               ; ---- the new band's line 1: first pixel
@@ -3765,15 +3990,6 @@ DrawFrame{1}:
         lda #7
         sta BandLine
         jmp .line2
-.end:
-.over:                          ; the picture is done. Overscan begins
-        sta WSYNC               ; here, in this bank: the way back to
-        lda #OS_TIM             ; bank 0 is 16 cycles, and after the
-        sta TIM64T              ; busiest last line it began a line late
-        lda #2                  ; (a frame of 263 lines). The timer
-        sta VBLANK              ; first: started six stores earlier, it
-        rts                     ; can run a tick longer and still end
-                                ; mid-line (decision #64)
 
 .hop:                           ; (GRP1 is already 0: the du before
         lda Q1Pos               ; a hop is past the tenant's bottom)
@@ -3845,6 +4061,20 @@ DrawFrame{1}:
         sta GRP0
         inx
         jmp .kloop              ; (a hop never ends on the last du)
+.over:                          ; the picture is done. Overscan begins
+        sta WSYNC               ; here, in this bank: the way back to
+        lda #2                  ; bank 0 is 16 cycles, and after the
+        sta VBLANK              ; busiest last line it began a line late
+        lda #0                  ; (a frame of 263 lines). The players
+        sta GRP0                ; and PF0 cleared before the timer
+        sta GRP1                ; starts, the rest after (not in bank
+        sta PF0                 ; 0): overscan's 35 ticks begin at
+        ldx #OS_TIM             ; cycle 22 of the line and end at 58,
+        stx TIM64T              ; late enough to give the rules 16
+        sta PF1                 ; cycles more, early enough that the
+        sta PF2                 ; wait still ends mid-line. At 65 it
+        sta ENABL               ; did not (decisions #64, #93)
+        rts
 
 ; The pictures, one page so a pointer's high byte never changes. Each
 ; is a character's height plus one row, for the stretch of a jump.

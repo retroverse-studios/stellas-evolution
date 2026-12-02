@@ -4,7 +4,8 @@
 ; on the title (TitleInput); up and down choose a row, left and right
 ; change it, up from the top row is the title again, fire begins, as
 ; on the title.
-;   the game:  STORY, ENDLESS (SELECT's two), or JUST READ: every page
+;   the game:  1 PLAYER, 2 PLAYERS, ENDLESS 1, ENDLESS 2 (SELECT's
+;              four, Game 2's: decision #93), or JUST READ: every page
 ;              of the narration rising up the screen in turn (Reading,
 ;              in bank 0), then the title
 ;   the sound: on, no music (the effects and the homecoming alone),
@@ -76,19 +77,20 @@ MenuFrame:
         ldx #1
         bne .change
 .left:
-        ldx #2                  ; back one, of three
+        ldx #$FF                ; back one
 .change:
         stx Temp
         lda MenuCurR
         beq .words
         lsr
         bcs .sound
-        jsr GameNo              ; the game: one of three
-        jsr Step3
+        jsr GameNo              ; the game: one of five
+        ldy #5
+        jsr Step
         tay
         lda ChoicesR
         and #~CH_READ & $FF
-        cpy #2
+        cpy #4
         bne .notRead
         ora #CH_READ
         ldy #0                  ; just reading is the story's words
@@ -106,7 +108,8 @@ MenuFrame:
         lda ChoicesR            ; the sound: one of three
         and #CH_SOUND
         lsr
-        jsr Step3
+        ldy #3
+        jsr Step
         asl
         sta Temp
         lda ChoicesR
@@ -195,30 +198,40 @@ MenuFrame:
 .home:
         jmp StoryHome
 
-; Step3: A = 0-2, Temp = 1 or 2: A + Temp, round from 2 to 0.
-Step3:
+; Step: A = 0 to Y-1, Temp = 1 or $FF: A + Temp, round within them.
+Step:
+        SUBROUTINE
         clc
         adc Temp
-        cmp #3
+        bpl .up
+        dey                     ; back from the first: the last
+        tya
+        rts
+.up:
+        sty Temp
+        cmp Temp
         bcc .s
-        sbc #3
+        lda #0                  ; on from the last: the first
 .s:     rts
 
-; GameNo: A = the game, 0 the story, 1 the endless game, 2 just reading
+; GameNo: A = the game: Mode's top two bits (0 one player, 1 two, 2 the
+; endless game, 3 the endless game with two), or 4 just reading
 GameNo:
+        SUBROUTINE
         lda ChoicesR
         lsr
         bcc .mode
-        lda #2
+        lda #4
         rts
 .mode:
         lda ModeR
         asl
-        lda #0
         rol
+        rol
+        and #3
         rts
 
-GameMode:   .byte $00, $80
+GameMode:   .byte $00, $40, $80, $C0
 
 ; MenuBegin: fire on the choices, as fire on the title (TitleInput,
 ; in the rules banks).
@@ -237,6 +250,12 @@ MenuBegin:
         sta StoryW
         rts
 .play:
+        ldy #$FF                ; the second player holds Alex from the
+        bit ModeR               ; start, as in Game 2; with one, nobody
+        bvc .one                ; (decision #93)
+        ldy #1
+.one:
+        sty Active2W
         lda #0
         sta TitleW
         sta EmberW

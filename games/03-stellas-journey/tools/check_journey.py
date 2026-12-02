@@ -104,6 +104,18 @@ class Teller(Title):
     TELL = True                                  # the narration is played, not skipped
 
 
+def alex(t):
+    """The title's frame: where Alex's colour is on the horizon (with
+    two players he stands there)."""
+    rows = P.render(P.frame(t.r))
+    return {(x, y) for y in range(173, 192) for x, col in enumerate(rows[y]) if col == 0xCE}
+
+
+def box(pts):
+    """(left, right, top, bottom) of some (x, y), or None."""
+    return (min(x for x, _ in pts), max(x for x, _ in pts), min(y for _, y in pts), max(y for _, y in pts)) if pts else None
+
+
 def text_rows(rows):
     """A page's frame: the screen rows with its white in them, and
     every colour on it."""
@@ -153,8 +165,9 @@ def main():
     stella = [(x, y, col) for y in range(155, 192) for x, (col, s_) in enumerate(zip(rows[y], srcs[y])) if s_ == 0]
     c.that("JOURNEY beneath it, small and white and centred, and Stella standing under it",
            word == list(range(161, 171)) and white == {sym["COL_TEXT"]} and abs(min(wx) + max(wx) - 159) <= 4
-           and {y for _, y, _ in stella} == set(range(177, 189)) and {col for _, _, col in stella} == {0x38},
-           f"word rows {word[:1]}..{word[-1:]} {sorted(white)}, x {min(wx, default=0)}..{max(wx, default=0)}, "
+           and {y for _, y, _ in stella} == set(range(177, 189)) and {col for _, _, col in stella} == {0x38}
+           and (min(x for x, _, _ in stella), max(x for x, _, _ in stella)) == (66, 73) and not alex(t),
+           f"Stella x {min((x for x, _, _ in stella), default=0)}, word rows {word[:1]}..{word[-1:]} {sorted(white)}, x {min(wx, default=0)}..{max(wx, default=0)}, "
            f"Stella rows {sorted({y for _, y, _ in stella})[:1]}")
     c.that("its sky the summit's: black, a dark band behind the mark, the horizon's grey", t.sky() == {0, 2, 8},
            f"{sorted(t.sky())}")
@@ -162,15 +175,20 @@ def main():
            page("TitleData", sym["TitleDataEnd"] - 1 - sym["TitleData"]), f"${sym['TitleData']:04X}")
     t.r.step_frame(select=True)
     t.r.step_frame(select=True)
-    sky = t.sky(select=True)
-    c.that("SELECT: the endless game, and the sky is ember (held, it changes once)",
-           t.sc("ModeW") == 0x80 and sky == {ember}, f"Mode {t.sc('ModeW'):02X}, sky {sorted(sky)}")
+    c.that("SELECT: two players, and Alex stands beside Stella, as on Game 2's title (held, it changes once)",
+           t.sc("ModeW") == 0x40 and box(alex(t)) == (79, 94, 185, 188) and ember not in t.sky(),
+           f"Mode {t.sc('ModeW'):02X}, Alex {box(alex(t))}")
     t.r.step_frame()
-    t.r.step_frame(select=True)
-    t.r.step_frame()
-    c.that("SELECT again: the story", t.sc("ModeW") == 0 and ember not in t.sky(), f"Mode {t.sc('ModeW'):02X}")
-    t.r.step_frame(select=True)
-    t.r.step_frame()
+    games = []
+    for _ in range(3):
+        t.r.step_frame(select=True)
+        t.r.step_frame()
+        games.append((t.sc("ModeW"), bool(alex(t)), t.sky() == {ember}))
+    c.that("SELECT again: the endless game, the sky ember; again, with two; again, the story",
+           games == [(0x80, False, True), (0xC0, True, True), (0, False, False)], f"{games}")
+    for _ in range(2):
+        t.r.step_frame(select=True)
+        t.r.step_frame()
     lines = list(t.r.lines[3:])
     t.r.step_frame(reset=True)                       # (RESET's own frame is cut short, as a
     t.r.step_frame()                                 # power-on's is: not counted)
@@ -307,8 +325,9 @@ def main():
     c.that("and quiet, as the title is", not loud, f"volume {loud}")
     m = Teller(rom, sym)
     m.run(4)
-    m.r.step_frame(select=True)
-    m.r.step_frame()
+    for _ in range(2):
+        m.r.step_frame(select=True)
+        m.r.step_frame()
     m.r.step_frame(fire=True)
     m.r.step_frame()
     m.r.step_frame()
@@ -337,11 +356,16 @@ def main():
            k.sc("StoryW") == MENU and k.sc("MenuCurW") == 2 and rows == want and cols <= {0, COL_TEXT}
            and len(lit) == 8 * 10, f"Story {k.sc('StoryW')}, rows {rows}, {len(lit)} lit lines")
     games = []
-    for _ in range(3):
+    for _ in range(5):
         push(k, "R")
         games.append((k.sc("ModeW"), k.sc("ChoicesW") & CH["READ"], k.sc("EmberW")))
-    c.that("right steps the game: endless (an ember sky), just reading, the story",
-           games == [(0x80, 0, 0xFF), (0, CH["READ"], 0), (0, 0, 0)], f"{games}")
+    c.that("right steps the game, Game 2's four and more: two players, endless (an ember sky), endless with two, "
+           "just reading, one player",
+           games == [(0x40, 0, 0), (0x80, 0, 0xFF), (0xC0, 0, 0xFF), (0, CH["READ"], 0), (0, 0, 0)], f"{games}")
+    push(k, "L")
+    c.that("and left steps back: from one player round to just reading",
+           (k.sc("ModeW"), k.sc("ChoicesW") & CH["READ"]) == (0, CH["READ"]), f"Mode {k.sc('ModeW'):02X}")
+    push(k, "R")
     push(k, "D")
     sounds = []
     for _ in range(3):
@@ -791,6 +815,159 @@ def main():
            g.room() == 1 and g.x(STELLA) == g.x(MARCUS) - g.width[STELLA] and g.x(MARCUS) == 20,
            f"room {g.room()}, Stella x {g.x(STELLA)}, Marcus x {g.x(MARCUS)}")
     c.that("drawn right, in frames of 262 lines", not g.bad and not g.timing[1:], f"{g.bad[:2]} {g.timing[:3]}")
+
+    print("two players (decision #93)")
+    NOBODY = 0xFF
+
+    def held(g):
+        return g.r.r("Active"), g.sc("Active2W")
+
+    def press(g, **kw):
+        """A button pressed for two frames, then let go for two: the
+        players take turns a frame each, so a press, and a release, must
+        last both."""
+        g.step(**kw)
+        g.step(**kw)
+        g.step()
+        g.step()
+
+    def two_up():
+        """The story with two players, at the first frame the stick is live."""
+        g = Title(rom, sym)
+        g.run(4)
+        g.r.step_frame(select=True)
+        g.r.step_frame()
+        g.start()
+        return g
+
+    g = two_up()
+    c.that("the first player holds Stella and the second Alex, as in Game 2", held(g) == (STELLA, ALEX),
+           f"held {held(g)}")
+    x0 = [g.x(i) for i in range(4)]
+    for _ in range(20):
+        g.step(stick="L", stick2="R")
+    c.that("both sticks at once: Stella walks left, Alex right, Marcus stays",
+           g.x(STELLA) < x0[STELLA] and g.x(ALEX) > x0[ALEX] and g.x(MARCUS) == x0[MARCUS],
+           f"x {x0[:3]} -> {[g.x(i) for i in range(3)]}")
+    for _ in range(90):                              # (Alex walked off the totem: down first)
+        g.step()
+    g.step(fire2=True)
+    g.step(fire2=True)
+    rose = False
+    for _ in range(8):
+        rose = rose or g.r.r("CharVYHi", ALEX) >= 0x80
+        g.step()
+    c.that("the second's button jumps Alex, and nobody else",
+           rose and g.r.r("OnGround", STELLA) and g.r.r("OnGround", MARCUS), f"Alex rose {rose}")
+    for _ in range(90):
+        g.step()
+    took = []
+    for who in (2, 2, 2):                            # down and fire, three times, the second's
+        press(g, stick2="D", fire2=True)
+        took.append(g.sc("Active2W"))
+    c.that("the second's down and fire takes the next nobody holds: Marcus, Alex, Marcus (never Stella)",
+           took == [MARCUS, ALEX, MARCUS] and g.r.r("Active") == STELLA, f"{took}")
+    here = g.sc("HereW")
+    g.poke("HereW", here & ~(1 << ALEX))             # Alex out of the room: nobody free in view
+    press(g, stick2="D", fire2=True)
+    let_go = g.sc("Active2W")
+    xm = g.x(MARCUS)
+    for _ in range(10):
+        g.step(stick2="R")
+    still = g.x(MARCUS) == xm
+    g.poke("HereW", here)
+    press(g, stick2="D", fire2=True)
+    c.that("with nobody else free in view, down and fire lets go: the stick moves nobody, and down and fire "
+           "takes one again", let_go == NOBODY and still and g.sc("Active2W") not in (NOBODY, g.r.r("Active")),
+           f"held {let_go:02X}, then {g.sc('Active2W')}")
+    firsts = []
+    for _ in range(4):
+        press(g, stick="D", fire=True)
+        firsts.append(g.r.r("Active"))
+    c.that("the first's down and fire passes over the second's too",
+           g.sc("Active2W") not in firsts and len(set(firsts)) > 1, f"{firsts}, the second's {g.sc('Active2W')}")
+    c.that("two players: frames of 262 lines, everyone drawn right", not g.timing and not g.bad,
+           f"{g.timing[:3]} {g.bad[:2]}")
+
+    # A gate, gone through by the second player alone: the solver's route
+    # for the first gated room, on the rules alone, to the move that
+    # takes someone through; then that move again, the second's, with
+    # the first holding someone who stays behind
+    g = Game(rom, sym)
+    g.start()
+    g.fast = True
+    while g.gate_to(g.room()) == 255:
+        g.play_route(routes.get(str(g.room()), []))
+        g.next_room()
+    room = g.room()
+    for mv in routes.get(str(room), []):
+        snap = g.snap()
+        g.play(mv)
+        if g.room() != room and not mv.startswith("take"):
+            break
+        room = g.room()                              # (a hand-over to the other room)
+    g.restore(snap)
+    goer = g.r.r("Active")
+    stayer = next(ci for ci in g.cast() if ci != goer and g.is_here(ci) and not g.r.r("Fused") >> ci & 1)
+    g.slow()
+    g.step()                                         # (a whole frame first: slow() starts mid-frame)
+    g.timing.clear()
+    g.poke("ModeW", g.sc("ModeW") | 0x40)
+    g.r.w("Active", stayer)
+    g.poke("Active2W", goer)
+    what, _, arg = mv.partition(" ")
+    for _ in range(60):
+        g.step(stick2=arg[:1], fire2=what == "jump")
+        if g.room() != room:
+            break
+    g.step()
+    c.that("the second goes through a gate: still holding who went, and the first, whose character stayed "
+           "behind, lets go (decision #93)",
+           g.room() != room and g.sc("Active2W") == goer and g.r.r("Active") == NOBODY,
+           f"room {room + 1} -> {g.room() + 1}, held {held(g)}")
+    free = [ci for ci in g.cast() if g.is_here(ci) and ci != goer]
+    press(g, stick="D", fire=True)
+    c.that("and down and fire takes someone in the new room, if anyone is free there",
+           g.r.r("Active") in free if free else g.r.r("Active") == NOBODY, f"held {held(g)}, free {free}")
+    c.that("through the gate, frames of 262 lines", not g.timing, f"{g.timing[:3]}")
+
+    print(f"two players, random play: {a.frames:,} frames in the static room with all four, each way up")
+    for over in (False, True):
+        g = Game(rom, sym)
+        g.start()
+        g.fast = True
+        while not (len(g.cast()) == 4 and g.sc("PlainW") == 0xFF):
+            g.play_route(routes.get(str(g.room()), []))
+            g.next_room()
+        g.slow()
+        if over:
+            g.turn()
+        g.poke("ModeW", g.sc("ModeW") | 0x40)
+        g.poke("Active2W", ALEX)
+        g.run(2)
+        g.timing.clear()
+        m = g.r.m.margins
+        for t_ in ("VS_TIM", "VB_TIM", "OS_TIM"):
+            m[sym[t_]] = []
+        rng = random.Random(a.seed + 1)
+        sticks, holds = ["", ""], [0, 0]
+        for f in range(a.frames):
+            if g.done():
+                break
+            for k in (0, 1):
+                if holds[k] == 0:
+                    sticks[k], holds[k] = rng.choice(["", "L", "R", "L", "R", "D"]), rng.randrange(4, 40)
+                holds[k] -= 1
+            g.step(look=(f % 10 == 0 and not over), stick=sticks[0], fire=rng.random() < 0.08,
+                   stick2=sticks[1], fire2=rng.random() < 0.08)    # (turned over by a poke mid-room,
+                                                                    # Flicker draws wrong, one player or two:
+                                                                    # the test's, so the picture is looked at
+                                                                    # the right way up only, as above)
+        way = "the world turned over" if over else "the right way up"
+        c.that(f"every frame 262 lines, everyone drawn right, {way}", not g.timing and not g.bad,
+               f"{len(g.timing)} bad frames, first {g.timing[:3]}, {g.bad[:2]}")
+        print(f"  (overscan: at worst {min(m[sym['OS_TIM']], default='-')} ticks spare; vertical blank: "
+              f"{min(m[sym['VB_TIM']], default='-')})")
 
     print(f"a soak of random play, {a.frames:,} frames")
     rng = random.Random(a.seed)

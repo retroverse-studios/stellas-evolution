@@ -1110,6 +1110,10 @@ def emit_world(rs, kpath, ppath, pack=False, banks=None, rules=None):
     # the same address in every bank.
     paths = [ppath] + list(rules or [])
     group = rules_groups(rs, len(paths)) if rules else [0] * len(rs)
+    if rules:                                      # the gates' code is in the last
+        assert all(group[i] == len(paths) - 1 for i, r in enumerate(rs) if r["gate"]), \
+            "a room with a gate has its rules in bank 1, which has the title in the gates' place (decision #93)"
+        assert group[0] == 0, "room 0, the title's, has its rules in bank 1, with the title"
     gs = [{"tops": [], "bots": [], "lefts": [], "rights": [], "bands": [], "sols": [], "base": 0}
           for _ in paths]
     band_at, sol_at = [], []

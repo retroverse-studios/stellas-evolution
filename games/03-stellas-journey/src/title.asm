@@ -1,5 +1,6 @@
 ; ---------------------------------------------------------------
-; THE TITLE (decisions #28 and #92), in bank 4 after the rules. The
+; THE TITLE (decisions #28, #92 and #93), in bank 1 after the rules,
+; beside its input (TitleInput), where bank 4 has the gates. The
 ; series' mark: the big STELLA, lit in the grey ramp, with the game's
 ; word set small beneath it, and Stella standing under them, in the
 ; same five zones as Games 1 and 2, so the mark sits in the same place
@@ -17,17 +18,38 @@
 ; and 2 have it.
 ;
 ; Bank 0 calls TitleFrame in place of the room's DrawFrame while the
-; title is up (DrawTramp, with X = 4), and it keeps DrawFrame's word:
+; title is up (DrawTramp, with X = 1), and it keeps DrawFrame's word:
 ; it waits out vertical blank, draws 192 lines, and comes back with
 ; overscan begun. The room behind it is the opening's, held, and the
 ; story's first words and that held picture follow fire, as before.
 ; ---------------------------------------------------------------
 
-TITLE_X     = 66 - POS_FIX      ; where Stella stands, as on Game 2's
-TITLE_COL   = $38               ; Stella's colour (bank 0's ColTbl)
+TITLE_COL   = $38               ; Stella's colour (bank 0's ColTbl),
+TITLE_COL2  = $CE               ; and Alex's
+
+; The mark (Game 1's, by way of Game 2's), its grey ramp, and the
+; word. The lines that read them are timed to the cycle, and a read
+; across a page costs one more: they are in one page (no ERR: the first
+; pass's addresses are too big to judge; tools/check_journey.py fails
+; the build instead).
+TitleData:
+LogoPF0L:   .byte $80,$40,$40,$80,$00,$40,$80
+LogoPF1L:   .byte $CF,$22,$02,$C2,$22,$22,$C2
+LogoPF2L:   .byte $7D,$04,$04,$3C,$04,$04,$7C
+LogoPF0R:   .byte $10,$10,$10,$10,$10,$10,$F0
+LogoPF1R:   .byte $20,$20,$20,$20,$20,$20,$BE
+LogoPF2R:   .byte $0E,$11,$11,$1F,$11,$11,$11
+LogoColr:   .byte $08,$0A,$0C,$0E,$0C,$0A,$08
+        include "titleword.inc"
+TitleDataEnd:
+        IF >TitleData != >(TitleDataEnd - 1)
+          ECHO "the title's tables cross a page"
+        ENDIF
 
 TitleFrame:
         SUBROUTINE
+        lda #5                  ; Alex is double-width, as in play
+        sta NUSIZ1
         lda #0                  ; (bank 0 cleared the players and the
         sta CTRLPF              ; playfield after the last frame.) The
         sta NUSIZ0              ; mark is drawn both halves, not mirrored
@@ -47,8 +69,10 @@ TitleFrame:
         lda #0
         sta WSYNC               ; line 0
         sta VBLANK
-        sta WSYNC               ; line 1: Stella's place, as SetHorizPos
-        lda #TITLE_X
+        ldx #1
+.pos:
+        sta WSYNC               ; lines 1 and 2: Alex's place, then
+        lda TitleXs,x           ; Stella's, as SetHorizPos
         sec
 .div:
         sbc #15
@@ -61,13 +85,15 @@ TitleFrame:
         asl
         asl
         asl
-        sta HMP0
-        sta RESP0
-        sta WSYNC               ; line 2
+        sta HMP0,x
+        sta RESP0,x
+        dex
+        bpl .pos
+        sta WSYNC               ; line 3
         sta HMOVE
-        ldx #30                 ; (193 lines in all, as the rooms draw:
+        ldx #29                 ; (193 lines in all, as the rooms draw:
 .top:                           ; the sky's first line is a 41st)
-        sta WSYNC               ; lines 3 to 32
+        sta WSYNC               ; lines 4 to 32
         sta HMCLR
         dex
         bne .top
@@ -140,6 +166,11 @@ TitleFrame:
         lda TitleSky+2,y        ; the horizon
         sta WSYNC               ; line 154
         sta COLUBK
+        bit ModeR               ; Alex: his colour with two players, and
+        bvc .one                ; with one the horizon's, where he would
+        lda #TITLE_COL2         ; stand unseen
+.one:
+        sta COLUP1
         lda #COL_TEXT
         sta COLUPF
         ldx #6
@@ -169,12 +200,16 @@ TitleFrame:
         inx
         cpx #12
         bne .word
-        ; --- Stella, standing on the horizon: 20 lines
+        ; --- Stella, standing on the horizon: 20 lines. And Alex beside
+        ; her with two players (decision #93), as Game 2's title has the
+        ; count: who is playing, drawn
         ldx #0
 .stand:
         sta WSYNC               ; lines 173 to 192
         lda TitleG0,x
         sta GRP0
+        lda TitleG1,x
+        sta GRP1
         inx
         cpx #20
         bne .stand
@@ -189,25 +224,17 @@ TitleFrame:
 ; endless game's, ember
 TitleSky:   .byte $00, $02, $08, EMBER, EMBER, EMBER
 
-; Stella, as Game 2's title has her: eyes open, looking right
+; Stella, as Game 2's title has her: eyes open, looking right; and
+; Alex, flat, looking left, feet on her line (his last four rows are
+; her first four, all blank)
+TitleG1:    .byte 0,0,0,0,0,0,0,0,0,0,0,0
+            .byte $FF,EYES_L,$FF,$FF
 TitleG0:    .byte 0,0,0,0,$FF,EYES_R,$FF,$FF,$FF,$FF,$FF,$FF
             .byte $FF,$FF,$FF,$FF,0,0,0,0
 
-; The mark (Game 1's, by way of Game 2's), its grey ramp, and the
-; word. The lines that read them are timed to the cycle, and a read
-; across a page costs one more: they are in one page (no ERR: the first
-; pass's addresses are too big to judge; tools/check_journey.py fails
-; the build instead).
-TitleData:
-LogoPF0L:   .byte $80,$40,$40,$80,$00,$40,$80
-LogoPF1L:   .byte $CF,$22,$02,$C2,$22,$22,$C2
-LogoPF2L:   .byte $7D,$04,$04,$3C,$04,$04,$7C
-LogoPF0R:   .byte $10,$10,$10,$10,$10,$10,$F0
-LogoPF1R:   .byte $20,$20,$20,$20,$20,$20,$BE
-LogoPF2R:   .byte $0E,$11,$11,$1F,$11,$11,$11
-LogoColr:   .byte $08,$0A,$0C,$0E,$0C,$0A,$08
-        include "titleword.inc"
-TitleDataEnd:
-        IF >TitleData != >(TitleDataEnd - 1)
-          ECHO "the title's tables cross a page"
-        ENDIF
+; Where they stand, as on Game 2's title: Stella's left edge at 66 and
+; Alex twelve pixels on (79: a double-width player is drawn a pixel
+; further right). Less 15: three pixels a cycle for the cycles this
+; loop spends before its RESP0 beyond a plain one's, and for the
+; player drawn right of its x (POS_FIX). Measured: tools/check_journey.py
+TitleXs:    .byte 66 - 15, 78 - 15

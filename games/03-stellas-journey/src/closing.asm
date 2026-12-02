@@ -213,7 +213,11 @@ SliverCol:  .byte $AA, $A8, $A8, $A6, $A6, $A4, $A4, $A2
 ; The static's specks, in one page: a page-crossing Noise,y costs a
 ; cycle and would push the stores off their pixels. (No ERR: the first
 ; pass's addresses are too big to judge; tools/check_journey.py fails
-; the build instead.)
+; the build instead.) If the page would end inside it, it starts on
+; the next.
+        IF >* != >(* + 29 + 63 + 22)
+        ALIGN 256
+        ENDIF
 Noise:
         ; 64 rows, then the first 51 again
         .byte $20,$01,$08,$04,$00,$00,$00,$00,$00,$00,$00,$00,$40,$00,$04,$00
