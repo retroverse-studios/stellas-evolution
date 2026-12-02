@@ -5632,3 +5632,41 @@ every line.
   captured, so what it draws has not been looked at yet.
 - **Not yet on the Harmony.**
 
+## 101. Game 4 Starts at 32K CDFJ, and Moves to CDFJ+ Only if It Must
+
+**Status:** DECIDED (2026-12-02).
+
+**Why CDFJ first.** The play pages' emulator, 6502.ts 1.1.4, already
+runs CDFJ at 32K, ARM included (checked in its source and in our
+bundle, `site/player/worker.js`: the signature's version byte `J`). It
+does not know CDFJ+, which is why #100's test ROM was refused. So a 32K
+CDFJ Game 4 plays in Stella, on the Harmony and on its own play page,
+with nothing new to build. It also fits the series: Game 3 is 32K, and
+Game 4 is the same size with a second mind beside the console's.
+
+**The budget.** 32K holds the 2K driver, the 6502's kernels, the ARM
+code, about twelve rooms, the narration and the sound. Keep a running
+table of each, as Game 3's README does for its banks, from the first
+room on. The ARM can unpack what the 6502 never could, so rooms and
+text can be stored packed.
+
+**When to move to CDFJ+.** Only when a measured budget shows 32K cannot
+hold the game as designed, after packing; not for convenience. Then,
+in this order, to keep browser play:
+
+1. **Add CDFJ+ to 6502.ts.** It is open source (MIT) and already has
+   CDFJ's streams, fast fetch and ARM emulation; CDFJ+ is a larger ROM
+   and different offsets. Build it into `site/player` and offer it
+   upstream.
+2. **Stella compiled to WebAssembly** (its libretro core), if the first
+   proves harder than it looks. A much larger download.
+3. **No play page:** the download, and Stella or a Harmony.
+
+**Testing, whichever format:** Stella day to day; the Harmony as the
+final word, since neither emulator promises the ARM's real speed.
+
+**Needed first.** The official CDFJ framework (SpiceWare's driver and
+template, with its terms), attached to the CDFJ tutorial on AtariAge,
+which refuses automated downloads: the author downloads it. #100's
+CDFJ+ test stays as it is, for the Stella and Harmony checks.
+
