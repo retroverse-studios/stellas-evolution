@@ -32,7 +32,7 @@ the player lets go and the four finish it themselves (#99).
   memory, Alex alone, the echoes, between frames, letting go, aware.
 - **Down is no longer fixed** (#103). Four kinds of gravity change,
   mixed through the acts: sideways, split (some fall up), on a clock,
-  and water. No second half turned over. Rooms tall, wide or both,
+  and water. No second half turned over. Rooms tall (not wide, #108),
   reused turned or flipped; some with two or more homes; ice.
 - **Music in tune, more narration** (#103): CDFJ's three digital voices,
   and text the ARM unpacks.
@@ -109,7 +109,10 @@ Each is a small test ROM, built and checked by `make`.
    210 shuffled frames; eyes close for a frame when no sprite is free.*
 2. **A wide room** (#103): space off to the left and right, the
    playfield moving in 4-pixel steps, the characters smoothly. Dropped
-   if it doesn't feel right.
+   if it doesn't feel right. *Measured 2026-12-02 and dropped, decision
+   #108: a scrolled room needs six playfield writes every line and
+   leaves the characters no room. Rooms stay mirrored and join edge to
+   edge, under one sky.*
 3. **The rules on the ARM.** Game 3's walking, jumping, landing,
    bodies blocking and stacks, in C, with gravity a direction from the
    start (#103), checked against Game 3's own traces. It settles
@@ -119,7 +122,7 @@ Each is a small test ROM, built and checked by `make`.
    time, measured on the Harmony.
 6. **Music and words:** three voices in tune, and narration unpacked
    by the ARM.
-7. **Packed rooms**, turned and flipped, and Games 1 to 3's rooms as
+7. **Packed rooms**, flipped (not turned, #108), and Games 1 to 3's rooms as
    memories (#104); the budget table starts.
 
 ## The budget

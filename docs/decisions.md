@@ -6028,3 +6028,53 @@ The shuffled run now goes through a whole day (the clock at 16 times),
 and every character is still exact in every frame. Two more: the top
 band, sampled through a day, passes through day, dusk, black and dawn;
 and it never jumps more than two brightness steps between samples.
+
+## 108. Game 4, Prototype 2: No Wide Rooms
+
+**Status:** DECIDED (2026-12-02). Prototype 2 measured, and dropped, as
+the author allowed (#103: "if the wide room prototype fails, happy to
+drop it").
+
+**The question.** Can a room wider than the screen scroll sideways
+under the four, as #103 hoped?
+
+**The measurement.** A test build of prototype 1 drew a room twice the
+screen's width behind the shuffled four: walls and platforms of
+playfield, scrolling a block every 8 frames. A scrolled view is
+different on its left and right halves, so every line needs six
+playfield writes, and a line has room for about six writes in all
+(#105: 8 cycles each, between cycles 26 and 70). Characters on the line
+need their colour changes too. Result, in 210 shuffled frames:
+characters drawn wrong in 172; 1,657 writes late; the streams 3,751
+bytes of 3,900; the ARM up to 360,000 instructions in a call.
+
+**Decided.**
+
+- **No sideways scrolling.** Rooms are mirrored, as in Game 3 (#20,
+  #65): the playfield's right half is its left half reflected, and costs
+  writes only where a row changes.
+- **Some asymmetry is cheap.** In the mirrored mode the playfield's
+  middle register, PF1 (32 px on each side), can still differ left and
+  right for two writes a line where it does. Rooms may use it where it
+  helps a puzzle; the planner places those writes first, after the
+  characters' colour changes.
+- **The feeling of space off to the side** comes the way *Adventure*
+  and Game 3 made it: rooms joined edge to edge, the same way every
+  time, and the world kept as it was left. In Game 4 the sky helps: the
+  clock and the clouds run on across rooms (#107), so stepping into the
+  next room is stepping along under the same sky.
+- **Tall rooms** stay: scrolling up and down costs nothing (#61).
+- **Rooms reused turned (#103) narrows to flipped.** A tall room on its
+  side is a wide room, and a mirrored room on its side is no longer
+  mirrored, so rooms are not turned. Flipped top to bottom they stay
+  mirrored and tall, as Games 1 to 3 flipped theirs. Sideways gravity is
+  unaffected: down can still point at a wall.
+- **Rooms of every shape** (the author, 2026-12-02): tall rooms that
+  scroll up and down; screen-size rooms, a tall room one screen high;
+  flipped rooms; sideways rooms, best one screen so the whole of them is
+  in view; and split rooms. Mixed through the acts for variety.
+- **A sideways room's ceiling mirrors its floor.** Down at the left wall
+  makes the right wall the ceiling, and mirroring makes them the same
+  shape, except PF1, which may differ. It suits split gravity: those
+  falling left and those falling right stand on the same ground. Puzzles
+  are built around it, as Game 3's were around its mirrored rooms.

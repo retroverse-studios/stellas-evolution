@@ -538,6 +538,8 @@ static void tabulate(void)
 
 // ---------------------------------------------------------------- the lines
 
+#define PF_PRI 6                // stars: if there's time
+
 enum { K_RESP, K_HMP, K_HMCLEAR, K_COLOUR, K_GRP, K_NUSIZ, K_ENAM, K_CLOUD, K_PF0, K_PF1, K_PF2 };
 
 struct ev
@@ -826,17 +828,17 @@ static void draw_lines(int from, int to)
             // left's can't be placed, the right still must be)
             int l1 = v[1] != pf[1], l2 = v[2] != pf[2];
             if (l1)
-                ev_add(FRAG(PF1), v[1], 26, 28, 6, K_PF1, 0);
+                ev_add(FRAG(PF1), v[1], 26, 28, PF_PRI, K_PF1, 0);
             if (l2)
-                ev_add(FRAG(PF2), v[2], 26, 38, 6, K_PF2, 0);
+                ev_add(FRAG(PF2), v[2], 26, 38, PF_PRI, K_PF2, 0);
             if (v[3] != pf[0])
-                ev_add(FRAG(PF0), v[3], 28, 49, 6, K_PF0, 0);
+                ev_add(FRAG(PF0), v[3], 28, 49, PF_PRI, K_PF0, 0);
             if (l1 || v[4] != v[1])
-                ev_add(FRAG(PF1), v[4], 39, 54, 6, K_PF1, 0);
+                ev_add(FRAG(PF1), v[4], 39, 54, PF_PRI, K_PF1, 0);
             if (l2 || v[5] != v[2])
-                ev_add(FRAG(PF2), v[5], 50, 65, 6, K_PF2, 0);
+                ev_add(FRAG(PF2), v[5], 50, 65, PF_PRI, K_PF2, 0);
             if (n0 != v[3] || v[3] != pf[0])
-                ev_add(FRAG(PF0), n0, 55, 70, 6, K_PF0, 0);
+                ev_add(FRAG(PF0), n0, 55, 70, PF_PRI, K_PF0, 0);
         }
 
         // place by priority, the narrowest window first within one (the
