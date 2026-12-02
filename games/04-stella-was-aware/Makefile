@@ -7,7 +7,7 @@
 
 ROMS := proto0 cal proto1
 
-all: check-proto0 check-cal check-proto1
+all: check-proto0 check-cal check-proto1 check-rules
 
 $(ROMS): %: build/%.bin
 
@@ -27,7 +27,12 @@ check-cal: build/cal.bin
 check-proto1: build/proto1.bin
 	python3 tools/check_proto1.py build/proto1.bin build/proto1.sym
 
+# the rules of movement, Game 3's ported to C (src/arm/rules.c): played
+# against Game 3's ROM frame by frame, and compiled for the ARM
+check-rules:
+	python3 tools/check_rules.py
+
 clean:
 	rm -f build/proto* build/cal*
 
-.PHONY: all clean $(ROMS) $(addprefix check-,$(ROMS))
+.PHONY: all clean check-rules $(ROMS) $(addprefix check-,$(ROMS))
