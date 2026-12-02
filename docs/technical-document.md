@@ -44,9 +44,12 @@ The Atari 2600 (VCS) presents several significant technical constraints that sha
 
 For the fourth version, an ARM coprocessor provides enhanced capabilities:
 
-- **Processing**: Modern ARM processor (typically 400+ MHz)
-- **Memory**: Several MB of RAM available
-- **Interface**: Custom interface to the Atari 2600 TIA chip
+- **Processing**: an ARM7 processor at 70 MHz on the standard Harmony/Melody board
+  (decision #99; to confirm against the board's documentation)
+- **Memory**: 32 KB of flash for the game and 8 KB of RAM on that board; larger
+  boards exist for the bigger CDFJ+ format
+- **Interface**: the 6507 still feeds the TIA every line. The ARM runs the game
+  between frames and fills data streams the 6507 reads with fast fetches (CDFJ)
 - **Capabilities**: Allows pre-computing graphics and game logic
 - **Limitations**: Still must output through the TIA's display capabilities
 
@@ -103,7 +106,8 @@ Each version must carefully utilize the same 128 bytes of RAM, with increasing s
 #### "Stella Was Aware" (ARM)
 For the ARM version, we still respect the Atari's 128 bytes of RAM while using the ARM's memory for pre-processing:
 
-- ARM memory: Several MB for game logic, physics, etc.
+- ARM memory: about 8 KB of RAM on the standard board, for game logic, physics,
+  the companions' solver and the display data
 - Atari RAM: Used primarily as an interface buffer between ARM and TIA
 
 ### 2.2 ROM Organization

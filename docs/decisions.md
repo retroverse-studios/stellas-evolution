@@ -5481,3 +5481,110 @@ line names SELECT's restart.
 Not done, as for rc2: a hand check on hardware or by a second person,
 and no git tag or GitHub release (Game 2 has had neither).
 
+## 99. Game 4: They Learn to Move Themselves
+
+**Status:** DECIDED (2026-12-02). The ending of Game 4, and of the
+series. Games 1 to 3 are feature complete and with playtesters; Game 4
+begins.
+
+### The question
+
+The brief ends on transcendence: the shapes learn they are in a game,
+find Flicker among the echoes, and go on "in the minds of those who
+played their game". The author asked what that means in play: do the
+characters gain intelligence, or are they absorbed?
+
+**Options:**
+- A) **The brief as written.** Awareness is told, not played; nothing
+  changes in how the game works.
+- B) **Absorbed, or merged into one.** Against the series: four games
+  argued that each different shape matters (#18, #30, #33), and a merge
+  undoes it. Whatever *Thomas Was Alone* does, ours comes from our own
+  threads (#6).
+- C) **They learn to move themselves.**
+
+**Decided: C.** In every game so far nobody moved unless the player
+held them: Game 3 even says so in its rules (#64, "nobody held moves
+every other frame"). In Game 4 the ones nobody holds begin to help,
+then to choose, and in the last room the player lets go of the stick
+and the four finish it alone. Their eyes turn to the player (#23), the
+lament resolves (#89), and the brief's last line closes the series.
+
+### Why it fits
+
+- **It is the series' own thread.** The awakening has been told in the
+  eyes (#23), the menu's thoughts (#90) and the narration. Moving on
+  their own is the last step, and the player sees it rather than reads
+  it.
+- **The proof rig becomes the story.** Every room in the series was
+  proved by a solver (#14, #32, #70). On the ARM that solver can run in
+  the cartridge, as the companions' minds. The tool that made the games
+  honest becomes what the characters think with.
+- **Flicker, transformed, not restored (#11).** Flicker blinked because
+  the console could not draw four bodies every frame (#29). On the ARM
+  it can be drawn steady: found between frames, and no longer blinking.
+- **The ARM is the point.** The author felt an ARM cartridge was
+  cheating when the console only drew what it was told. In this story
+  that is what happens: a second mind arrives beside the 1977 one. The
+  manual says plainly what the ARM does, as every manual has said what
+  its cartridge is.
+
+### What it means in play
+
+- **A new verb, growing into the ending.** A character you let go
+  repeats the last thing you did with them. Puzzles build on it (one
+  player doing the work of two) until, in the last act, the companions
+  work out what is needed themselves.
+- **The last room plays itself** once the player lets go. The stick
+  still works; letting go hands it over. Its route must be one the
+  solver finds within the ARM's time.
+- **The series' shape stays:** the story, the world turned over, the
+  endless game on its shrinking clock, the score, SELECT's story
+  restart (#97), RESET keeping the choices, two players, the choices
+  with full settings (#22; the menu's thought, ALL OF IT CAN BE SET
+  NOW. EVEN THE QUIET., #90).
+- **Rooms:** about twelve, in seven acts (creative-brief.md): colour,
+  memory (the earlier games' rooms, remembered in colour, #90's parked
+  idea), Alex alone, the echoes, between frames, letting go, aware.
+
+### Corrections to the brief
+
+- "The 16K world" is 32K now (#84).
+- "5+ characters": four playable, series-wide (#30). The echoes are
+  scenery.
+- "15-20 levels": about twelve, as the others have 10 or 11.
+- The technical document's ARM (400+ MHz, several MB) was wrong. The
+  standard Harmony/Melody board has an ARM7 at 70 MHz, 32 KB of flash
+  and 8 KB of RAM (from memory; to confirm against the board's
+  documentation). Bigger boards exist for the CDFJ+ format.
+
+### How it will be tested
+
+- **The author's Harmony cartridge** is the final word: copy the ROM to
+  its SD card.
+- **Stella 7.0** (installed) runs the Harmony's formats, DPC+ and
+  CDF/CDFJ/CDFJ+, with "partial emulation of the ARM processor" (its
+  documentation). It does not promise the ARM's timing, so a game that
+  runs in Stella may still run too long on the cartridge: the Harmony
+  checks that.
+- **The browser player** (6502.ts 1.1.4, `site/player`) emulates the
+  ARM for CDF versions 0 and 1, at 32K only. Whether it runs CDFJ is
+  untested. If a first 32K test cartridge runs there, Game 4 keeps a
+  play page like the others; if not, the page offers the download and
+  says to use Stella or a Harmony.
+- **The harness:** the series' Python model of the console (`vcs.py`)
+  has no ARM. Either it learns enough of one to run the game's ARM code,
+  or the game's C logic is also compiled for the computer and checked
+  there, with the 6502 side checked in the model. To decide with the
+  first prototype.
+
+### Open
+
+- The cartridge format: CDFJ (32K, the format most ARM homebrews use)
+  or CDFJ+ (bigger). The browser test decides part of it.
+- What home becomes when everything has colour (#31).
+- Four players, and paddles, parked for Game 4 (#65).
+- An endless game whose rooms the cartridge invents and proves itself,
+  rejected for 4K (#13): possible on the ARM, if the solver fits.
+- Contacting Bithell Games before production (#6).
+

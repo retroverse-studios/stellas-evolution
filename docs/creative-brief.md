@@ -166,7 +166,7 @@ The philosophical depth of the narrative evolves with each installment:
 - Meta-awareness of being in a game
 - Kinship with the works and worlds that inspired their own
 - Grief, memory, and what persists
-- Transcending limitations
+- Learning to move without being held: the end of the series (decision #99)
 
 > **Note on the homage:** This game is a *spiritual* homage, not a literal crossover
 > (see decisions.md #6). The trio never meets named characters from another game.
@@ -174,30 +174,51 @@ The philosophical depth of the narrative evolves with each installment:
 > their world, which they can observe and learn from but never touch. All echo
 > characters are original designs with original names.
 
-**Story Beats**:
-1. **Transformation**: The world becomes dramatically more fluid and dynamic — the structures glimpsed at the edge of the 16K world are now legible
-2. **Realization**: The trio begins to understand they exist within a game
-3. **Resistance**: Alex rejects the revelation — he refuses to be "someone's homage" — and strikes out alone
-4. **Echoes**: They discover traces of the world that inspired theirs — silhouettes of other shapes they can observe but never touch
-5. **Reconciliation**: Watching a flat echo move exactly as he does, Alex makes peace with what they are
-6. **Return**: In the space between frames, where the echoes live, they find a familiar blinking circle — Flicker persists
-7. **Transcendence**: They grasp that their existence continues beyond the game itself
+**The ending (decision #99): they learn to move themselves.** In every game so far
+nobody moved unless the player held them. In this one, the ones nobody holds begin
+to help, then to choose, and in the last room the player lets go and the four
+finish it on their own. Their eyes turn to the player, the lament resolves, and the
+series ends on the brief's last line. Nobody is absorbed or merged: four games
+argued that each different shape matters, and the ending keeps all four.
 
-**Key Narrative Moments**:
+**Story Beats** (in acts, about twelve rooms):
+1. **Colour**: The door Flicker held open at the end of "Stella's Journey" opens onto
+   colour. The world is fluid and alive, the first colour that belongs to the world
+   and not to one of them.
+2. **Memory**: The shapes of light at the edges of the 32K world are legible now.
+   They are the rooms of the earlier games, remembered in colour. Stella reads them
+   and understands they are in a game.
+3. **Resistance**: Alex rejects the revelation — he refuses to be "someone's homage" —
+   and goes on alone, through rooms only he can cross.
+4. **Echoes**: Traces of the world that inspired theirs — silhouettes they can observe
+   but never touch. Watching a flat echo move exactly as he does, Alex makes peace.
+5. **Between frames**: In the space between frames, where the echoes live, they find
+   Flicker. It no longer blinks: the world can hold it now. Transformed, not restored.
+6. **Letting go**: The ones nobody holds start to help. First they repeat what they
+   were last shown; then they work out what is needed for themselves.
+7. **Aware**: The last room is played by the four alone. The player is asked to let
+   go of the stick, and they find the way. Then they look out.
+
+**Key Narrative Moments** (drafts, for the author to rewrite):
 - **Opening**: "Something had fundamentally changed. The world was... different. More fluid. More alive."
 - **Discovery**: "Stella found the code. 'We're in a game,' she realized. 'An homage. Someone made us out of love for something that came before.'"
 - **Resistance**: "'No,' said Alex. 'I'm not a tribute. I'm not somebody's memory of something better.' And for the first time since the world was small, he went on alone."
 - **The echoes**: "And then they saw them - faint silhouettes of other shapes, from another world entirely. Not visitors. Echoes. The shapes their world was made to honor."
-- **Connection**: "Different shapes from different worlds. They could never touch, never speak. Yet watching the echoes move, Stella understood them perfectly."
 - **Reconciliation**: "Alex watched a flat echo glide beneath a barrier, just as he would. Just as he always had. 'We're the same, it and I,' he admitted. 'Just born into different constraints.' It didn't feel like defeat. It felt, strangely, like family."
-- **Flicker's return**: "And in the space between frames, where the echoes lived, something blinked. There, and not-there, and there again. 'You held the way open,' Stella whispered. 'It never closed.'"
+- **Flicker's return**: "And in the space between frames, where the echoes lived, something waited. There, and still there. 'You held the way open,' Stella whispered. 'It never closed.'"
+- **Letting go**: "Marcus did it again, the way Stella had shown him. Nobody had asked him twice."
+- **The question**: "'Who moves us?' Alex asked. Stella looked up, past the edge of everything. 'Someone who always waited for us,' she said."
+- **The last room**: "'You can let go now,' Stella said. 'We know the way.'"
 - **Conclusion**: "The boundaries between worlds were thinner than they realized. Their existence transcended their constraints, continuing in the minds of those who played their game."
 
 **Implementation**:
 - Full narrative with character dialogue
-- Visual effects that suggest awareness of the game medium
-- Complex level designs that echo the series' own history and its inspirations
-- Direct narrative addressing of the meta-context
+- Full colour: every object and the background can change colour on every line
+- Rooms of the earlier games, remembered in colour, as levels
+- Companions that act on their own, driven by the solver that proved every room
+  in the series (decisions #32, #99), running on the cartridge's ARM
+- A last room the cartridge plays itself once the player lets go
+- Direct narrative addressing of the meta-context, and the eyes looking out (#23)
 
 ## Thematic Elements
 
