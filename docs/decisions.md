@@ -5723,3 +5723,308 @@ Everything else is written for this game: the 6507's equates
 | ARM code and data ($0800-$6FFF) | 628 bytes | 25,996 bytes |
 | The 6507's bank 6 | 201 bytes | 3,895 bytes |
 | Display data (4K) | 966 bytes | 3,130 bytes |
+
+## 103. Down Is No Longer Fixed
+
+**Status:** DECIDED (2026-12-02).
+
+### The question
+
+Games 1 to 3 share a pattern: the rooms with normal gravity, then the
+world turned over for a second half. The author asked to break it for
+the finale: mix everything, rooms tall and wide, gravity that changes,
+the world more alive, to feel like *Thomas Was Alone* within the
+Atari's screen.
+
+### Decided
+
+**Gravity is part of the world, not a half of the game.** Four kinds,
+mixed through the seven acts of about twelve rooms:
+
+1. **Sideways:** standing on a wall. Characters keep their shapes (Stella
+   stays tall); only which way is down changes.
+2. **Split:** some fall down and some fall up in the same room. Their
+   eyes look towards their own down (#23), so the player can see who
+   falls which way.
+3. **On a clock:** down turns over after a while, with a flash first.
+4. **Water:** a place where down points up; you float to its surface.
+
+The flip of Games 1 to 3 becomes one thing the world does, not a
+second half.
+
+- **Rooms tall, wide, or both.** Wide means a feeling of space off to
+  the left and right, not necessarily twice the screen. The playfield
+  moves sideways in 4-pixel steps, so wide rooms get their own
+  prototype, and are dropped if it fails.
+- **Rooms reused turned or flipped.** A tall room on its side is a wide
+  room with sideways gravity. The characters don't turn with it, so it
+  is a new puzzle, and the solver proves each version.
+- **Some rooms have two or more homes.**
+- **The endless game:** a random room, in a random orientation, with a
+  random gravity, on its clock, each proved before it is played (#99's
+  open point).
+- **Ice** (from the author's snow): slippery floors. Falling snow only
+  if the drawing has objects to spare, which prototype 1 decides.
+- **The homage stance (#6):** gravity belongs to places and time, never
+  to one character who always falls up, so the idea stays ours.
+
+### Music and narration
+
+- **Music in tune.** The TIA alone has two voices whose pitches are
+  out of tune. CDFJ adds three voices of digital music with true
+  pitches and their own waveforms, mixed by the ARM; 6502.ts plays them
+  too (checked in its source). The cost: the 6507 writes the volume
+  register from the music on every line. The lament that has been
+  unresolved since Game 1 (#89) can resolve in tune: like Flicker, the
+  world can hold it now.
+- **More narration.** 26K, with the ARM unpacking packed text, holds
+  far more words than Games 1 to 3 had, drawn in colour.
+
+Both get a prototype after the drawing and the rules.
+
+## 104. The Sky Wakes Up, and the Rooms Remember
+
+**Status:** DECIDED (2026-12-02), the author's ideas, to prove in the
+prototypes.
+
+### The background shows the awakening
+
+*Changed by #106: the author tried the gradient in Stella and preferred
+the bands. The sky stays banded and the time of day moves on instead:
+day with clouds, dusk, night with stars. What follows is the first
+plan, kept for the record.*
+
+The ARM can set the background's colour on every line, so the sky
+becomes a measure of how aware the four are:
+
+1. **Bands**, the stepped colours of Games 1 to 3, at the start.
+2. **True gradients**, as they understand more: the TIA has 8
+   brightnesses per hue, and alternate lines between two of them make
+   the steps finer.
+3. **Speckles**, as they begin to move by themselves: points of colour
+   drawn with the playfield, slow and drifting. Never fast or
+   high-contrast, for players sensitive to flicker (the concern parked
+   with Game 3's static).
+
+Where walls and speckles share a line they share the playfield's
+colour, so speckles keep to open sky. Prototype 1 draws all three
+behind the four characters.
+
+### Memories
+
+The rooms of Games 1 to 3 are small: all of Game 1 is 4K. Their room
+data, packed and unpacked by the ARM, can return as memories: glimpsed
+in the act called Memory, drawn first as they were (one colour, the
+old bands) and then washed into colour. The closing montage moves
+through them in order, one alone, then together, the tall rooms, Game
+4's colour, into the last room the four play themselves. A dozen
+remembered rooms is an estimate of 1 to 3K packed, to measure in
+prototype 7. The montage is paced, not flashed, for the same players.
+The rooms come from the earlier games' own sources at build time, so
+they are the real rooms, not copies drawn again.
+
+## 105. Game 4, Prototype 1: Four Steady Bodies, and the Event Kernel
+
+**Status:** DONE (2026-12-02). The prototype the kickoff called the
+riskiest: `games/04-stella-was-aware/src/proto1.asm` and
+`src/arm/proto1.c`, built and checked by `make` in that folder.
+
+**Question.** Can Stella, Alex, Marcus and Flicker stand level on one
+floor, each its own colour, each with eyes, none blinking? Game 3 could
+not: two sprites, and characters at the same height took turns (#61).
+
+**Answer: yes.** In 210 shuffled frames (everyone moving at random,
+every overlap of heights), every character is drawn pixel for pixel as
+the ARM meant it, on every frame, and every frame is 262 lines.
+
+![The three skies](../games/04-stella-was-aware/art/proto1-skies.png)
+
+### How
+
+The TIA has two sprites and two missiles; each missile shares its
+sprite's colour register.
+
+- **Alex** (16 px) and **Flicker** (rounded) take a sprite each, on
+  every line they are on.
+- **Stella** and **Marcus** are plain 8 px blocks: a missile each, all
+  frame.
+- **Their eyes** need a sprite. For their two eye lines the ARM moves a
+  free sprite to them: a strobe two lines before (or one, if that is
+  all the room there is), HMOVE for the last pixels, then their eye row.
+  If no sprite is free that frame, their eyes close: a blink, not a
+  flicker. It happened twice in 210 shuffled frames.
+- **Two characters on one colour register** on the same line: the
+  colour changes mid-line, between them. Stella pairs with Alex's
+  register or Flicker's, whichever leaves fewer lines where the pair
+  touch.
+
+### The event kernel
+
+Every line is a list of writes the ARM chose, timed to the cycle
+(`src/kernel.asm`, `src/arm/kernel.h`). A line starts with HMOVE and
+three colours, then runs fragments of "wait, then write one byte to one
+register", chained by CDFJ's fast jump: `JMP FASTJMP1` takes its target
+from a stream, `LDA #DS0DATA` its byte from another. The ARM plans each
+line: strobes first, then colour changes (the narrowest windows), then
+each object's next picture, written once the beam has passed it.
+
+`tools/calibrate.py` measures where writes land, and fails if it moves:
+a colour write finishing at cycle s changes pixels from 3s - 68; a
+sprite strobed at s is drawn from 3s - 63, a missile from 3s - 64. The
+TIA's documented timing, to the pixel.
+
+### Found on the way
+
+1. **Alex drawn a pixel right.** The TIA draws a stretched sprite one
+   pixel late, as Game 3 found (#67). Double-width sprites are aimed one
+   left.
+2. **A write for the next line must wait for the object to pass,** even
+   on a line it doesn't draw: written before it, it draws that line too.
+   Marcus's eyes showed on one line of two until this was fixed.
+3. **A late strobe leaves no room after it.** A sprite moved far right
+   is strobed late in its line; its new picture and size wouldn't fit
+   after. Now a move takes two lines when they are free.
+4. **The sky took Marcus's colour.** The gradient's top step was $84,
+   his exactly, and he vanished into it. The sky now never takes a
+   character's colour, and the checks say so (Game 3's rule, #27).
+5. **The ARM's time.** The first version ran about 205,000 Thumb
+   instructions a frame, planning all 192 lines alike. Most lines have
+   nothing on them: a table of busy lines and a fast path for the rest
+   brought it to about 62,000 (69,500 at worst). The checks count them
+   (`tools/run.mjs --arm-count`) and fail above 90,000. Vertical blank
+   on the Harmony should hold roughly 80,000 to 100,000: an estimate,
+   to confirm on the cartridge. If it is tight, the rules move to
+   overscan, which is idle.
+6. **GCC's `-O2` upset the emulators' ARM cores.** Its Thumb prologues
+   carry r11 in LR, legal on the chip, but 6502.ts's ARM core warns
+   about it on every call, and Stella's may refuse it. The build keeps
+   r8 to r11 out of use, and `tools/run.mjs` fails on any such warning.
+
+### The sky (#104, then #106)
+
+First built as #104 planned: bands, a true gradient, and the gradient
+with speckles. The author preferred the bands; #106 replaces the other
+two with the time of day.
+
+### Costs
+
+| | Used | Spare |
+| --- | --- | --- |
+| ARM code ($0800-$6FFF) | 7,052 bytes | 19,572 bytes |
+| The 6507's bank 6 (the kernel's fragments) | 1,821 bytes | 2,275 bytes |
+| The streams, busiest frame | 1,278 bytes | of 3,900 |
+| The ARM's time, busiest frame | 69,548 instructions | budget 90,000 (split over two calls by #106) |
+| ARM RAM | all but a few bytes of 1.5K | |
+
+### Not yet
+
+- **Two on one register touching.** If they share a register and touch,
+  the colour change can't land between pixels it can't reach: a seam of
+  up to 2 px. The pairing avoids it where it can; shuffling never
+  produced it, but bodies that stand against each other will. To check
+  when the rules arrive (prototype 3).
+- **Walls.** The room is a floor of background colour. Walls are
+  playfield, which shares its colour with the speckles (#104).
+- **Seen in Stella and on the Harmony:** not yet. In Stella: open
+  `build/proto1.bin`, F2 to start (Fn+F2 on a Mac laptop). The stick
+  moves the held character (up and down too), fire changes who is held,
+  SELECT (F1) changes the sky, the right difficulty switch at A (F7)
+  shuffles everyone.
+
+## 106. The Sky Stays Banded; Night Falls
+
+**Status:** DECIDED and built (2026-12-02), in prototype 1.
+
+**What the author found.** Prototype 1 in Stella "works pretty well".
+The gradient felt wrong: alternate lines of two brightnesses read as
+stripes, not a smooth sky. The bands of Games 1 to 3 are the look.
+
+**Decided.** The sky stays banded all game, and the time of day moves
+on instead, as the four wake: **day**, bands with clouds drifting;
+**dusk**, warm bands, the clouds lit orange; **night**, dark bands and
+stars turning slowly overhead. Things that move by themselves, in a
+game about learning to. #104's gradient and speckles are dropped.
+
+### How
+
+- **Clouds are the background colour changed mid-line:** white at a
+  cloud's left edge, the band's colour again at its right. Two writes a
+  line, so a cloud is at least 24 px wide, and it sits behind
+  everything, walls too. Its edges may land a cycle either way, which
+  makes them soft. Three clouds, four rows of 4 lines each, narrower at
+  the top and bottom, drift right at their own pace and come round at
+  the edge.
+- **A cloud's line is all or nothing.** On a line with a character, if
+  either of its writes finds no room, the cloud is left off that line:
+  a gap, never a cloud running to the edge. In 210 shuffled frames
+  (everyone flying at random through the clouds) 123 cloud lines were
+  left off, under one a frame.
+- **First tried as playfield.** Clouds of playfield pixels, different
+  on each half of the screen, need six writes on every line they are
+  on; where a character was too, writes found no room and the clouds
+  broke into stripes. The playfield is kept for the stars, and for
+  walls later.
+- **Stars are playfield dots,** 4 px by 2 lines, up to two to a pair of
+  lines, turning right a dot every 64 frames.
+- **The ARM now works twice a frame.** In overscan, once the picture is
+  drawn: the rules, the plan, and the top of the next frame's lines. In
+  vertical blank: the rest. The split falls where half the frame's work
+  is done (a line with a character costs about ten empty ones, a
+  cloud's line three). The busiest call is about 64,000 instructions,
+  the mean 46,000; the checks fail above 75,000 a call.
+
+![Day, dusk and night](../games/04-stella-was-aware/art/proto1-skies.png)
+
+## 107. The Time of Day Runs on Time Played
+
+**Status:** DECIDED and built (2026-12-02), in prototype 1.
+
+**The author asked** for the world to feel more alive: day and night
+going round as you play, set by how long you take rather than which room
+you are in, with fades from day to night and night to morning. It never
+changes a puzzle.
+
+**Decided.** A clock counts the frames played, room or no room, story
+or endless game. A cycle is three minutes: day (60 s), a fade to dusk
+(10 s), dusk (15 s), a fade to night (10 s), night (50 s), a fade to
+dawn (10 s), dawn (15 s), a fade back to day (10 s).
+
+![A day, at 16 times the speed](../games/04-stella-was-aware/art/proto1-day.png)
+
+### How a band fades
+
+The TIA has no blending, so a band fades a brightness step at a time:
+darker towards the middle of its fade, its hue changing at the darkest,
+then brighter into its new colour, like a cross-fade through shadow.
+The bands go one after another: from the top at nightfall, so the dark
+comes down from above, and from the horizon at dawn, so the light comes
+up. The clouds fade with the sky (white, orange at dusk, dark grey at
+night, pink at dawn). Stars come out one by one as night falls, each at
+its own moment, and go in one by one at dawn. Eleven band colours a
+frame: nothing for the ARM.
+
+**For trying it out** (prototype only): SELECT skips to the next fade;
+the left difficulty switch at A (F5 in Stella) runs the clock 16 times
+as fast, a whole day in 11 seconds.
+
+### Found on the way
+
+1. **A strobe took a colour change's cycles.** A sprite moving to a
+   character's eyes was strobed on the line where two others sharing a
+   colour register both began, and the colour change found no room. A
+   sprite with a stretch of free lines is now moved on a line where no
+   character is drawn, so its strobe competes with nothing.
+2. **The seam, seen.** Two characters touching, sharing a colour
+   register (here, because the other sprite was busy): the colour
+   change can only land on every third pixel, so one pixel at the join
+   takes the neighbour's colour. Closing the eyes instead would keep
+   them closed for as long as the two stood there. The seam is
+   accepted: at most 2 pixels a line, only at a join, and the checks
+   count it apart from errors (4 pixels in 210 shuffled frames).
+
+### Checks
+
+The shuffled run now goes through a whole day (the clock at 16 times),
+and every character is still exact in every frame. Two more: the top
+band, sampled through a day, passes through day, dusk, black and dawn;
+and it never jumps more than two brightness steps between samples.

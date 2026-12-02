@@ -1,23 +1,33 @@
-# Stella Was Aware: 32K CDFJ (decisions #101, #102).
-#   make          build every prototype and check each in the browser's emulator
-#   make proto0   build one
-# Needs dasm, arm-none-eabi-gcc and node (with `npm install` run once in
-# site/player-src). The CDFJ driver is fetched into build/ on first use.
+# Stella Was Aware: 32K CDFJ (decisions #101, #102, #105).
+#   make          build every ROM and run its checks
+#   make proto1   build one
+# Needs dasm, arm-none-eabi-gcc, node (with `npm install` run once in
+# site/player-src) and python3. The CDFJ driver is fetched into build/ on
+# first use.
 
-PROTOS := proto0
+ROMS := proto0 cal proto1
 
-all: $(PROTOS:%=check-%)
+all: check-proto0 check-cal check-proto1
 
-$(PROTOS): %: build/%.bin
+$(ROMS): %: build/%.bin
 
-build/%.bin: src/%.asm src/arm/%.c src/arm/boot.S src/arm/arm.ld src/arm/cdfj.h src/cdfj.h src/vcs.h tools/build.sh
+KERNEL := src/shell.asm src/kernel.asm src/arm/kernel.h
+build/%.bin: src/%.asm src/arm/%.c src/arm/boot.S src/arm/arm.ld src/arm/cdfj.h src/cdfj.h src/vcs.h tools/build.sh $(KERNEL)
 	sh tools/build.sh $*
 
-# prototype 0: run with the stick held left half the time
+# prototype 0: the pipeline, with the stick held left half the time
 check-proto0: build/proto0.bin
 	node tools/run.mjs build/proto0.bin --frames 200 --tap left@60-140
 
-clean:
-	rm -f build/proto*
+# the event kernel's calibration: where timed writes land
+check-cal: build/cal.bin
+	python3 tools/calibrate.py build/cal.bin
 
-.PHONY: all clean $(PROTOS) $(PROTOS:%=check-%)
+# prototype 1: four steady bodies
+check-proto1: build/proto1.bin
+	python3 tools/check_proto1.py build/proto1.bin build/proto1.sym
+
+clean:
+	rm -f build/proto* build/cal*
+
+.PHONY: all clean $(ROMS) $(addprefix check-,$(ROMS))

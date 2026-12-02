@@ -30,6 +30,17 @@ the player lets go and the four finish it themselves (#99).
   restart, RESET keeping the choices, the choices with full settings.
 - **About twelve rooms in seven acts** (creative-brief.md): colour,
   memory, Alex alone, the echoes, between frames, letting go, aware.
+- **Down is no longer fixed** (#103). Four kinds of gravity change,
+  mixed through the acts: sideways, split (some fall up), on a clock,
+  and water. No second half turned over. Rooms tall, wide or both,
+  reused turned or flipped; some with two or more homes; ice.
+- **Music in tune, more narration** (#103): CDFJ's three digital voices,
+  and text the ARM unpacks.
+- **The sky stays banded; night falls** (#104, #106, #107): day with
+  clouds drifting, dusk, night with stars, dawn, on a three-minute clock
+  of time played, fading from one to the next. It never changes a
+  puzzle. The earlier games' rooms return as
+  memories and in the closing montage (#104).
 - **Four playable characters** (#30). The echoes are scenery, never
   touched.
 - **Our source only in the repository** (#102). The CDFJ driver is
@@ -70,8 +81,9 @@ Two rules come with it, both enforced by `tools/build.sh`:
    C, two compilers.
 4. **What home becomes** when everything has colour (#31).
 5. **Four players and paddles** (#65).
-6. **An endless game the cartridge invents and proves**, rejected for
-   4K (#13), possible here if the solver fits the ARM's time.
+6. **The endless game** (#103): a random room, orientation and
+   gravity, proved on the cartridge before it is played, if the solver
+   fits the ARM's time.
 7. **Bithell Games** before production (#6).
 
 ## Prototypes, in order
@@ -83,27 +95,41 @@ Each is a small test ROM, built and checked by `make`.
    frame 262 lines. *Done 2026-12-02, decision #102.*
 1. **Four steady bodies.** Stella, Alex, Marcus and Flicker standing
    level on one floor, each its own colour, each with eyes, none
-   blinking, over a full-colour room. The riskiest piece. Ways to try,
+   blinking, over a full-colour room, under the sky (#104, #106). The
+   riskiest piece. Ways to try,
    in order:
    - the ARM writes a kernel per line (CDFJ's fast jumps), moving a
      sprite across the line so it draws two characters;
    - sprites for the two with the most detail, missiles and the ball
      for the others, colours rewritten mid-line;
    - alternate lines for two of them, as a last resort.
-2. **The rules on the ARM.** Game 3's walking, jumping, landing,
-   bodies blocking and stacks, in C, checked against Game 3's own
-   traces. It settles question 3.
-3. **Let go.** A character repeats what you last did with it.
-4. **A mind.** A companion finds a route by itself, within the ARM's
+
+   *Done 2026-12-02, decision #105: the second way, on an event kernel
+   that writes every register to the cycle. Every character exact in
+   210 shuffled frames; eyes close for a frame when no sprite is free.*
+2. **A wide room** (#103): space off to the left and right, the
+   playfield moving in 4-pixel steps, the characters smoothly. Dropped
+   if it doesn't feel right.
+3. **The rules on the ARM.** Game 3's walking, jumping, landing,
+   bodies blocking and stacks, in C, with gravity a direction from the
+   start (#103), checked against Game 3's own traces. It settles
+   question 3.
+4. **Let go.** A character repeats what you last did with it.
+5. **A mind.** A companion finds a route by itself, within the ARM's
    time, measured on the Harmony.
-5. **Packed rooms and text**, unpacked by the ARM, and the budget
-   table starts.
+6. **Music and words:** three voices in tune, and narration unpacked
+   by the ARM.
+7. **Packed rooms**, turned and flipped, and Games 1 to 3's rooms as
+   memories (#104); the budget table starts.
 
 ## The budget
 
 32K: the driver 2K, the 6507's bank 4K, the rest (26K) for ARM code,
-rooms, narration and sound. Prototype 0's ARM code is 628 bytes. The
-table grows from prototype 5 on, as Game 3's README does for its banks.
+rooms, narration and sound. Prototype 1's ARM code is 9K. The ARM works
+in overscan and in vertical blank, each roughly 80,000 to 100,000
+instructions (to confirm on the Harmony); the busiest call is about
+64,000 (#105, #106). The
+table grows from prototype 7 on, as Game 3's README does for its banks.
 
 ## What carries over
 

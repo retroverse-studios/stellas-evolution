@@ -35,12 +35,22 @@ in `site/player-src`. The first build fetches the CDFJ driver into
 
 | Path | What it is |
 | --- | --- |
-| `src/proto0.asm`, `src/arm/proto0.c` | Prototype 0: the 6507's kernel and the ARM's half |
+| `src/proto0.asm`, `src/arm/proto0.c` | Prototype 0: the pipeline |
+| `src/proto1.asm`, `src/arm/proto1.c` | Prototype 1: four steady bodies under a sky that goes from day to night and back as you play (#105 to #107) |
+| `src/kernel.asm`, `src/arm/kernel.h` | The event kernel: every line a list of writes timed to the cycle |
+| `src/shell.asm` | The 6507's frame around the event kernel |
+| `src/cal.asm`, `src/arm/cal.c` | The kernel's calibration ROM |
 | `src/cdfj.h`, `src/arm/cdfj.h` | CDFJ's registers and streams, for the 6507 and for C |
 | `src/arm/boot.S`, `src/arm/arm.ld` | The ARM code's entry and where it goes in the cartridge |
 | `tools/build.sh` | Assemble, compile, assemble again; fails on ARM-mode library code |
 | `tools/get_driver.sh` | Fetches the CDFJ driver and checks it byte for byte |
-| `tools/run.mjs` | Runs a ROM in 6502.ts; fails unless every frame is 262 lines |
+| `tools/run.mjs` | Runs a ROM in 6502.ts; fails unless every frame is 262 lines and the ARM runs clean; counts its instructions |
+| `tools/calibrate.py` | Measures where timed writes land |
+| `tools/check_proto1.py` | Prototype 1's checks: every character exact in shuffled frames, the ARM's time |
 
-In Stella: open `build/proto0.bin`, F2 to start (Fn+F2 on a Mac laptop),
-arrow keys to move Stella.
+In Stella: open `build/proto1.bin`, F2 to start (Fn+F2 on a Mac laptop).
+Arrow keys move the held character, space changes who is held, F1
+(SELECT) skips to the next fade, F5 (left difficulty A) runs the clock
+16 times as fast, F7 (right difficulty A) shuffles everyone.
+
+![A day in prototype 1, at 16 times the speed](art/proto1-day.png)

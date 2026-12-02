@@ -11,6 +11,7 @@ T=${ARM:-arm-none-eabi}
 B=build
 sh tools/get_driver.sh
 [ -f $B/$NAME-arm.bin ] || : > $B/$NAME-arm.bin
+[ -f src/arm/$NAME.c ] || { echo "no src/arm/$NAME.c" >&2; exit 1; }
 asm() {
   $DASM src/$NAME.asm -Isrc -I$B -f3 -v0 -DARMCODE=1 \
     -s$B/$NAME.sym -l$B/$NAME.lst -o$B/$NAME.bin > $B/$NAME.dasm.txt || { cat $B/$NAME.dasm.txt; exit 1; }
@@ -18,9 +19,13 @@ asm() {
 asm
 { echo "// made by tools/build.sh from build/$NAME.sym; do not edit"
   awk '$1 ~ /^_/ {printf "#define %-24s 0x%s\n", $1, $2}' $B/$NAME.sym; } > $B/$NAME-labels.h
-CFLAGS="-mcpu=arm7tdmi -mthumb -Os -std=c11 -ffreestanding -fno-builtin \
+# -O2 for speed, with r8 to r11 kept out of use: otherwise GCC's Thumb
+# prologues carry r11 in LR, which the emulators' ARM cores warn about
+# (decision #105)
+OPT=${OPT:--O2 -ffixed-r8 -ffixed-r9 -ffixed-r10 -ffixed-r11}
+CFLAGS="-mcpu=arm7tdmi -mthumb $OPT -std=c11 -ffreestanding -fno-builtin \
   -fno-tree-loop-distribute-patterns -ffunction-sections -fdata-sections \
-  -Wall -Wextra -Werror -Isrc/arm -I$B -include $NAME-labels.h"
+  -g -Wall -Wextra -Werror -Isrc/arm -I$B -include $NAME-labels.h"
 $T-gcc $CFLAGS -c src/arm/boot.S -o $B/$NAME-boot.o
 $T-gcc $CFLAGS -c src/arm/$NAME.c -o $B/$NAME-c.o
 $T-gcc $CFLAGS -o $B/$NAME-arm.elf $B/$NAME-boot.o $B/$NAME-c.o \

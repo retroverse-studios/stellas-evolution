@@ -4,7 +4,12 @@
 // never stops on something it can't run.
 //
 //   node tools/run.mjs build/proto0.bin [--frames N] [--hold right,fire]
-//        [--tap left@100-150] [--png out.png] [--shot F]...
+//        [--tap left@100-150] [--png out.png] [--shot F]... [--dump out.json]
+//        [--switch left_a,right_a] [--select F-G] [--quiet] [--arm-limit N] [--arm-count] [--arm-profile out.json]
+//
+// --dumps F,G,.. also keeps those frames in the --dump file ("frames").
+// --dump saves the last frame as JSON: its pixels (rows of 0xRRGGBB), and
+// the 4K of display data the ARM shares with the 6507, for the checks.
 //
 // Exit code 0: it ran and every frame was 262 lines.
 import { createRequire } from 'node:module';
@@ -20,9 +25,10 @@ const Board = unwrap(require('6502.ts/lib/machine/stella/Board'));
 const Config = unwrap(require('6502.ts/lib/machine/stella/Config'));
 const CartridgeFactory = unwrap(require('6502.ts/lib/machine/stella/cartridge/CartridgeFactory'));
 const CartridgeInfo = unwrap(require('6502.ts/lib/machine/stella/cartridge/CartridgeInfo'));
+const { NTSC } = require('6502.ts/lib/machine/stella/tia/palette');
 
 const args = process.argv.slice(2);
-const opts = { rom: null, frames: 120, hold: [], taps: [], png: null, shots: [] };
+const opts = { dumpFrames: [], rom: null, frames: 120, hold: [], taps: [], png: null, shots: [], dump: null, switches: [], selects: [], quiet: false };
 for (let i = 0; i < args.length; i++) {
   const a = args[i];
   if (a === '--frames') opts.frames = +args[++i];
@@ -33,12 +39,27 @@ for (let i = 0; i < args.length; i++) {
     opts.taps.push({ button, from, to: to ?? from + 10 });
   } else if (a === '--png') opts.png = args[++i];
   else if (a === '--shot') opts.shots.push(+args[++i]);
+  else if (a === '--dump') opts.dump = args[++i];
+  else if (a === '--dumps') opts.dumpFrames = args[++i].split(',').map(Number);
+  else if (a === '--switch') opts.switches = args[++i].split(',');
+  else if (a === '--select') {
+    const [from, to] = args[++i].split('-').map(Number);
+    opts.selects.push({ from, to: to ?? from + 10 });
+  } else if (a === '--quiet') opts.quiet = true;
+  else if (a === '--arm-limit') opts.armLimit = +args[++i];
+  else if (a === '--arm-count') opts.armCount = true;
+  else if (a === '--arm-profile') opts.armProfile = args[++i];
   else opts.rom = a;
 }
 if (!opts.rom) {
   console.error('usage: node tools/run.mjs ROM [--frames N] [--hold b,..] [--tap b@F-G] [--png file] [--shot F]');
   process.exit(2);
 }
+
+// the ARM core's own warnings (it prints them): any is a failure
+const armWarnings = [];
+const log = console.log;
+console.log = (...a) => (String(a[0]).startsWith('thumbulator:') ? armWarnings.push(a.join(' ')) : log(...a));
 
 const rom = new Uint8Array(fs.readFileSync(opts.rom));
 const cartridge = await new CartridgeFactory().createCartridge(rom);
@@ -51,6 +72,34 @@ const height = video.getHeight();
 let trap = null;
 const soc = cartridge._soc;
 if (soc && soc.trap) soc.trap.addHandler((message) => (trap = message));
+// --arm-count: count the ARM's instructions in each call (each Thumb
+// instruction is one 16-bit fetch from the cartridge) and report the most
+const armCalls = [];
+const profile = opts.armProfile ? new Uint32Array(0x4000) : null;
+if (opts.armProfile) opts.armCount = true;
+if (soc && opts.armCount) {
+  const fetch = soc.getRom16;
+  let n = 0;
+  soc.getRom16 = (address) => {
+    n++;
+    if (profile) profile[address >>> 1]++;
+    return fetch(address);
+  };
+  const run = soc.run.bind(soc);
+  soc.run = (entry) => {
+    n = 0;
+    const r = run(entry);
+    armCalls.push(n);
+    return r;
+  };
+}
+// --arm-limit N: stop any ARM call that runs more than N instructions
+// (6502.ts allows 500,000), to find how long the ARM code takes
+if (soc && opts.armLimit) {
+  const thumb = soc._thumbulator;
+  const run = thumb.run.bind(thumb);
+  thumb.run = () => run(opts.armLimit);
+}
 
 video.setSurfaceFactory(() => {
   const pixels = new Uint32Array(width * height);
@@ -65,6 +114,14 @@ video.setSurfaceFactory(() => {
 });
 
 const WARM_UP = 4;
+const captured = [];
+// a frame's pixels (rows of 0xRRGGBB) and the display data as it stood
+function capture(frame) {
+  const rows = [];
+  for (let y = 0; y < height; y++) rows.push(Array.from(last.subarray(y * width, (y + 1) * width), (p) => p & 0xffffff));
+  const ram = cartridge._displayRam ? Array.from(cartridge._displayRam.subarray(0, 4096)) : [];
+  return { frame, rows, ram };
+}
 let frames = 0;
 let line = 0;
 let lineAtFrame = 0;
@@ -79,6 +136,7 @@ video.newFrame.addHandler((surface) => {
   }
   lineAtFrame = line;
   last = new Uint32Array(surface.getBuffer());
+  if (opts.dumpFrames.includes(frames)) captured.push(capture(frames));
   if (opts.png && opts.shots.includes(frames)) {
     const file = opts.png.replace(/\.png$/i, '') + `-f${frames}.png`;
     fs.writeFileSync(file, png(last, width, height));
@@ -88,6 +146,11 @@ video.newFrame.addHandler((surface) => {
 
 board.boot();
 const stick = board.getJoystick0();
+const panel = board.getControlPanel();
+// a difficulty switch reads true in position B (6502.ts's Pia)
+panel.getDifficultySwitchP0().toggle(!opts.switches.includes('left_a'));
+panel.getDifficultySwitchP1().toggle(!opts.switches.includes('right_a'));
+const select = panel.getSelectSwitch();
 const buttons = { left: stick.getLeft(), right: stick.getRight(), up: stick.getUp(), down: stick.getDown(), fire: stick.getFire() };
 let error = null;
 let seen = -1;
@@ -96,6 +159,7 @@ while (frames < opts.frames && !trap) {
     seen = frames;
     for (const [name, b] of Object.entries(buttons))
       b.toggle(opts.hold.includes(name) || opts.taps.some((t) => t.button === name && frames >= t.from && frames < t.to));
+    select.toggle(opts.selects.some((t) => frames >= t.from && frames < t.to));
   }
   try {
     board.tick(228);
@@ -114,11 +178,35 @@ if (opts.png && last) {
   fs.writeFileSync(opts.png, png(last, width, height));
   pngs.push(opts.png);
 }
-for (const p of pngs) console.log(`picture: ${p}`);
+for (const p of pngs) if (!opts.quiet) console.log(`picture: ${p}`);
+// --arm-profile FILE: how many times each instruction ran, by address
+if (profile) {
+  const out = [];
+  profile.forEach((k, i) => k && out.push([i * 2, k]));
+  fs.writeFileSync(opts.armProfile, JSON.stringify(out));
+}
+if (armCalls.length) {
+  const later = armCalls.slice(2);
+  const most = Math.max(...later);
+  const mean = Math.round(later.reduce((a, b) => a + b, 0) / later.length);
+  console.log(`ARM instructions per call: most ${most}, mean ${mean}, first frame ${armCalls[1] ?? 0} (${armCalls.length} calls)`);
+  if (process.env.ARM_TOP) {
+    const top = armCalls.map((n, i) => [n, i]).sort((x, y) => y[0] - x[0]).slice(0, +process.env.ARM_TOP);
+    console.log('busiest calls (instructions@call): ' + top.map(([n, i]) => `${n}@${i}`).join(' '));
+  }
+}
+if (opts.dump && last) {
+  const palette = Array.from(NTSC, (p) => p & 0xffffff);   // indexed by colour / 2
+  const one = capture(frames);
+  fs.writeFileSync(opts.dump, JSON.stringify({ width, height, rows: one.rows, ram: one.ram, palette, frames: captured }));
+}
 const odd = [...counts.entries()].filter(([n]) => n !== 262);
 let ok = true;
 if (trap || error) {
   console.log(`FAILED: ${trap ? `the ARM stopped: ${trap}` : error}`);
+  ok = false;
+} else if (armWarnings.length) {
+  console.log(`FAILED: the ARM core warned ${armWarnings.length} times, first: ${armWarnings[0]}`);
   ok = false;
 } else if (odd.length) {
   console.log(`FAILED: frames of other lengths (lines x frames): ${odd.map(([n, k]) => `${n} x ${k}`).join(', ')}`);
