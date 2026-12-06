@@ -124,7 +124,9 @@ Each is a small test ROM, built and checked by `make`.
    ROM on 220,238 frames (and found #109 on the way); the rules never
    learn which way down points, so gravity is a layer around them, walls
    per room, the frame on the screen, and the turn (#110). Split gravity
-   is left for the rules' next step: it is a change inside them.*
+   is left for the rules' next step: it is a change inside them. The
+   first ROM to play them, a room whose floor is a wall, the four
+   turned and drawn exactly: 2026-12-06, #111.*
 4. **Let go.** A character repeats what you last did with it.
 5. **A mind.** A companion finds a route by itself, within the ARM's
    time, measured on the Harmony.

@@ -61,6 +61,12 @@ Frame:
         sta ENAM0
         lda #DS1DATA
         sta ENAM1
+        lda #DS1DATA            ; and the playfield on the first line
+        sta PF0
+        lda #DS1DATA
+        sta PF1
+        lda #DS1DATA
+        sta PF2
         sta WSYNC
         sta HMOVE
         ldx #12                 ; HMOVE needs 24 cycles before HMCLR
@@ -149,9 +155,10 @@ _RUN_FUNC:  ds 1
 _SWCHA:     ds 1
 _SWCHB:     ds 1
 _INPT4:     ds 1
-_POS:       ds 12               ; NUSIZ0, NUSIZ1, CTRLPF, COLUPF, where
+_POS:       ds 16               ; NUSIZ0, NUSIZ1, CTRLPF, COLUPF, where
                                 ; P0, P1, M0 and M1 start, and GRP0,
-                                ; GRP1, ENAM0, ENAM1 on the first line
+                                ; GRP1, ENAM0, ENAM1, PF0, PF1 and PF2 on
+                                ; the first line
 _INFO:      ds 32               ; what the ARM drew, for the checks
         align 4
 _VALS:      ds 1500             ; the value stream (DS0)

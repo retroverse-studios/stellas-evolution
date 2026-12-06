@@ -669,6 +669,7 @@ static void draw_start(void)
             pos[8 + k] = grp[k] = wg[k];
             pos[10 + k] = enam[k] = we[k];
         }
+        pos[12] = pos[13] = pos[14] = 0;        // no playfield on line 0
     }
     set_stream(PLACES, _POS);
 

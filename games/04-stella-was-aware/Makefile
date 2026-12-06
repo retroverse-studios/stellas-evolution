@@ -5,13 +5,15 @@
 # site/player-src) and python3. The CDFJ driver is fetched into build/ on
 # first use.
 
-ROMS := proto0 cal proto1
+ROMS := proto0 cal proto1 proto3
 
-all: check-proto0 check-cal check-proto1 check-rules
+all: check-proto0 check-cal check-proto1 check-proto3 check-rules
 
 $(ROMS): %: build/%.bin
 
 KERNEL := src/shell.asm src/kernel.asm src/arm/kernel.h
+build/proto3.bin: src/arm/rules.c src/arm/rules.h
+
 build/%.bin: src/%.asm src/arm/%.c src/arm/boot.S src/arm/arm.ld src/arm/cdfj.h src/cdfj.h src/vcs.h tools/build.sh $(KERNEL)
 	sh tools/build.sh $*
 
@@ -31,6 +33,10 @@ check-proto1: build/proto1.bin
 # against Game 3's ROM frame by frame, and compiled for the ARM
 check-rules:
 	python3 tools/check_rules.py
+
+# prototype 3: a room whose down points at a wall, the four turned
+check-proto3: build/proto3.bin
+	python3 tools/check_proto3.py build/proto3.bin build/proto3.sym
 
 clean:
 	rm -f build/proto* build/cal*

@@ -28,7 +28,13 @@ CFLAGS="-mcpu=arm7tdmi -mthumb $OPT -std=c11 -ffreestanding -fno-builtin \
   -g -Wall -Wextra -Werror -Isrc/arm -I$B -include $NAME-labels.h"
 $T-gcc $CFLAGS -c src/arm/boot.S -o $B/$NAME-boot.o
 $T-gcc $CFLAGS -c src/arm/$NAME.c -o $B/$NAME-c.o
-$T-gcc $CFLAGS -o $B/$NAME-arm.elf $B/$NAME-boot.o $B/$NAME-c.o \
+# a prototype that plays by the rules links them in (src/arm/rules.c)
+EXTRA=
+if grep -q '#include "rules.h"' src/arm/$NAME.c; then
+  $T-gcc $CFLAGS -c src/arm/rules.c -o $B/$NAME-rules.o
+  EXTRA=$B/$NAME-rules.o
+fi
+$T-gcc $CFLAGS -o $B/$NAME-arm.elf $B/$NAME-boot.o $B/$NAME-c.o $EXTRA \
   -T src/arm/arm.ld -nostartfiles -nostdlib -Wl,-Map=$B/$NAME-arm.map,--gc-sections -lgcc
 if $T-nm $B/$NAME-arm.elf | grep -E '__aeabi|_from_thumb|_from_arm|memset|memcpy'; then
   echo "$NAME: a library helper was linked in (see above); the emulators run Thumb code only" >&2

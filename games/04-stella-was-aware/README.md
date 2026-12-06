@@ -50,6 +50,7 @@ in `site/player-src`. The first build fetches the CDFJ driver into
 | `src/arm/rules.c`, `src/arm/rules.h` | Game 3's rules of movement in C, matched to its ROM frame by frame; around them, down as a direction: each room's walls, the frame on the screen four ways, and the turn (#110) |
 | `tools/rules_host.c`, `tools/check_rules.py` | The rules on the Mac beside Game 3's ROM, every frame; the gravity layer against the same mapping written out again in Python |
 | `tools/mock_gravity.py` | The mock that decided #110, from prototype 1's own sprites: one room with down, down to the left, down to the right, and down to the left with the shapes kept |
+| `src/proto3.asm`, `src/arm/proto3.c` | Prototype 3: a room whose floor is a wall, the four turned, playing by the rules (#111) |
 | `src/kernel.asm`, `src/arm/kernel.h` | The event kernel: every line a list of writes timed to the cycle |
 | `src/shell.asm` | The 6507's frame around the event kernel |
 | `src/cal.asm`, `src/arm/cal.c` | The kernel's calibration ROM |
@@ -59,6 +60,7 @@ in `site/player-src`. The first build fetches the CDFJ driver into
 | `tools/get_driver.sh` | Fetches the CDFJ driver and checks it byte for byte |
 | `tools/run.mjs` | Runs a ROM in 6502.ts; fails unless every frame is 262 lines and the ARM runs clean; counts its instructions |
 | `tools/calibrate.py` | Measures where timed writes land |
+| `tools/check_proto3.py` | Prototype 3's checks: the turned four exact on both walls, the stick |
 | `tools/check_proto1.py` | Prototype 1's checks: every character exact in shuffled frames, the ARM's time |
 
 In Stella: open `build/proto1.bin`, F2 to start (Fn+F2 on a Mac laptop).

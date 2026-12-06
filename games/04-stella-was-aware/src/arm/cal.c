@@ -25,6 +25,7 @@ static void frame(void)
     pos[6] = 80;
     pos[7] = 80;
     pos[8] = pos[9] = pos[10] = pos[11] = 0;   // nothing drawn on line 0
+    pos[12] = pos[13] = pos[14] = 0;           // nor any playfield
     set_stream(PLACES, _POS);
 
     k_begin();

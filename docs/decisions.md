@@ -6226,3 +6226,58 @@ ceiling if the room has one.
 - Nothing has been seen move. A room drawn on the ARM and turned under
   the stick is the prototype that settles the stick.
 
+
+## 111. Game 4, Prototype 3: A Room Whose Down Points at a Wall, Played
+
+**Status:** BUILT (2026-12-06), to be tried in Stella and on the Harmony.
+The first ROM where the rules (#110) and the drawing (#105) meet:
+`games/04-stella-was-aware/src/proto3.asm`, `src/arm/proto3.c`, checked
+by `tools/check_proto3.py` in `make`.
+
+![The left wall, Stella jumping from her step, the right wall](../games/04-stella-was-aware/art/proto3-walls.png)
+
+**What it is.** One mirrored room, a wall for a floor, two steps on it
+and their twins on the ceiling (the other wall). The four play by Game
+3's rules, unchanged: the rules run where down is down, and the frame is
+turned onto the screen. SELECT puts the floor on the other wall. The
+sky, the clouds and the day's clock are prototype 1's, without the stars
+(the playfield is the room's).
+
+**How the turned four are drawn.** Turned, every character is columns
+two pixels wide (a du along gravity is two pixels), so a sprite at double
+width draws one exactly. Stella is nine columns: her sprite draws eight
+and its missile, 2 pixels, her crown, which is solid. Standing on a wall
+the four line up one above another, and the two sprites are shared out
+down the screen, moved between characters on a free line, as Game 3 did.
+A third character on the same lines as two others waits a frame, the one
+that has waited longest going first.
+
+**The stick** (an assumption, to be felt): up and down walk along the
+wall, fire jumps away from it, and toward the wall with fire takes the
+next character (Game 3's down and fire, with down turned).
+
+**The room's playfield** is mirrored and changes only where a step
+begins or ends. A row's new PF1 and PF2 are written at the end of the
+line before (the right half has drawn them by then), or, if that line
+had no room, at the start of the line itself, before the left half
+draws them. Room writes go before everything but the strobes.
+
+**Checked** (random play on each wall, 195 frames sampled of 1,200):
+every frame 262 lines; every character drawn exactly, turned, on both
+walls; the room never missed a write; no move missed its line; the
+ARM's busiest call 66,215 instructions; down walks down the wall on
+both, fire leaves it, toward the wall with fire takes the next.
+
+**Found on the way.** A step's write at the end of a line found no room
+where a cloud's writes came late, and the step was never drawn: the room
+now goes first, with the start of the next line as its second chance.
+
+**Not yet.**
+
+- **Three on the same lines** never happened in random play (only the
+  held one moves), so waiting for a sprite is untested. A stack of three
+  along a wall is the case to build.
+- **Stella against the low bands.** Her orange is near the dusk-orange
+  bands at the bottom of the sky; she is hard to see there. The sky keeps
+  off the four's exact colours, not their near ones. To tune.
+- **Seen in Stella, felt on a stick, run on the Harmony.**
