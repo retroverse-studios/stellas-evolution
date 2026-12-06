@@ -382,8 +382,13 @@ static void to_registers(unsigned int bits, unsigned char *r)
 // the least two background writes can make
 #define CLOUDS 3
 static const unsigned char CLOUD_TOP[CLOUDS] = {8, 34, 60};
-static const unsigned char CLOUD_W[CLOUDS] = {52, 44, 60};
-static const unsigned char CLOUD_SPEED[CLOUDS] = {28, 16, 20};  // 256ths of a pixel a frame
+// Parallax: the higher a cloud, the further off it is, so it is
+// smaller, thinner and slower; the low one is near, wide and quick.
+static const unsigned char CLOUD_W[CLOUDS] = {36, 48, 64};
+static const unsigned char CLOUD_ROW[CLOUDS] = {2, 3, 4};    // lines a row
+static const unsigned char CLOUD_IN0[CLOUDS] = {7, 10, 12};  // the top row's inset
+static const unsigned char CLOUD_IN3[CLOUDS] = {4, 5, 6};    // and the bottom's
+static const unsigned char CLOUD_SPEED[CLOUDS] = {8, 18, 36};  // 256ths of a pixel a frame
 static int cloud_x[CLOUDS];                                     // in 256ths of a pixel
 
 static void drift(void)
@@ -404,19 +409,22 @@ static int cloud_on(int line, int *x1, int *x2)
         return 0;
     for (int k = 0; k < CLOUDS; k++)
     {
-        int r = (line - CLOUD_TOP[k]) >> 2;
-        if (line < CLOUD_TOP[k] || r > 3)
+        int d = line - CLOUD_TOP[k];
+        if (d < 0)
+            continue;
+        int r = CLOUD_ROW[k] == 4 ? d >> 2 : CLOUD_ROW[k] == 2 ? d >> 1 : (int)div3((unsigned)d);
+        if (r > 3)
             continue;
         int x = cloud_x[k] >> 8, w = CLOUD_W[k];
         if (r == 0)
         {
-            x += 10;
-            w -= 20;
+            x += CLOUD_IN0[k];
+            w -= 2 * CLOUD_IN0[k];
         }
         else if (r == 3)
         {
-            x += 5;
-            w -= 12;
+            x += CLOUD_IN3[k];
+            w -= 2 * CLOUD_IN3[k] + 2;
         }
         *x1 = x;
         *x2 = x + w;
@@ -532,7 +540,7 @@ static void tabulate(void)
         for (int i = 1; i < nsegs[p]; i++)
             busy[segs[p][i].move] = 1;
     for (int k = 0; k < CLOUDS; k++)    // CLOUDY: the lines a cloud is on
-            for (int line = CLOUD_TOP[k]; line < CLOUD_TOP[k] + 16; line++)
+            for (int line = CLOUD_TOP[k]; line < CLOUD_TOP[k] + 4 * CLOUD_ROW[k]; line++)
                 busy[line] |= CLOUDY;
 }
 

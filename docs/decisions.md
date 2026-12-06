@@ -6266,7 +6266,7 @@ draws them. Room writes go before everything but the strobes.
 every frame 262 lines; every character drawn exactly, turned, on both
 walls; the room never missed a write; no move missed its line; the
 ARM's busiest call 66,215 instructions; down walks down the wall on
-both, fire leaves it, toward the wall with fire takes the next.
+both, fire leaves it, across with fire takes the next.
 
 **Found on the way.** A step's write at the end of a line found no room
 where a cloud's writes came late, and the step was never drawn: the room
@@ -6281,3 +6281,16 @@ now goes first, with the start of the next line as its second chance.
   bands at the bottom of the sky; she is hard to see there. The sky keeps
   off the four's exact colours, not their near ones. To tune.
 - **Seen in Stella, felt on a stick, run on the Harmony.**
+
+**After the first play (2026-12-06).**
+
+- **Taking the next character was hard.** It was "toward the wall with
+  fire", and toward the wall swaps sides with the floor. Now the stick
+  pushed across, either way, with fire takes the next: across is never
+  a walk on a wall, so nobody has to work out which way the floor is.
+  Game 3's down and fire stays for rooms with the floor at the bottom.
+- **The clouds felt almost like parallax, so they are now.** The higher
+  a cloud, the further off it is: smaller, thinner and slower. The top
+  one drifts at a quarter of the low one's speed, so they pass each
+  other. Fewer cloud lines are left off than before (453 and 125 against
+  489 and 244), since the far clouds are shorter. Prototype 1 too.

@@ -158,6 +158,10 @@ ic = c["ram"][INFO:INFO + 32]
 check(ic[8] > ia[8] and not ic[31] & 1, "fire jumps Stella away from the wall (x %d, %d standing)" % (ic[8], ia[8]))
 res, d = run(80, ["--hold", "left", "--tap", "fire@30-31"])
 check(d["ram"][INFO + 2] == 1, "toward the wall with fire takes Alex")
+res, d = run(80, ["--hold", "right", "--tap", "fire@30-31"])
+check(d["ram"][INFO + 2] == 1, "away from the wall with fire takes Alex too")
+res, d = run(80, ["--select", "20-30", "--hold", "left", "--tap", "fire@50-51"])
+check(d["ram"][INFO + 2] == 1, "and on the right wall, either way across")
 res, e = run(80, ["--select", "20-30", "--hold", "down"])
 ie = e["ram"][INFO:INFO + 32]
 check(ie[1] == 3 and ie[9] > ia[9], "on the right wall, down walks down the screen too (line %d)" % ie[9])

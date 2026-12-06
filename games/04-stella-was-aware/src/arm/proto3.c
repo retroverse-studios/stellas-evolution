@@ -19,8 +19,9 @@
 // how often.
 //
 // The stick: up and down walk along the wall, fire jumps away from it,
-// and toward the wall with fire takes the next character (Game 3's down
-// and fire, with down turned). The left difficulty switch at A runs the
+// and the stick pushed across, either way, with fire takes the next
+// character (Game 3's down and fire). Across is never a walk here, so
+// either way will do, and nobody has to work out which way the floor is. The left difficulty switch at A runs the
 // day 16 times as fast; the right at A plays the stick at random, for
 // the checks.
 
@@ -365,8 +366,13 @@ static int sky(int line)
 
 #define CLOUDS 3
 static const unsigned char CLOUD_TOP[CLOUDS] = {8, 34, 60};
-static const unsigned char CLOUD_W[CLOUDS] = {52, 44, 60};
-static const unsigned char CLOUD_SPEED[CLOUDS] = {28, 16, 20};
+// Parallax: the higher a cloud, the further off it is, so it is
+// smaller, thinner and slower; the low one is near, wide and quick.
+static const unsigned char CLOUD_W[CLOUDS] = {36, 48, 64};
+static const unsigned char CLOUD_ROW[CLOUDS] = {2, 3, 4};    // lines a row
+static const unsigned char CLOUD_IN0[CLOUDS] = {7, 10, 12};  // the top row's inset
+static const unsigned char CLOUD_IN3[CLOUDS] = {4, 5, 6};    // and the bottom's
+static const unsigned char CLOUD_SPEED[CLOUDS] = {8, 18, 36};  // 256ths of a pixel a frame
 static int cloud_x[CLOUDS];
 
 static void drift(void)
@@ -383,19 +389,22 @@ static int cloud_on(int line, int *x1, int *x2)
 {
     for (int k = 0; k < CLOUDS; k++)
     {
-        int r = (line - CLOUD_TOP[k]) >> 2;
-        if (line < CLOUD_TOP[k] || r > 3)
+        int d = line - CLOUD_TOP[k];
+        if (d < 0)
+            continue;
+        int r = CLOUD_ROW[k] == 4 ? d >> 2 : CLOUD_ROW[k] == 2 ? d >> 1 : (int)div3((unsigned)d);
+        if (r > 3)
             continue;
         int x = cloud_x[k] >> 8, w = CLOUD_W[k];
         if (r == 0)
         {
-            x += 10;
-            w -= 20;
+            x += CLOUD_IN0[k];
+            w -= 2 * CLOUD_IN0[k];
         }
         else if (r == 3)
         {
-            x += 5;
-            w -= 12;
+            x += CLOUD_IN3[k];
+            w -= 2 * CLOUD_IN3[k] + 2;
         }
         *x1 = x;
         *x2 = x + w;
@@ -833,7 +842,7 @@ static void tabulate(void)
         for (int i = 1; i < nsegs[p]; i++)
             busy[segs[p][i].move] = 1;
     for (int k = 0; k < CLOUDS; k++)
-        for (int line = CLOUD_TOP[k]; line < CLOUD_TOP[k] + 16; line++)
+        for (int line = CLOUD_TOP[k]; line < CLOUD_TOP[k] + 4 * CLOUD_ROW[k]; line++)
             busy[line] |= CLOUDY;
 }
 
@@ -865,7 +874,7 @@ static void init(void)
 }
 
 // the stick, turned into the rules' frame: along the wall is the rules'
-// left and right, and toward the wall their down
+// left and right, and across it, either way, their down
 static int input(void)
 {
     unsigned char stick = RAM[_SWCHA];
@@ -880,13 +889,15 @@ static int input(void)
     if (grav == RULES_GRAV_LEFT)
     {
         // the frame's left to right runs down the screen
-        in |= (up ? RULES_LEFT : 0) | (down ? RULES_RIGHT : 0) | (left ? RULES_DOWN : 0);
+        in |= (up ? RULES_LEFT : 0) | (down ? RULES_RIGHT : 0);
     }
     else
     {
         // on the right wall it runs up the screen
-        in |= (up ? RULES_RIGHT : 0) | (down ? RULES_LEFT : 0) | (right ? RULES_DOWN : 0);
+        in |= (up ? RULES_RIGHT : 0) | (down ? RULES_LEFT : 0);
     }
+    if (left || right)
+        in |= RULES_DOWN;
     return in;
 }
 
