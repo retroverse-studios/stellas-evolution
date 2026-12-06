@@ -34,6 +34,10 @@ the player lets go and the four finish it themselves (#99).
   mixed through the acts: sideways, split (some fall up), on a clock,
   and water. No second half turned over. Rooms tall (not wide, #108),
   reused turned or flipped; some with two or more homes; ice.
+- **In a room that falls sideways the four turn with it, and the sky
+  stays at the top of the screen** (#110). They keep their height and
+  width in the rules; on screen Stella is long and low on a wall, Alex
+  tall and thin.
 - **Music in tune, more narration** (#103): CDFJ's three digital voices,
   and text the ARM unpacks.
 - **The sky stays banded; night falls** (#104, #106, #107): day with
@@ -116,7 +120,11 @@ Each is a small test ROM, built and checked by `make`.
 3. **The rules on the ARM.** Game 3's walking, jumping, landing,
    bodies blocking and stacks, in C, with gravity a direction from the
    start (#103), checked against Game 3's own traces. It settles
-   question 3.
+   question 3. *Done 2026-12-02 and 2026-12-03: the port matches the
+   ROM on 220,238 frames (and found #109 on the way); the rules never
+   learn which way down points, so gravity is a layer around them, walls
+   per room, the frame on the screen, and the turn (#110). Split gravity
+   is left for the rules' next step: it is a change inside them.*
 4. **Let go.** A character repeats what you last did with it.
 5. **A mind.** A companion finds a route by itself, within the ARM's
    time, measured on the Harmony.

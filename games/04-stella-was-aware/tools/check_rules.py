@@ -34,6 +34,21 @@ ends there. The next case starts from the ROM's state in the new room.
 A new room's hold on its homes (the camera's pan, when the stick is dead)
 is not ported: frames in it are played but not compared.
 
+GRAVITY (#103, #110). The rules never learn which way down points: a
+room that falls another way is the same table, drawn through another
+frame. So there is nothing to match against the ROM here, and the
+checks are of the layer around the rules:
+  rects      every frame's rectangle mapping, against the same mapping
+             written out again here, and back again
+  rooms      every room of the game turned over (rules_flip_room), against
+             the same mirror written out here, and turned back to itself
+  casts      recorded ROM states at the moment of a turn
+             (rules_flip_world), against the same mirror written out here
+  plays      a room built to be its own twin, played across a turn:
+             the cast falls up and stands on the ceiling, a jump keeps
+             its speed, a tower arrives upside down, a second turn puts
+             everything back
+
 A BUG IN GAME 3 THIS FOUND, fixed there (decision #109). The solids list
 ended at the first byte with bit 7 set (`bmi`), and Headroom's ceiling is
 box 148 of its rules bank, so the list looked empty and the ceiling was
@@ -188,6 +203,8 @@ class Console:
         lines += ["bands " + " ".join(str(v - base) for v in bs),
                   f"solids {len(sols)} " + " ".join(map(str, sols)),
                   f"limits {self.sym['SOLID_TOP']} {self.sym['SOLID_BOT']}",
+                  # the walls: Game 3's MIN_X, and the right one its MaxXTbl's 156
+                  f"walls {self.sym['MIN_X']} 156",
                   "static {} {} {} {} {}".format(1 if self.sc("PlainW") & 0x80 else 0,
                                                  *(self.sc(k) for k in ("CorTopW", "CorBotW", "CorLW", "CorRW"))),
                   "homes " + " ".join(f"{self.sc('HomeYW', c)} {self.sc('HomeLW', c)} {self.sc('HomeRW', c)}"
@@ -345,21 +362,38 @@ def fuzz(rng, n):
 
 # ---------------------------------------------------------------- the port
 
-def run_host(cases):
+def run_host(cases, extra=""):
+    """The cases through build/rules_host, and whatever else the feed asked
+    for: (each case's lines, {"flips": {name: [(frames run, the cast as the
+    turn left it)]}, "rects": [...], "rooms": [[line, ...], ...]})."""
     feed = []
     for c in cases:
-        feed += [c["room_text"], f"case {c['name']}", c["start"], f"frames {len(c['frames'])}",
-                 " ".join(str(f[0]) for f in c["frames"])]
-    r = subprocess.run([HOST], input="\n".join(feed) + "\n", capture_output=True, text=True)
+        feed += [c["room_text"], f"case {c['name']}", c["start"]]
+        if c.get("turns"):
+            feed += [f"flipat {at} {t} {b}" for at, t, b in c["turns"]]
+        feed += [f"frames {len(c['frames'])}", " ".join(str(f[0]) for f in c["frames"])]
+    r = subprocess.run([HOST], input="\n".join(feed) + "\n" + extra, capture_output=True, text=True)
     if r.returncode:
         sys.exit(f"check_rules: rules_host failed: {r.stderr}")
-    out, cur = {}, None
+    out, side, cur, room = {}, {"flips": {}, "rects": [], "rooms": []}, None, None
     for line in r.stdout.splitlines():
         if line.startswith("case "):
             cur = out[line[5:]] = []
+            side["flips"][line[5:]] = []
+        elif line.startswith("flip "):
+            side["flips"][next(reversed(out))].append((len(cur), list(map(int, line.split()[1:]))))
+        elif line.startswith("rect "):
+            side["rects"].append(list(map(int, line.split()[1:])))
+        elif line.startswith("R "):
+            if room is None or line == "R room":   # each turned room starts with "room"
+                room = []
+                side["rooms"].append(room)
+            room.append(line[2:])
+            continue
         else:
             cur.append(list(map(int, line.split())))
-    return out
+        room = None
+    return out, side
 
 
 def show(stick_bits):
@@ -482,6 +516,325 @@ NEEDED_SOLID = ["bump on a solid", "walk stopped by a solid", "a stack bumps on 
                 "a stack's walk stopped by a solid"]
 
 
+# ---------------------------------------------------------------- gravity
+#
+# The frame on the screen, and the turn, each written out again here in
+# the plainest way, to be compared with rules.c's.
+
+GRAVITY = ["down", "up", "left", "right"]
+
+
+def rect_to_screen(g, w, h, x, y, cw, ch):
+    """(sx, sy, sw, sh) of a frame rectangle on a screen w by h, or None
+    if it does not fit whole."""
+    across, tall = 2 * y + 2 * ch, 2 * ch
+    if g == 0:
+        out = x, 2 * y, cw, tall
+    elif g == 1:
+        out = x, h - across, cw, tall
+    elif g == 2:
+        out = w - across, x, tall, cw
+    else:
+        out = 2 * y, h - x - cw, tall, cw
+    return out if 0 <= out[0] and 0 <= out[1] and out[0] + out[2] <= w and out[1] + out[3] <= h else None
+
+
+def check_rects():
+    """Every frame's rectangle mapping, on a one-screen room and on a room
+    four screens tall, against the same mapping here and back again."""
+    rects, feed, bad = [], [], []
+    for w, h in ((160, 192), (160, 512)):
+        for g in range(4):
+            for x in (0, 3, 4, 20, 100, 150, 156, 172, 188, 200, 250):
+                for y in (0, 1, 4, 40, 67, 68, 71, 76, 80, 100, 120):
+                    for cw, ch in ((6, 4), (8, 9), (16, 3), (8, 6), (18, 9), (12, 12)):
+                        rects.append((g, w, h, x, y, cw, ch))
+                        feed.append(f"rect {g} {w} {h} {x} {y} {cw} {ch}")
+    _, side = run_host([], "\n".join(feed))
+    got = side["rects"]
+    if len(got) != len(rects):
+        sys.exit(f"check_rules: rects: {len(rects)} asked for, {len(got)} answered")
+    for (g, w, h, x, y, cw, ch), line in zip(rects, got):
+        mine = rect_to_screen(g, w, h, x, y, cw, ch)
+        _, sx, sy, sw, sh, bx, by, bw, bh, to, back, same = line
+        theirs = (sx, sy, sw, sh) if to else None
+        fits = mine is not None
+        # ... and back again only if it is also a place the frame can hold:
+        # x and y are bytes
+        in_frame = x + cw < 256 and y + ch < 256
+        if mine != theirs or fits != bool(to) or (fits and in_frame) != bool(back) or (fits and in_frame and not same):
+            bad.append(f"{GRAVITY[g]} on {w} by {h}: ({x}, {y}, {cw}, {ch}) -> {theirs}, "
+                       f"here {mine} (to {to}, back {back}, same {same})")
+    return len(rects), bad
+
+
+def parse_room(lines):
+    """The room's text as read_room reads it: a dict of its lines."""
+    it = iter(lines)
+    assert next(it) == "room"
+    r = {"boxes": []}
+    for line in it:
+        w = line.split()
+        if w[0] == "boxes":
+            for _ in range(int(w[1])):
+                r["boxes"].append(list(map(int, next(it).split())))
+        elif w[0] == "bands":
+            r["bands"] = list(map(int, w[1:]))
+        elif w[0] == "solids":
+            r["solids"] = list(map(int, w[2:]))     # after their number
+        else:
+            r[w[0]] = list(map(int, w[1:]))
+    return r
+
+
+def flip_room(room, t, b):
+    """The room turned over within [t, b], as rules_flip_room has it: its
+    text, in the host's room format."""
+    total = (t + b) & 255
+    homes = [room["homes"][3 * c:3 * c + 3] for c in range(4)]     # y, left, right
+    boxes = sorted((((total - bb) & 255, (total - tt) & 255, l, rr, i)
+                    for i, (tt, bb, l, rr) in enumerate(room["boxes"])), key=lambda e: e[0])
+    where = {e[4]: i for i, e in enumerate(boxes)}
+    tops = [e[0] for e in boxes]
+    solids = [where[i] for i in room["solids"]]
+    st = room["static"]
+    sw = room["switch"]
+    out = [
+        "room", f"boxes {len(boxes)}"] + [" ".join(map(str, e[:4])) for e in boxes] + [
+        "bands " + " ".join(str(sum(1 for tt in tops if tt < 8 * k)) for k in range(32)) + f" {len(tops)}",
+        f"solids {len(solids)}" + (" " + " ".join(map(str, solids)) if solids else ""),
+        "limits " + " ".join(map(str, tight(solids, boxes))),
+        "walls " + " ".join(map(str, room["walls"])),
+        "static " + " ".join(map(str, [st[0], (total - st[2]) & 255, (total - st[1]) & 255] + st[3:])),
+        "homes " + " ".join(str(v) for c in range(4)
+                            for v in (((total - homes[c][0] - HEIGHT[c]) & 255 if (homes[c][1] or homes[c][2]) else 0),
+                                      homes[c][1], homes[c][2])),
+        "switch " + " ".join(map(str, [((total - sw[0]) & 255 if sw[0] else 0)] + sw[1:])),
+        "done " + " ".join(map(str, room["done"])),
+        "gate " + " ".join(map(str, [room["gate"][0], (total - room["gate"][1]) & 255])),
+    ]
+    return out
+
+
+def tight(solids, boxes):
+    """The turned room's solid limits: this room's solids alone."""
+    if not solids:
+        return [255, 0]
+    return [min(boxes[i][0] for i in solids), max(boxes[i][1] for i in solids)]
+
+
+def with_limits(lines, limits):
+    out = list(lines)
+    for i, line in enumerate(out):
+        if line.startswith("limits "):
+            out[i] = "limits " + " ".join(map(str, limits))
+    return out
+
+
+def room_key(lines):
+    """What the rules read of a room, without an order among boxes of one
+    top (which they never tell apart: a landing takes the first that
+    overlaps, and all of one top land at the same height)."""
+    r = parse_room(lines)
+    boxes = sorted(tuple(b) for b in r["boxes"])
+    return {"boxes": boxes, "bands": r["bands"], "solids": [tuple(r["boxes"][i]) for i in r["solids"]],
+            "limits": r["limits"], "walls": r["walls"], "static": r["static"], "homes": r["homes"],
+            "switch": r["switch"], "done": r["done"], "gate": r["gate"]}
+
+
+def check_rooms(cases):
+    """Every room turned over within five spans, against the same mirror
+    here; and turned twice, back to the room it came from."""
+    rooms, seen = [], set()
+    for c in cases:
+        if c["room"] not in seen:
+            seen.add(c["room"])
+            rooms.append(c["room_text"].split("\n"))
+    spans = [(0, 0), (16, 0), (24, 232), (7, 133), (200, 100)]
+    feed, want, bad = [], [], []
+    for lines in rooms:
+        room = parse_room(lines)
+        feed.append("\n".join(lines))
+        for t, b in spans:
+            feed.append(f"flip {t} {b}")
+            want.append((lines, room, t, b, flip_room(dict(room), t, b)))
+    _, side = run_host([], "\n".join(feed))
+    got = side["rooms"]
+    if len(got) != len(want):
+        sys.exit(f"check_rules: rooms: {len(want)} turns asked for, {len(got)} answered")
+    backs = []
+    for (lines, room, t, b, mine), theirs in zip(want, got):
+        km, kt = room_key(mine), room_key(theirs)
+        if km != kt:
+            what = next(k for k in km if km[k] != kt[k])
+            bad.append(f"a room turned over within [{t}, {b}]: {what}: port {kt[what]}, here {km[what]}")
+        if (t, b) == (24, 232):
+            # and back again: itself, with its solids' limits tight (the
+            # port makes them the room's own; Game 3's are the whole game's)
+            backs.append((t, b, room_key(with_limits(lines, tight(room["solids"], room["boxes"])))))
+    feed2 = "\n".join("\n".join(theirs) + f"\nflip {t} {b}" for (_, _, t, b, _), theirs in zip(want, got)
+                       if (t, b) == (24, 232))
+    _, side2 = run_host([], feed2)
+    got2 = side2["rooms"]
+    if len(got2) != len(backs):
+        sys.exit(f"check_rules: rooms: {len(backs)} turns back asked for, {len(got2)} answered")
+    for (t, b, was), again in zip(backs, got2):
+        ka = room_key(again)
+        if ka != was:
+            what = next(k for k in was if ka[k] != was[k])
+            bad.append(f"a room turned over twice within [{t}, {b}] is not itself: {what}: "
+                       f"{ka[what]} against {was[what]}")
+    return len(want), len(backs), bad
+
+
+def flip_state(st, t, b):
+    """The cast at the moment of the turn, as rules_flip_world has it: 50
+    numbers in the host's order (each character's ten, then active
+    fire_prev frame moved fused froot home_mask on_sw back_n done)."""
+    total = (t + b) & 255
+    out = list(st)
+    for c in range(4):
+        o = 10 * c
+        p = ((total - HEIGHT[c]) * 256 - (st[o + 1] * 256 + st[o + 2])) & 0xFFFF
+        out[o + 1:o + 10] = [p >> 8, p & 255, -st[o + 3], 0, st[o + 5], NOBODY, NOBODY,
+                             st[o + 8], (total - st[o + 9] - HEIGHT[c]) & 255]
+    g = st[40:]
+    return out[:40] + [g[0], g[1], g[2], g[3], 8, 3, g[6], g[7], g[8], g[9]]
+
+
+def start_numbers(text):
+    """A start line as the frame lines have it: 50 numbers, without `here`
+    and `cast`, which a frame line does not print."""
+    st = [int(v) for v in text.split()]
+    return st[:48] + st[50:]
+
+
+def check_casts(cases, every):
+    """Recorded states, one case in `every`, the room turned over under
+    each at three moments and within two spans: what the port makes of
+    the cast against the same mirror here. The states are the ROM's."""
+    feed_cases, n = [], 0
+    for c in cases[::every]:
+        for at in (1, 13, 41):
+            if at > len(c["frames"]) or (at > 1 and c["frames"][at - 2][2] is None):
+                continue
+            for t, b in ((24, 232), (7, 133)):
+                feed_cases.append(dict(c, name=f"{c['name']}.t{at}.{t}", turns=[(at, t, b)]))
+                n += 1
+    got, side = run_host(feed_cases)
+    bad = []
+    for c in feed_cases:
+        at, t, b = c["turns"][0]
+        before = start_numbers(c["start"]) if at == 1 else c["frames"][at - 2][2]
+        mine = flip_state(before, t, b)
+        theirs = side["flips"].get(c["name"], [])
+        if len(theirs) != 1 or theirs[0][0] != at - 1 or theirs[0][1] != mine:
+            got_ = theirs[0][1] if theirs else []
+            i = next((i for i, (x, y) in enumerate(zip(mine, got_)) if x != y), len(got_) - len(mine))
+            bad.append(f"{c['name']}: " + (f"{FIELDS[i] if 0 <= i < 50 else 'the turn'}: port "
+                                            f"{got_[i] if 0 <= i < len(got_) else None}, here "
+                                            f"{mine[i] if 0 <= i < 50 else None}"))
+    return n, bad
+
+
+# a room built to be its own twin (top to bottom, within [0, 96]): a
+# ceiling as thick as the floor, a block on the left, two ledges on the
+# right, each where a turn leaves it, and the middle clear for the four.
+# Its text is the host's room format.
+TWIN = ["room", "boxes 5",
+        "0 8 0 160", "32 32 120 152", "40 56 8 40", "64 64 120 152", "88 96 0 160",
+        "bands " + " ".join(str(sum(1 for t_ in (0, 32, 40, 64, 88) if t_ < 8 * k)) for k in range(32)) + " 5",
+        "solids 3 0 2 4", "limits 0 96", "walls 4 156", "static 0 0 0 0 0",
+        "homes " + " ".join("0 0 0" for _ in range(4)), "switch 0 0 0 0", "done 0", "gate 0 0"]
+
+
+def standing(where=None, active=0):
+    """A start line for the twin room: each of the four as `where` has
+    them, {c: (x, y, on_head)}, or on the floor in the clear middle;
+    standing still, with the stack as FindStacks leaves it (nobody is on
+    Flicker here, so Flicker is a stack of one)."""
+    where = where or {}
+    lines = []
+    for c in range(4):
+        x, y, head = where.get(c, ((52, 64, 88, 100)[c], 88 - HEIGHT[c], NOBODY))
+        lines.append(" ".join(map(str, [x, y, 0, 0, 1, 1, head, head, x, y])))
+    return "\n".join(lines) + f"\n{active} 128 0 0 8 3 0 0 15 15 0 0"
+
+
+def play(name, start, frames, turns=()):
+    return {"name": name, "room_text": "\n".join(TWIN), "start": start,
+            "frames": [(i, False, None, None) for i in frames], "turns": list(turns)}
+
+
+def check_plays():
+    """The twin room, played across a turn within [0, 96]: the picture
+    stays and down is the other way."""
+    def at(st, c):
+        return st[10 * c:10 * c + 10]
+
+    def screen_top(st, c, g):
+        """The top of c on the screen, in 256ths of a scanline: the
+        frame's rectangle through the mapping, here."""
+        y, ylo = st[10 * c + 1], st[10 * c + 2]
+        if g == 0:
+            return 2 * (256 * y + ylo)
+        return 192 * 256 - 2 * (256 * y + ylo) - 2 * 256 * HEIGHT[c]
+
+    # a fall of 70 du takes about 40 frames (gravity 0.1875, 3 du a frame at most)
+    cases = [
+        play("stand", standing(), [0] * 70, [(1, 0, 96)]),
+        play("jump", standing(), [16] + [0] * 80, [(10, 0, 96)]),
+        play("twice", standing(), [0] * 100, [(1, 0, 96), (20, 0, 96)]),
+        play("tower", standing({0: (52, 79, NOBODY), 2: (52, 73, 0)}), [0] * 90, [(1, 0, 96)]),
+    ]
+    got, side = run_host(cases)
+    got = {name: [line[1:] for line in lines] for name, lines in got.items()}   # without the job
+    bad = []
+
+    def want(name, cond, what):
+        if not cond:
+            bad.append(f"{name}: {what}")
+
+    # standing: the turn puts everyone's top where their feet were, in
+    # the air; then they fall up, stand on the ceiling, and stay
+    st = got["stand"]
+    flip = side["flips"]["stand"][0][1]
+    want("stand", [at(flip, c)[1] for c in range(4)] == [8, 8, 8, 8] and all(at(flip, c)[4] == 0 for c in range(4)),
+         f"after the turn {[at(flip, c)[1] for c in range(4)]}, on ground {[at(flip, c)[4] for c in range(4)]}")
+    ceiling = [88 - h for h in HEIGHT]
+    down = next((f for f in range(70) if all(at(st[f], c)[4] == 1 and at(st[f], c)[3] == 0 for c in range(4))), None)
+    want("stand", down is not None, "nobody came down within 70 frames")
+    for f in range(down or 0, 70):
+        want("stand", [at(st[f], c)[1] for c in range(4)] == ceiling,
+             f"frame {f + 1}: {[at(st[f], c)[1:5] for c in range(4)]}, wanted the ceiling {ceiling}")
+    # a jump under way keeps its speed: the picture does not move at the
+    # turn, and she goes on up to the ceiling
+    st = got["jump"]
+    flip = side["flips"]["jump"][0][1]
+    before = st[8]
+    want("jump", screen_top(before, 0, 0) == screen_top(flip, 0, 1),
+         f"the turn moved her: {screen_top(before, 0, 0)} -> {screen_top(flip, 0, 1)} (256ths of a line)")
+    want("jump", at(before, 0)[3] < 0 < at(flip, 0)[3], f"rising {at(before, 0)[3]} became {at(flip, 0)[3]}")
+    landed = next((f for f in range(81) if at(st[f], 0)[4] == 1), None)
+    want("jump", landed is not None and all(at(st[f], 0)[1:5] == [79, 0, 0, 1] for f in range(landed, 81)),
+         f"she came down at frame {landed} with {at(st[landed - 1], 0)[1:5] if landed else None}, wanted y 79")
+    # twice: the second turn puts everyone back where they began
+    st = got["twice"]
+    home = next((f for f in range(100) if all(at(st[f], c)[4] == 1 for c in range(4))), None)
+    want("twice", home is not None, "nobody was back on the floor within 100 frames")
+    for f in range(home or 0, 100):
+        want("twice", [at(st[f], c)[1] for c in range(4)] == [79, 85, 82, 84],
+             f"frame {f + 1}: {[at(st[f], c)[1:5] for c in range(4)]}, wanted the floor 79 85 82 84")
+    # a tower arrives upside down: Marcus on the ceiling, Stella on him
+    st = got["tower"]
+    for f in range(50, 90):
+        s_, m_ = at(st[f], 0), at(st[f], 2)
+        want("tower", s_[1:5] == [73, 0, 0, 1] and m_[1:5] == [82, 0, 0, 1] and s_[6] == 2
+             and st[f][44:46] == [8, 3],
+             f"frame {f + 1}: Stella {s_[1:7]}, Marcus {m_[1:5]}, fused {st[f][44:46]}")
+    return 4, bad
+
+
 # ---------------------------------------------------------------- the run
 
 def main():
@@ -579,11 +932,21 @@ def main():
 
     total = 0
     for group, cs in (("the ROM", cases), ("the patched ROM", solid_cases)):
-        got = run_host(cs)
+        got, _ = run_host(cs)
         bad, n = compare(cs, got)
         total += n
         if bad:
             print(f"check_rules: {group}: {bad}")
+            sys.exit(1)
+
+    # gravity: the layer around the rules (#110)
+    n_rects, bad_rects = check_rects()
+    n_rooms, n_back, bad_rooms = check_rooms(cases)
+    n_casts, bad_casts = check_casts(cases, max(1, len(cases) // 60))     # about sixty cases, three moments, two spans
+    n_plays, bad_plays = check_plays()
+    for what, bad in (("rectangles", bad_rects), ("rooms", bad_rooms), ("casts", bad_casts), ("plays", bad_plays)):
+        if bad:
+            print("check_rules: gravity, " + what + ": " + "; ".join(bad[:3]) + (" ..." if len(bad) > 3 else ""))
             sys.exit(1)
 
     cov, cov_s = {}, {}
@@ -600,6 +963,10 @@ def main():
     print(f"check_rules: the port matches the ROM on all {total:,} frames of {len(cases) + len(solid_cases)} cases "
           f"({', '.join(f'{v} {k}' for k, v in sorted(kinds.items()))}), seed {a.seed}")
     print(f"  not compared: {k.unlive + ks.unlive:,} frames of a new room's hold on its homes (not ported)")
+    print(f"  gravity (#110): {n_rects:,} rectangles through the four frames and back, "
+          f"{n_rooms} rooms turned over (five spans) and {n_back} turned back to themselves, "
+          f"{n_casts} recorded casts at the moment of a turn, {n_plays} plays across a turn: "
+          f"each as it is written out again here")
     print("  frames per room: " + ", ".join(f"{r + 1}: {n:,}" for r, n in sorted(per_room.items())))
     print(f"  patched solids (rooms {', '.join(str(r + 1) for r in PATCH)}): "
           f"{sum(len(c['frames']) for c in solid_cases):,} frames")

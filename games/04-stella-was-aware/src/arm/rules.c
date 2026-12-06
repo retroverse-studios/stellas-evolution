@@ -9,12 +9,15 @@
 //
 // For the ARM build (-ffreestanding -nostdlib): no division, no library
 // calls, no initialised variables that are not const.
+//
+// The last section is Game 4's own, not the ROM's: down as a direction
+// around rules that never ask (#110).
 
 #include "rules.h"
 
 typedef uint8_t u8;
+typedef uint16_t u16;
 
-#define MIN_X 4                 // the walls are 4 px wide
 #define GRAV_LO 0x30            // gravity: 0.1875 du a frame, each frame
 #define MAX_FALL 0x0300         // the fastest fall: 3 du a frame
 #define DONE_T 95               // frames of glow when everyone is home
@@ -22,13 +25,19 @@ typedef uint8_t u8;
 
 static const u8 HEIGHT[RULES_CAST] = {9, 3, 6, 4};             // du
 static const u8 WIDTH[RULES_CAST] = {8, 16, 8, 6};             // pixels
-static const u8 MAX_X[RULES_CAST] = {156 - 8, 156 - 16, 156 - 8, 156 - 6};
 // a walk is SPEED px a frame, and a pixel more on odd frames for those
 // with SPEED_HALF: Marcus and Flicker walk 1.5
 static const u8 SPEED[RULES_CAST] = {1, 2, 1, 1};
 static const u8 SPEED_HALF[RULES_CAST] = {0, 0, 1, 1};
 // a jump's first speed: Stella rises 21 du, Alex 10, Marcus and Flicker 16
 static const int16_t JUMP_VY[RULES_CAST] = {-0x2E0, -0x1F0, -0x280, -0x280};
+
+// the walls are the room's own (rules.h): nobody's left edge goes
+// below the left one, nor past the right one less its width
+static u8 max_x(const rules_world *w, int c)
+{
+    return (u8)(w->room->x_max - WIDTH[c]);
+}
 
 // the heights of everyone in a mask, as a stack stands (StackHTbl)
 static u8 stack_h(unsigned mask)
@@ -84,10 +93,11 @@ static u8 clamp_boxes(const rules_world *w, int c, u8 nx, int right)
 static u8 try_step(const rules_world *w, int c, u8 step)
 {
     u8 nx = clamp_boxes(w, c, (u8)(w->x[c] + step), !(step & 0x80));
-    if (nx < MIN_X)
-        nx = MIN_X;
-    if (nx >= MAX_X[c])
-        nx = MAX_X[c];
+    u8 wall = max_x(w, c);
+    if (nx < w->room->x_min)
+        nx = w->room->x_min;
+    if (nx >= wall)
+        nx = wall;
     u8 got = (u8)(nx - w->x[c]);
     if (!(step & 0x80))
     {
@@ -171,7 +181,7 @@ static int gate_check(const rules_world *w, int c, unsigned mine, int input)
     if ((u8)(w->y[c] + HEIGHT[c] - stack_h(mine)) < r->gate_top)
         return 0;
     for (int m = RULES_CAST - 1; m >= 0; m--)
-        if ((mine & BIT(m)) && w->x[m] == (r->gate_side ? MAX_X[m] : MIN_X))
+        if ((mine & BIT(m)) && w->x[m] == (r->gate_side ? max_x(w, m) : r->x_min))
             return 1;
     return 0;
 }
@@ -188,7 +198,7 @@ static int stack_walk(rules_world *w, u8 step, int input)
             continue;
         if (step & 0x80)
         {
-            u8 room = (u8)(MIN_X - w->x[c]);    // never above 0
+            u8 room = (u8)(r->x_min - w->x[c]); // never above 0
             if (room == 0)
                 goto gate;      // against the wall: nobody moves
             if (room >= step)
@@ -196,7 +206,7 @@ static int stack_walk(rules_world *w, u8 step, int input)
         }
         else
         {
-            u8 room = (u8)(MAX_X[c] - w->x[c]);
+            u8 room = (u8)(max_x(w, c) - w->x[c]);
             if (room < step)
                 step = room;
         }
@@ -492,12 +502,14 @@ static int read_input(rules_world *w, int input)
 
 // ---------------------------------------------------------------- physics
 //
-// The fall axis. Everything below falls down the room: y grows, a
-// landing is on a box's top or a head, a bump is on a solid's bottom.
-// Every character has a grav field for the day it can fall another way;
-// a fall UP would mirror the tests here (feet become the top, tops
-// become bottoms), LEFT and RIGHT would swap x and y. Only
-// RULES_GRAV_DOWN is done, and grav is not read yet.
+// The fall axis. Everything below falls down the frame: y grows, a
+// landing is on a box's top or a head, a bump is a solid's bottom. That
+// is all there is to it. The rules never learn which way the frame lies
+// on the screen: a room that falls another way is the same table seen
+// through another frame (gravity, at the end of this file). grav is
+// kept per character for the day some fall against their room, which
+// is a change here and not a frame (#103's split gravity); it is not
+// read.
 
 // gravity, then the move, for each of a frame's steps: velocity first,
 // so a step from standing still moves already (vy += g; y += vy)
@@ -746,4 +758,159 @@ int rules_frame(rules_world *w, int input)
     touch_static(w);
     mark_lamps(w);
     return RULES_JOB_NONE;
+}
+
+// ---------------------------------------------------------------- gravity
+//
+// The frame on the screen (rules.h, "gravity"). Four ways to lay the
+// same x, y, w and h onto a rectangle of the screen, each the inverse
+// of the other. Shifts only: the ARM has no divide.
+
+int rules_rect_to_screen(int grav, const rules_screen *s, u8 x, u8 y, u8 w, u8 h,
+                         u16 *sx, u16 *sy, u8 *sw, u8 *sh)
+{
+    u16 across = (u16)(2 * y + 2 * h);    // from the far wall to the feet
+    u16 tall = (u16)(2 * h);              // along gravity
+    switch (grav)
+    {
+    case RULES_GRAV_UP:
+        *sx = x; *sy = (u16)(s->h - across); *sw = w; *sh = (u8)tall;
+        break;
+    case RULES_GRAV_LEFT:
+        *sx = (u16)(s->w - across); *sy = x; *sw = (u8)tall; *sh = w;
+        break;
+    case RULES_GRAV_RIGHT:
+        *sx = (u16)(2 * y); *sy = (u16)(s->h - x - w); *sw = (u8)tall; *sh = w;
+        break;
+    default:
+        *sx = x; *sy = (u16)(2 * y); *sw = w; *sh = (u8)tall;
+        break;
+    }
+    return *sx + *sw <= s->w && *sy + *sh <= s->h;
+}
+
+int rules_rect_from_screen(int grav, const rules_screen *s, u16 sx, u16 sy, u8 sw, u8 sh,
+                           u8 *x, u8 *y, u8 *w, u8 *h)
+{
+    u16 twice_y, twice_h;                 // from the ceiling to the top; the height
+    if (sx + sw > s->w || sy + sh > s->h)
+        return 0;
+    switch (grav)
+    {
+    case RULES_GRAV_UP:
+        *x = (u8)sx; *w = sw; twice_y = (u16)(s->h - sy - sh); twice_h = sh;
+        break;
+    case RULES_GRAV_LEFT:
+        *x = (u8)sy; *w = sh; twice_y = (u16)(s->w - sx - sw); twice_h = sw;
+        break;
+    case RULES_GRAV_RIGHT:
+        *x = (u8)(s->h - sy - sh); *w = sh; twice_y = sx; twice_h = sw;
+        break;
+    default:
+        *x = (u8)sx; *w = sw; twice_y = sy; twice_h = sh;
+        break;
+    }
+    *y = (u8)(twice_y >> 1);
+    *h = (u8)(twice_h >> 1);
+    return !(twice_y & 1) && !(twice_h & 1) && *x + *w < 256 && *y + *h < 256;
+}
+
+// The room mirrored within [y_top, y_bot]: boxes into their place in
+// order of top, then everything that hangs off their numbers.
+void rules_flip_room(rules_room *dst, const rules_room *src, u8 y_top, u8 y_bot)
+{
+    u8 sum = (u8)(y_top + y_bot);
+    u8 top[RULES_MAX_BOXES], bot[RULES_MAX_BOXES], left[RULES_MAX_BOXES], right[RULES_MAX_BOXES];
+    u8 was[RULES_MAX_BOXES];              // was[i]: the box at i in src
+    u8 map[RULES_MAX_BOXES];              // map[b]: where src's box b went
+    int n = src->band_start[RULES_BANDS], count = 0;
+    for (int b = 0; b < n; b++)
+    {
+        u8 t = (u8)(sum - src->bot[b]);   // its underside is its top now
+        int at = count;                   // in order of top; equals keep their order
+        while (at > 0 && top[at - 1] > t)
+        {
+            top[at] = top[at - 1]; bot[at] = bot[at - 1];
+            left[at] = left[at - 1]; right[at] = right[at - 1];
+            was[at] = was[at - 1];
+            at--;
+        }
+        top[at] = t;
+        bot[at] = (u8)(sum - src->top[b]);
+        left[at] = src->left[b];
+        right[at] = src->right[b];
+        was[at] = (u8)b;
+        count++;
+    }
+    for (int i = 0; i < count; i++)
+    {
+        dst->top[i] = top[i];
+        dst->bot[i] = bot[i];
+        dst->left[i] = left[i];
+        dst->right[i] = right[i];
+        map[was[i]] = (u8)i;
+    }
+    int k = 0;
+    for (int band = 0; band < RULES_BANDS; band++)
+    {
+        while (k < count && top[k] < (u8)(8 * band))
+            k++;
+        dst->band_start[band] = (u8)k;
+    }
+    dst->band_start[RULES_BANDS] = (u8)count;
+
+    int ns = 0;
+    u8 highest = 0, lowest = 0;           // this room's own solids, tightly
+    for (const u8 *s = src->solids; *s != 255; s++)
+    {
+        int i = map[*s];
+        dst->solids[ns++] = (u8)i;
+        if (ns == 1 || top[i] < highest)
+            highest = top[i];
+        if (ns == 1 || bot[i] > lowest)
+            lowest = bot[i];
+    }
+    dst->solids[ns] = 0xFF;
+    dst->solid_top = ns ? highest : 0xFF; // with none, every test ends early
+    dst->solid_bot = ns ? lowest : 0;
+
+    dst->has_static = src->has_static;
+    dst->cor_top = (u8)(sum - src->cor_bot);
+    dst->cor_bot = (u8)(sum - src->cor_top);
+    dst->cor_l = src->cor_l;
+    dst->cor_r = src->cor_r;
+    for (int c = 0; c < RULES_CAST; c++)
+    {
+        dst->home_l[c] = src->home_l[c];
+        dst->home_r[c] = src->home_r[c];
+        dst->home_y[c] = (src->home_l[c] | src->home_r[c]) ? (u8)(sum - src->home_y[c] - HEIGHT[c]) : 0;
+    }
+    dst->sw_top = src->sw_top ? (u8)(sum - src->sw_top) : 0;
+    dst->sw_l = src->sw_l;
+    dst->sw_r = src->sw_r;
+    dst->sw_flick = src->sw_flick;
+    dst->done_mask = src->done_mask;
+    dst->gate_side = src->gate_side;
+    dst->gate_top = (u8)(sum - src->gate_top);
+    dst->x_min = src->x_min;
+    dst->x_max = src->x_max;
+}
+
+void rules_flip_world(rules_world *w, const rules_room *room, u8 y_top, u8 y_bot)
+{
+    u8 sum = (u8)(y_top + y_bot);
+    w->room = room;
+    for (int c = 0; c < RULES_CAST; c++)
+    {
+        u16 p = (u16)((u8)(sum - HEIGHT[c]) * 256 - ((w->y[c] << 8) | w->ylo[c]));
+        w->y[c] = (u8)(p >> 8);
+        w->ylo[c] = (u8)p;
+        w->vy[c] = (int16_t)(0 - (int32_t)w->vy[c]);
+        w->on_ground[c] = 0;              // until the next frame puts it down
+        w->on_head[c] = RULES_NOBODY;
+        w->check_y[c] = (u8)(sum - w->check_y[c] - HEIGHT[c]);
+    }
+    for (int c = 0; c < RULES_CAST; c++)
+        w->heads[c] = w->on_head[c];
+    find_stacks(w);
 }

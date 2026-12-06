@@ -21,3 +21,11 @@ Negative prompt, and the style every prompt ends with:
 The painting (seed 23):
 
     "1982 vintage video game box art, dramatic airbrushed sci-fi illustration: four tiny luminous geometric shapes, red, green, blue and violet, at the edge of a dark world, gazing at an immense rainbow aurora of light structures and beams filling the heavens, prismatic rays, stars, transcendent and hopeful, wide epic vista"
+
+# Other pictures
+
+- `proto1-day.png`, `proto1-skies.png`: frames of prototype 1, from its
+  checks.
+- `gravity-mock.png`: made by `tools/mock_gravity.py`, the mock decision
+  #110 was made on. Not a ROM: prototype 1's own sprites, drawn.
+

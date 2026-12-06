@@ -22,6 +22,16 @@ the last room the player lets go and the four finish it themselves
 
 **Status:** prototyping. The story is in [`docs/creative-brief.md`](../../docs/creative-brief.md); what is settled, what is open and the prototypes in order are in [`DESIGN-KICKOFF.md`](DESIGN-KICKOFF.md).
 
+Where it stands (2026-12-03). Prototypes 0 and 1 are done; 2 was
+measured and dropped (#108). In 3, Game 3's rules in C match its ROM
+frame by frame (`tools/check_rules.py`: 220,238 frames of 577 cases),
+and down is a direction around them (#110): each room has its own
+walls, the frame can lie on the screen four ways, and a room can turn
+over while it is played. **In a room that falls sideways the four turn
+with it, and the sky stays at the top of the screen.** Split gravity,
+where some fall against their room, is not done: it is a change inside
+the rules. Nothing has been seen move yet.
+
 ## Building
 
 ```
@@ -37,6 +47,9 @@ in `site/player-src`. The first build fetches the CDFJ driver into
 | --- | --- |
 | `src/proto0.asm`, `src/arm/proto0.c` | Prototype 0: the pipeline |
 | `src/proto1.asm`, `src/arm/proto1.c` | Prototype 1: four steady bodies under a sky that goes from day to night and back as you play (#105 to #107) |
+| `src/arm/rules.c`, `src/arm/rules.h` | Game 3's rules of movement in C, matched to its ROM frame by frame; around them, down as a direction: each room's walls, the frame on the screen four ways, and the turn (#110) |
+| `tools/rules_host.c`, `tools/check_rules.py` | The rules on the Mac beside Game 3's ROM, every frame; the gravity layer against the same mapping written out again in Python |
+| `tools/mock_gravity.py` | The mock that decided #110, from prototype 1's own sprites: one room with down, down to the left, down to the right, and down to the left with the shapes kept |
 | `src/kernel.asm`, `src/arm/kernel.h` | The event kernel: every line a list of writes timed to the cycle |
 | `src/shell.asm` | The 6507's frame around the event kernel |
 | `src/cal.asm`, `src/arm/cal.c` | The kernel's calibration ROM |
@@ -54,3 +67,5 @@ Arrow keys move the held character, space changes who is held, F1
 16 times as fast, F7 (right difficulty A) shuffles everyone.
 
 ![A day in prototype 1, at 16 times the speed](art/proto1-day.png)
+
+![One room, four ways down](art/gravity-mock.png)

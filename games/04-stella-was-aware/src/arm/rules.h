@@ -41,9 +41,11 @@ enum
     RULES_JOB_NEXT,             // the room is finished and its glow is over
 };
 
-// Which way a character falls. Only DOWN is done so far: the rest are
-// kept, so that later work can turn the fall axis per character (see
-// "the fall axis" in rules.c).
+// Which way down points. The rules never ask: they run as if down were
+// down, and a room that falls another way is the same table seen through
+// another frame ("gravity", below). grav, per character, is kept for the
+// day some fall against their room (#103's split gravity); it is not
+// read yet.
 enum { RULES_GRAV_DOWN, RULES_GRAV_UP, RULES_GRAV_LEFT, RULES_GRAV_RIGHT };
 
 #define RULES_MAX_BOXES 40
@@ -66,6 +68,11 @@ typedef struct
     // anyone wholly above or below them skips the solids (Game 3's
     // SOLID_TOP and SOLID_BOT)
     uint8_t solid_top, solid_bot;
+    // the walls: nobody's left edge goes below x_min, nor past x_max
+    // less its width. They are the room's own (Game 3's rooms: 4 and
+    // 156): a room with its floor on a wall has a floor as long as the
+    // screen is high.
+    uint8_t x_min, x_max;
     // the static: one box, [cor_l, cor_r) by [cor_top, cor_bot)
     uint8_t has_static, cor_top, cor_bot, cor_l, cor_r;
     // each character's home: the y it stands at and the ledge's left
@@ -113,5 +120,63 @@ void rules_init(rules_world *w, const rules_room *room);
 
 // One frame: the stick and fire (RULES_ bits). Returns a RULES_JOB_.
 int rules_frame(rules_world *w, int input);
+
+// ---------------------------------------------------------------- gravity
+//
+// Down as a direction (#103, #110). The rules run in a frame where down
+// is down: x runs along the floor in pixels, y toward the floor in du.
+// What changes from room to room is how that frame lies on the screen:
+//
+//   RULES_GRAV_DOWN    the frame is the screen
+//   RULES_GRAV_UP      the screen, top to bottom
+//   RULES_GRAV_LEFT    a quarter turn: the left wall is the floor; the
+//                      screen's top-to-bottom is the frame's
+//                      left-to-right, and across the screen, right to
+//                      left, is the frame's top-to-bottom
+//   RULES_GRAV_RIGHT   the other quarter turn
+//
+// The units hold under a turn: a du is two pixels along gravity, and a
+// pixel is one scanline along the floor. A character keeps its height
+// and its width in every frame, and on screen it is simply turned:
+// Stella standing on a wall is 18 pixels long and 8 lines thick. A room
+// does not keep its size: one with its floor on a wall has a floor as
+// long as the screen is high, and is 80 du high at most, so its walls
+// are its own. The sky does not turn with a room: it stays at the top
+// of the screen (#110).
+
+// A room's extent on the screen: w pixels across, h scanlines down
+typedef struct
+{
+    uint16_t w, h;
+} rules_screen;
+
+// A rectangle of the frame on the screen, and back: x, y, w and h as
+// the rules have them (the left edge in pixels, the top in du, the
+// width in pixels, the height in du); the screen's left and top, width
+// in pixels and height in scanlines. Going to the screen and back
+// drops a half-pixel (a du is two pixels). Each returns 1 if the
+// rectangle lies whole in the screen (to) or came from it (from), else 0.
+int rules_rect_to_screen(int grav, const rules_screen *s, uint8_t x, uint8_t y, uint8_t w, uint8_t h,
+                         uint16_t *sx, uint16_t *sy, uint8_t *sw, uint8_t *sh);
+int rules_rect_from_screen(int grav, const rules_screen *s, uint16_t sx, uint16_t sy, uint8_t sw,
+                           uint8_t sh, uint8_t *x, uint8_t *y, uint8_t *w, uint8_t *h);
+
+// The room turns over while it is played (#103's clock): the picture
+// stays and down is the other way. The frame's y is mirrored within
+// [y_top, y_bot] du, so leave y_top room for the tallest stack: what
+// stood on the floor stands on the ceiling, if the room has one. A
+// one-way ledge stays one-way in the new frame, which is the other way
+// round on the screen: a room on the clock wants solids where it will
+// be flipped. Homes, the switch and the gate mirror with the picture.
+// The caller's: a home is a place to stand, and a room's homes may want
+// to be its ceiling's (#25); dst may be src's twin in RAM.
+void rules_flip_room(rules_room *dst, const rules_room *src, uint8_t y_top, uint8_t y_bot);
+
+// The cast at the moment of the turn: where they were becomes where
+// they are (to the half-pixel), a speed toward the old floor is a
+// speed away from the new one, and nobody is on the ground or on
+// anybody until the next frame puts them down. room is the flipped
+// table. The stick and fire are the caller's, as ever.
+void rules_flip_world(rules_world *w, const rules_room *room, uint8_t y_top, uint8_t y_bot);
 
 #endif

@@ -6115,3 +6115,114 @@ has 125 bytes left, bank 4 397).
   happening.
 
 **Testers** with an earlier Game 3 build should take the new one.
+
+## 110. Game 4, Prototype 3: In a Room That Falls Sideways, the Four Turn
+
+**Status:** DECIDED (2026-12-03), by the author, on a mock. It replaces
+one sentence of #103.
+
+**The question.** #103's sideways gravity said: "Characters keep their
+shapes (Stella stays tall); only which way is down changes." The rules,
+ported to C in prototype 3, measure height along gravity. A character
+that kept its shape against a wall would be 8 pixels thick along gravity
+and 18 along the wall, so the rules would have to read width as height:
+Stella would fit under every gap, and a stack along a wall would mean
+something else. So either the four turn with their room, or the rules
+learn a second kind of body. And does the sky turn with the room?
+
+**What was looked at.** A mock drawn from prototype 1's own sprite
+patterns and colours, not a ROM: one room with down, with down at the
+left wall, with down at the right wall, and with down at the left wall
+and the shapes kept upright (`games/04-stella-was-aware/tools/mock_gravity.py`).
+
+![One room, four ways down](../games/04-stella-was-aware/art/gravity-mock.png)
+
+**Decided.**
+
+- **They turn.** In a room whose down points at a wall the four stand
+  on the wall, feet to it and heads away, turned a quarter turn. Stella
+  is 18 pixels long and 8 lines thick; Alex 6 wide and 16 tall; Marcus
+  12 by 8; Flicker 8 by 6. Colour and the eyes at the head end are what
+  tell them apart.
+- **The sky stays at the top of the screen.** It is the world's sky, not
+  the room's; the room turns under it.
+- #103's sentence is replaced by these two.
+
+**Why it holds together.** The rules never learn which way down points.
+They run in a frame where x runs along the floor in pixels and y toward
+the floor in du, and the units were picked so that they survive a turn:
+a du is two pixels along gravity, and a pixel is one scanline along the
+floor. So a character keeps its height and its width in every frame
+(Stella is 9 du by 8 px however she falls), and a room that falls
+another way is the same table. Only two things are new, both around the
+rules (`src/arm/rules.h`, "gravity"):
+
+- **Walls are the room's own** (`x_min`, `x_max` in `rules_room`): Game
+  3's 4 and 156 for its rooms. A room with its floor on a wall has a
+  floor as long as the screen is high and is 80 du high at most.
+- **The frame on the screen**: `rules_rect_to_screen` and back, for the
+  four ways down can point.
+
+What turns over while it is played (#103's clock, and the world turned
+over) has `rules_flip_room` and `rules_flip_world`: the picture stays,
+the frame's y is mirrored, a speed toward the old floor becomes a speed
+away from the new one, and what stood on the floor stands on the
+ceiling if the room has one.
+
+**Consequences to design with.**
+
+- **Abilities stay with the bodies.** Measured along gravity Stella
+  still jumps 21 du and Alex 10, and Alex (3 du) still fits the gaps
+  Stella (9 du) bonks in. What the eye reads has swapped: on a wall
+  Stella is the long low one and Alex the tall thin one.
+- **A television makes more of it.** Its pixels are about two-thirds
+  wider than a scanline is tall, so the turned are longer and thinner
+  than the mock shows: Stella half again as long as she was tall, and
+  40 per cent thinner. Walking along a wall is walking up and down the
+  screen, a line a frame for her.
+- **The stick stays as it has been in every game:** left and right walk
+  along the floor, down and fire hands over. In a sideways room that is
+  up and down the screen: trust the joystick, doubt your eyes. To be
+  felt in a ROM before it is fixed.
+- **A one-way ledge stays one-way in the new frame** after a turn, which
+  is the other way round on the screen. A room on the clock wants solids
+  where it will be turned.
+- **Rooms are still not turned** (#108). A sideways room is a room of
+  its own, one screen tall: a side wall for its floor, the other for its
+  ceiling, each the shape of the other (#108).
+- **The narration can lean into it.** In their own frame nothing has
+  changed: they stand on a floor, heads away from it. Only the screen's
+  view of them has, and Game 4 is where they notice such things. Seeds,
+  not script: *The room was on its side. Down was a wall. Nobody fell
+  far.* Stella: *Sideways, I look like Alex. He looks like me. Neither
+  of us is saying it.* Alex: *A floor is a floor.*
+
+**Checked** (`tools/check_rules.py`, 88 seconds).
+
+- Game 3's ROM, frame by frame, as before, with the walls now read from
+  each room: 220,238 frames of 577 cases.
+- Gravity, against the same mapping written out again in Python:
+  5,808 rectangles through the four frames and back; every room of the
+  game (15) turned over within five spans and turned back to itself
+  (an order among boxes of one top is not kept, and never mattered: a
+  landing takes the first that overlaps, and all of one top land at the
+  same height); 340 recorded ROM states at the moment of a turn; and a
+  room built to be its own twin, played across a turn: the cast falls
+  up and stands on the ceiling, a jump under way keeps its speed and
+  the picture does not move, a tower arrives upside down, and a second
+  turn puts everything back.
+- Made to fail on purpose five ways, and failing each time: left drawn
+  as right, a home mirrored without its height, a speed kept through the
+  turn, a landing place kept through the turn, and the right wall a
+  pixel too far (the ROM match catches that one).
+- ARM (Thumb, -O2): 4,696 bytes of code, no library helpers.
+
+**Open.**
+
+- **Split gravity** (some fall against their room, #103) is a change
+  inside the rules, not a frame: each character's fall axis, and a
+  solver that learns it (#25). Next in the rules.
+- Water, and the clock's flash and timing, wait for a room.
+- Nothing has been seen move. A room drawn on the ARM and turned under
+  the stick is the prototype that settles the stick.
+
