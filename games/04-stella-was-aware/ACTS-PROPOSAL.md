@@ -86,15 +86,39 @@ The player holds Stella and Marcus and has to keep up with him: open
 what he needs opened, be where he will need a head to stand on. He is
 not helpful. He is a moving part of the puzzle with opinions.
 
-- Teaches: a companion who moves by himself. Here it is a fixed route,
-  not a mind, so it is cheap to build and easy to prove.
+**The author chose this on 2026-12-08**, over the brief's version (the
+player holds Alex alone through rooms only he can cross), accepting
+some chance of frustrating the player for the link to the ending. His
+additions: the game says plainly what has happened, and after that the
+switch passes Alex by.
+
+How it plays:
+
+1. **The first try to take Alex brings a narration screen**, once. It
+   states the obvious, so nobody thinks the switch is broken. Alex is
+   next in the switching order when the room begins, so the first
+   press finds him. Draft: "SOMETHING REACHED FOR ALEX, AS IT ALWAYS
+   HAD. ALEX STEPPED OUT FROM UNDER IT."
+2. **After that the switch goes between Stella and Marcus only.** Alex
+   is skipped, without comment, until he comes back in Act 4.
+3. **Then he moves**, and a second short screen says so. Draft: "ALEX
+   WENT ON BY HIMSELF. NOBODY WAS HOLDING HIM. NOBODY MENTIONED IT."
+4. **If the player never tries to take him**, the first screen shows
+   when he first moves instead.
+
+Keeping it from being a nuisance:
+
+- **Alex waits.** Where he needs a gate opened or a head to stand on he
+  stops and looks at it (#23) until it is there. He never walks into
+  trouble, and nothing is lost by taking time (the gravity clock turns
+  the room, it does not end it).
+- **SELECT starts the stage over**, as ever (#97).
+- His route is a fixed list of moves, not a mind, so it is cheap to
+  build and the solver can prove each room with it.
+
+- Teaches: a companion who moves by himself.
 - Why the clock: he will not be moved, and down turns over on him
   regardless.
-- The other way to play it, as the brief has it: the player holds Alex
-  alone through rooms only he can cross. Simpler, but then his refusal
-  is only told.
-- Draft: "ALEX WOULD NOT BE CARRIED. HE WENT ON BY HIMSELF. HE DID NOT
-  SAY WHERE."
 
 ### 4. Again (one or two rooms): three
 

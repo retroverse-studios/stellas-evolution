@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How Stella's Evolution was made</title>
+<meta name="description" content="How the Stella's Evolution series for the Atari 2600 is made: what generative AI models did, what its author did, how every build is checked, and where to check it yourself.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%2308080c'/%3E%3Crect x='6' y='8' width='7' height='18' fill='%23e0503c'/%3E%3Crect x='16' y='20' width='12' height='6' fill='%2358b858'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../site/site.css">
+</head>
+<body>
+
+<header class="bar"><div class="wrap">
+  <a class="brand" href="../">Stella's Evolution</a>
+  <nav>
+    <a href="../#the-four">The four games</a>
+    <a href="../#the-arc">The arc</a>
+    <a href="https://github.com/retroverse-studios/stellas-evolution">GitHub</a>
+  </nav>
+</div></header>
+
+<main class="wrap">
+
+<section class="intro">
+  <p class="over">Stella's Evolution</p>
+  <h1>How it was made</h1>
+  <p>This is the full statement of how the series is made and who did what. The landing page, the play pages and each game's manual carry a shorter version and point here.</p>
+</section>
+
+<section>
+  <h2>Who made it</h2>
+  <p>The story, the characters and the series are Michael Borck's.</p>
+  <p>He has followed the Atari 2600 scene for years and has written a little batari Basic and some simple assembly screens. He is not an expert 2600 programmer. These games exist because generative AI models let him make things he could not have made alone.</p>
+</section>
+
+<section>
+  <h2>What the models did</h2>
+  <p>Generative AI models, working under his direction, developed:</p>
+  <ul>
+    <li>the code: 6502 assembly for every game, and C for the ARM in Game 4;</li>
+    <li>the designs of the rooms and levels;</li>
+    <li>the test tools, in Python;</li>
+    <li>the box paintings (an image model; each art folder in the source says how);</li>
+    <li>much of the text in the manuals, the design documents and this site.</li>
+  </ul>
+  <p>More than one model was used over the life of the project, so none is named here. Later commits carry a <code>Co-Authored-By</code> trailer naming the model that helped. Earlier AI-assisted work is not marked commit by commit.</p>
+</section>
+
+<section>
+  <h2>What he did</h2>
+  <p>He wrote the story and the characters, set the direction, and made the decisions: each one is numbered, with its reasons, in the <a href="https://github.com/retroverse-studios/stellas-evolution/blob/main/docs/decisions.md">decision log</a>. He plays every build, and he reviews, edits and approves the code, the rooms, the pictures and the words. What goes into a game is his choice, and so is the responsibility for it.</p>
+</section>
+
+<section>
+  <h2>How the games are checked</h2>
+  <p>Programs written for this project check every build. None of them is inside a cartridge.</p>
+  <ul>
+    <li>A solver replays each game's own physics and proves that every room can be finished. The build fails if a room cannot.</li>
+    <li>A software model of the console runs the cartridge and checks that every frame is the 262 lines a television expects.</li>
+    <li>Game 4's rules of movement, in C, are played against Game 3's cartridge frame by frame and must match it.</li>
+    <li>The manuals' pictures are drawn from the cartridge's own bytes.</li>
+  </ul>
+  <p>Games 1 to 3 are with playtesters. The release candidates have been tested in emulators. They have not yet been tested on a real console; that comes before version 1.0.</p>
+</section>
+
+<section>
+  <h2>What is in the cartridges</h2>
+  <p>No AI model runs in any of the games. Games 1 to 3 are plain 6502 programs in 4K, 8K and 32K, as cartridges of their time were. Game 4 has an ARM chip beside the console's processor. The companions that move by themselves in Game 4 are driven by the same solver that proves the rooms: an ordinary search program, not a language model.</p>
+</section>
+
+<section>
+  <h2>Checking this yourself</h2>
+  <p>Everything is public: the source, the tools, the design documents and the decision log, <a href="https://github.com/retroverse-studios/stellas-evolution">on GitHub</a>. <code>make</code> in a game's folder builds its cartridge and runs its checks.</p>
+</section>
+
+<section>
+  <h2>Thanks</h2>
+  <p>To Mike Bithell's <em>Thomas Was Alone</em>, which the series is an homage to. To the people of the 2600 scene, whose published work on the console's timing, kernels and cartridge formats is what any of this rests on. To the makers of DASM, Stella and 6502.ts.</p>
+  <p>More of Michael's 2600 work is at <a href="https://2600.retroverse.studio/">2600.retroverse.studio</a>. His book on working this way is <a href="https://michael-borck.github.io/design-the-game-direct-ai/"><em>Design the Game, Direct the AI</em></a>.</p>
+</section>
+
+</main>
+
+<footer><div class="wrap">
+  <p>A RetroVerse Studios project · <a href="https://github.com/retroverse-studios/stellas-evolution">Source on GitHub</a>. Engine code MIT-licensed. Story, characters and text CC BY-NC-SA 4.0.</p>
+  <p>An homage to Mike Bithell's <em>Thomas Was Alone</em>: inspired by, not affiliated with. Atari® is a trademark of Atari Interactive, Inc. This is an independent homebrew work, not affiliated with or endorsed by Atari.</p>
+</div></footer>
+
+</body>
+</html>

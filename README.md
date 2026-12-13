@@ -67,6 +67,7 @@ the life of the project), working under his direction. He reviews,
 edits and approves all of it, and decides what goes into the games.
 Later commits carry a `Co-Authored-By` trailer naming the model that
 helped; earlier AI-assisted work is not marked commit by commit.
+The full statement is [`HOW-THIS-WAS-MADE.md`](HOW-THIS-WAS-MADE.md).
 
 The games are checked by programs written for this project, in Python,
 on every build: a level checker that replays the engine's physics to
