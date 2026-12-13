@@ -17,7 +17,9 @@ with Flicker holding the way open while the player walks the others out.
 - **Bodies bump** (decisions.md #53): characters block each other sideways for the first time, taught by an early room and the eyes reacting — the awareness arc's step from sight to touch
 - **Dramatic turn:** the series' first true loss — see decisions.md #11
 
-**Status (2026-12-02):** in development. `build/journey.bin` plays from
+**Status (2026-12-13):** feature complete, with playtesters. Headroom's
+ceiling was fixed after testing began (decision #109, below), so testers
+need a build from this source. `build/journey.bin` plays from
 title to score with the fourteen rooms and the epilogue (eleven stages), and has the
 series' shape (decision #76):
 

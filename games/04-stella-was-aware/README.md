@@ -20,26 +20,30 @@ the last room the player lets go and the four finish it themselves
 - **Testing:** a Harmony cartridge (the final word), Stella 7 (emulates the ARM, not its timing), and perhaps the browser player (#99)
 - **Homage stance:** spiritual homage, no borrowed characters; see [`docs/decisions.md`](../../docs/decisions.md) #6, including the upgrade path if Bithell Games grants a blessing
 
-**Status:** prototyping. The story is in [`docs/creative-brief.md`](../../docs/creative-brief.md); what is settled, what is open and the prototypes in order are in [`DESIGN-KICKOFF.md`](DESIGN-KICKOFF.md).
+**Status:** prototyping. The story is in [`docs/creative-brief.md`](../../docs/creative-brief.md); what is settled, what is open and the prototypes in order are in [`DESIGN-KICKOFF.md`](DESIGN-KICKOFF.md). A proposal to put the seven acts on one spine, not yet decided, is in [`ACTS-PROPOSAL.md`](ACTS-PROPOSAL.md).
 
-Where it stands (2026-12-03). Prototypes 0 and 1 are done; 2 was
+Where it stands (2026-12-13). Prototypes 0 and 1 are done; 2 was
 measured and dropped (#108). In 3, Game 3's rules in C match its ROM
 frame by frame (`tools/check_rules.py`: 220,238 frames of 577 cases),
 and down is a direction around them (#110): each room has its own
 walls, the frame can lie on the screen four ways, and a room can turn
 over while it is played. **In a room that falls sideways the four turn
-with it, and the sky stays at the top of the screen.** Split gravity,
-where some fall against their room, is not done: it is a change inside
-the rules. Nothing has been seen move yet.
+with it, and the sky stays at the top of the screen.** Prototype 3 plays
+(#111): a room whose floor is a wall, the four turned and walking it by
+the rules, under clouds that are smaller and slower the higher they
+are. Split
+gravity, where some fall against their room, is not done: it is a
+change inside the rules. Letting go, the companions' minds, music,
+words and packed rooms (prototypes 4 to 7) are not begun.
 
 ## Building
 
 ```
-make            # build every prototype, run each in the play page's emulator
+make            # build every prototype and run every check (about 10 minutes)
 make proto0     # build one
 ```
 
-Needs `dasm`, `arm-none-eabi-gcc` and `node`, with `npm install` run once
+Needs `dasm`, `arm-none-eabi-gcc`, `node` and `python3`, with `npm install` run once
 in `site/player-src`. The first build fetches the CDFJ driver into
 `build/` (decision #102); the repository holds only our own source.
 
@@ -63,10 +67,15 @@ in `site/player-src`. The first build fetches the CDFJ driver into
 | `tools/check_proto3.py` | Prototype 3's checks: the turned four exact on both walls, the stick |
 | `tools/check_proto1.py` | Prototype 1's checks: every character exact in shuffled frames, the ARM's time |
 
-In Stella: open `build/proto1.bin`, F2 to start (Fn+F2 on a Mac laptop).
-Arrow keys move the held character, space changes who is held, F1
-(SELECT) skips to the next fade, F5 (left difficulty A) runs the clock
-16 times as fast, F7 (right difficulty A) shuffles everyone.
+In Stella, prototype 3: open `build/proto3.bin`, F2 to start (Fn+F2 on
+a Mac laptop). Up and down walk along the wall, space jumps away from
+it, left or right with space takes the next character, F1 (SELECT)
+moves the floor to the other wall, F5 (left difficulty A) runs the
+clock 16 times as fast, F7 (right difficulty A) plays at random.
+
+Prototype 1: open `build/proto1.bin`, F2 to start. Arrow keys move the
+held character, space changes who is held, F1 skips to the next fade,
+F5 runs the clock 16 times as fast, F7 shuffles everyone.
 
 ![A day in prototype 1, at 16 times the speed](art/proto1-day.png)
 

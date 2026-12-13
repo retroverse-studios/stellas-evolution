@@ -100,9 +100,6 @@ list below.
 5. Test on a real Harmony cartridge.
 6. Ask Bithell Games before production (#6).
 
-The Game 4 README's "Where it stands" paragraph is dated 2026-12-03 and
-does not mention prototype 3 being playable; update it next time.
-
 ## How the owner likes to work
 
 - Commit and push only when asked. Commit straight to `main`. Commit

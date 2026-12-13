@@ -384,6 +384,8 @@ class VCS(Machine):
             self.m[base:base + 4096] = img
 
     def _hot(self, a):
+        if self.nbanks == 1:                   # a plain 4K cartridge (Game 1)
+            return                             # has no bank to change
         base = HOT_BASE[self.nbanks]
         if base <= a < base + self.nbanks:
             self.map_bank(a - base)
