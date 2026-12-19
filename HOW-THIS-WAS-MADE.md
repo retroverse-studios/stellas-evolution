@@ -1,6 +1,8 @@
 # How Stella's Evolution was made
 
 This is the full statement of how the series is made and who did what.
+[`AI-USE.md`](AI-USE.md) gives the same facts in the order every
+RetroVerse Studios project uses.
 The README, the landing page, the play pages and each game's manual
 carry a shorter version and point here. The same page is on the site at
 [stellasevolution.retroverse.studio/made/](https://stellasevolution.retroverse.studio/made/).
@@ -34,8 +36,8 @@ commit.
 He wrote the story and the characters, set the direction, and made the
 decisions: each one is numbered, with its reasons, in
 [`docs/decisions.md`](docs/decisions.md). He plays every build, and he
-reviews, edits and approves the code, the rooms, the pictures and the
-words. What goes into a game is his choice, and so is the
+reviews, edits and approves the rooms, the pictures and the words. He
+does not review the code line by line; the checks below do that job. What goes into a game is his choice, and so is the
 responsibility for it.
 
 ## How the games are checked

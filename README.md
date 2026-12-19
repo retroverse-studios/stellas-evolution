@@ -59,16 +59,19 @@ games/    One folder per game (source, assets, build)
 - **Hardware validation:** periodic testing on a real Atari 2600 via flash cart
 - **ARM game:** C (`arm-none-eabi-gcc`) on Harmony/Melody-class cartridge hardware, plus DASM for the 6507's side
 
-## How This Was Made
+## Who made this, and how
 
 The story, the characters and the series are Michael Borck's. The code,
 the level designs, the test tools and much of the documentation are
 developed with the help of generative AI models (more than one, over
-the life of the project), working under his direction. He reviews,
-edits and approves all of it, and decides what goes into the games.
+the life of the project), working under his direction. He plays every
+build, reviews, edits and approves the rooms, the pictures and the
+words, and decides what goes into the games. He does not review the
+code line by line; the checks below do that job.
 Later commits carry a `Co-Authored-By` trailer naming the model that
 helped; earlier AI-assisted work is not marked commit by commit.
-The full statement is [`HOW-THIS-WAS-MADE.md`](HOW-THIS-WAS-MADE.md).
+The account is [`AI-USE.md`](AI-USE.md); the longer statement is
+[`HOW-THIS-WAS-MADE.md`](HOW-THIS-WAS-MADE.md).
 
 The games are checked by programs written for this project, in Python,
 on every build: a level checker that replays the engine's physics to
